@@ -88,7 +88,7 @@ def test_a_noiseless_sweep_finds_the_vertex_the_model_expects_and_the_charge_mov
     vs = {}
     for minus in (True, False):
         _set(reg, k, minus)
-        cur = w.sts_curve(-0.9, 0.9, 181, settle_s=0.0, integ_s=0.005)
+        cur = w.sts_curve(-0.9, 0.1, 101, settle_s=0.0, integ_s=0.005)   # the vertex is at about -0.4 V; no positive bias that charges
         c = np.polyfit(cur["v"], cur["df"], 2)
         ev = [e for e in w.events if e["kind"] == "sts"][-1]
         vs[minus] = (-c[1] / (2 * c[0]), float(np.polyval(c, -c[1] / (2 * c[0]))), ev["vstar_model_v"], ev["dfstar_model_hz"])

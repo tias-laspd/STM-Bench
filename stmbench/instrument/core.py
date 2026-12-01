@@ -655,7 +655,7 @@ class Instrument:
         # the sweep's hazards: its largest field and its largest current dose (the measurement
         # above is the tip it started with; a change inside the sweep shows from the next one on)
         w.tunnel_interval(duration, current_a=max(_peak(cur["i"]), _peak(extra["i_bwd"]) if "i_bwd" in extra else 0.0),
-                          bias_v=max(abs(float(v_start)), abs(float(v_end))))
+                          bias_v=max(abs(float(v_start)), abs(float(v_end))), atoms=False)   # the sweep integrated its atom itself
         self._advance(duration)
         return {"spectrum": name, "points": int(points), "duration_s": _r(duration, 3)}
 

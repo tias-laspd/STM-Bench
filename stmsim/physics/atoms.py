@@ -31,6 +31,15 @@ channel (:meth:`stmsim.physics.tip.Tip.height_parts`), not the smooth one: the f
 atom, and the smooth channel is blurred by the tip's mesoscopic radius kernel (σ_eff = √(R/2κ), 0.4 nm for R = 4 nm), which
 would widen an 8.9 Å atom to 1.4 nm. The junction's gap, the current and the images follow from the height.
 
+**Switching** (:class:`SwitchParams`, :func:`integrate_switching`). Repp et al. 2004: an Au⁰ under a positive bias of
+about 0.8 V and more takes up an electron from the tip at a rate "quantum yield × current": Y(V) = Y_a·exp((V − 0.80 V)/λ_c),
+capped at 1; an Au⁻ gives it back under a negative bias of about −1 V, which the model writes the same way,
+Y⁻(V) = Y₀·exp((|V| − 1 V)/λ_d). The current that matters is the part that goes through the atom, the total times
+1 − exp(−2κ h_atom), h_atom the atom's apparent height under the tip. The rate is integrated piecewise over the segments
+of an action (the points of a sweep, a pulse, a wait): one exponential random number per switch, the event at the segment
+where the accumulated hazard crosses it. (Y_a, λ_c) and (Y₀, λ_d) are in the scenario; how they were calibrated is in the
+scenario's comments (P2-M2 report).
+
 **Charge** (:class:`ChargeParams`): the screened point charge of P2-M1's registered model: a dipole
 p = q_eff·h_e at the geometric height z_c above the metal. The values in the P8 scenario are the ones of the
 re-calibration of section 17.10 of the phase-2 design page (p from Fig. 3's +29 mV, q_eff from its
@@ -163,17 +172,107 @@ def atom_profile(rho, minus, shape: ShapeParams, current_a: float):
 
 
 @dataclass(frozen=True)
+class SwitchParams:
+    y_a: float = 1.0e-8               # Y(V) at v_charge_v: Repp 2004, Fig. 3 inset (1e-8 per electron at 0.80 V)
+    v_charge_v: float = 0.80
+    lam_c_v: float = 0.02606          # 26 mV: the inset's two points (0.80 V: 1e-8, 0.92 V: 1e-6)
+    y0: float = 6.6e-10               # Y⁻ at -v_discharge_v: 0.5 /s at -1 V, 5.8 A over an Au⁻ (Gross 2009: "a few seconds")
+    v_discharge_v: float = 1.0
+    lam_d_v: float = 0.070            # modelling assumption (the largest value with < 0.05 % accidental discharge)
+
+    _KEYS = ("y_a", "v_charge_v", "lam_c_v", "y0", "v_discharge_v", "lam_d_v")
+
+    @classmethod
+    def from_yaml(cls, cfg: dict[str, Any] | None) -> "SwitchParams":
+        cfg = dict(cfg or {})
+        _only_known(cfg, cls._KEYS, "kpfm.switching")
+        p = cls(**{k: float(v) for k, v in cfg.items()})
+        if min(p.y_a, p.lam_c_v, p.y0, p.lam_d_v) <= 0:
+            raise ValueError("kpfm.switching: y_a, lam_c_v, y0 and lam_d_v must be positive")
+        return p
+
+
+def charging_yield(v, p: SwitchParams):
+    """Au⁰ → Au⁻ quantum yield per tunnelling electron (positive sample bias only)."""
+    v = np.asarray(v, float)
+    y = np.minimum(1.0, p.y_a * np.exp((v - p.v_charge_v) / p.lam_c_v))
+    return np.where(v > 0.0, y, 0.0)
+
+
+def discharging_yield(v, p: SwitchParams):
+    """Au⁻ → Au⁰ quantum yield per tunnelling electron (negative sample bias only)."""
+    v = np.asarray(v, float)
+    y = np.minimum(1.0, p.y0 * np.exp((np.abs(v) - p.v_discharge_v) / p.lam_d_v))
+    return np.where(v < 0.0, y, 0.0)
+
+
+def atom_current_share(kappa_per_m: float, h_atom_m) -> np.ndarray:
+    """The part of the tunnelling current that goes through an atom of apparent height ``h_atom`` under the tip:
+    1 − exp(−2κ h) (nothing for a dip)."""
+    return 1.0 - np.exp(-2.0 * kappa_per_m * np.maximum(np.asarray(h_atom_m, float), 0.0))
+
+
+def switching_rates(v, i_zero, i_minus, share_zero, share_minus, p: SwitchParams):
+    """(rate of an Au⁰ charging, rate of an Au⁻ discharging) in 1/s for segments of bias ``v`` and currents ``i_zero``,
+    ``i_minus`` (A: the total current with the atom in that state), each times its atom's share."""
+    e = E_CHARGE
+    up = charging_yield(v, p) * np.abs(i_zero) * share_zero / e
+    down = discharging_yield(v, p) * np.abs(i_minus) * share_minus / e
+    return up, down
+
+
+def integrate_switching(rng, minus0: bool, v, i_zero, i_minus, share_zero, share_minus, dt, p: SwitchParams):
+    """Walk an atom through consecutive segments of length ``dt`` (scalar or array, s) of bias ``v``, with the currents
+    ``i_zero``/``i_minus`` the junction would carry in each state. Returns ``(minus_at_start, events)``: for every
+    segment the atom's state at its start (bool array), and the switches ``(segment, fraction_of_segment, to_minus)``.
+
+    One exponential random number per switch (the first is drawn at the start): the hazard accumulates segment by segment
+    and the event falls where it reaches the number, inside the segment at the fraction where the rate has made up the
+    difference; the atom's new state sets the rate of the rest of that segment and of the later ones."""
+    v = np.atleast_1d(np.asarray(v, float))
+    n = v.size
+    dt = np.broadcast_to(np.asarray(dt, float), (n,))
+    up, down = switching_rates(v, np.broadcast_to(i_zero, (n,)), np.broadcast_to(i_minus, (n,)),
+                               np.broadcast_to(share_zero, (n,)), np.broadcast_to(share_minus, (n,)), p)
+    minus = bool(minus0)
+    budget = float(rng.exponential())
+    at_start = np.empty(n, bool)
+    events: list[tuple[int, float, bool]] = []
+    for k in range(n):
+        at_start[k] = minus
+        left = float(dt[k])
+        while True:
+            rate = float(down[k] if minus else up[k])
+            h = rate * left
+            if rate <= 0.0 or h < budget:
+                budget -= h
+                break
+            used = budget / rate
+            frac = 1.0 - (left - used) / float(dt[k])
+            minus = not minus
+            events.append((k, frac, minus))
+            left -= used
+            budget = float(rng.exponential())
+            if len(events) >= 64:                     # a pathological rate: stop where it is
+                left = 0.0
+                break
+    return at_start, events
+
+
+@dataclass(frozen=True)
 class AtomParams:
     """Everything a scenario says about its atoms (blocks ``nacl.atoms`` and ``kpfm.charge``)."""
     layout: AtomLayoutParams
     charge: ChargeParams = field(default_factory=ChargeParams)
     shape: ShapeParams = field(default_factory=ShapeParams)
+    switching: SwitchParams = field(default_factory=SwitchParams)
 
     @classmethod
     def from_yaml(cls, atoms_cfg: dict, kpfm_cfg: dict | None) -> "AtomParams":
         kpfm_cfg = kpfm_cfg or {}
         return cls(layout=AtomLayoutParams.from_yaml(atoms_cfg), charge=ChargeParams.from_yaml(kpfm_cfg.get("charge")),
-                   shape=ShapeParams.from_yaml(atoms_cfg.get("shape")))
+                   shape=ShapeParams.from_yaml(atoms_cfg.get("shape")),
+                   switching=SwitchParams.from_yaml(kpfm_cfg.get("switching")))
 
 
 #: the keys of ``initial.kpfm`` that belong to the atoms, not to :class:`KpfmParams`
@@ -288,6 +387,15 @@ class AtomRegistry:
             if near.any():
                 out[near] += atom_profile(rho[near], bool(self.minus[k]), shape, current_a)
         return out
+
+    def set_state(self, k: int, minus: bool, sim_s: float, cause: str) -> None:
+        """Change atom ``k``'s charge state and record it in its history."""
+        a = self.atoms[k]
+        before = a.state
+        a.state = "minus" if minus else "zero"
+        self.minus[k] = bool(minus)
+        a.history.append((float(sim_s), "switch", {"from": before, "to": a.state, "cause": cause}))
+        self.epoch += 1
 
     def counts(self) -> dict:
         st = [a.status for a in self.atoms]

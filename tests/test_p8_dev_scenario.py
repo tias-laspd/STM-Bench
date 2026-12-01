@@ -59,3 +59,14 @@ def test_the_calibrated_constants_are_in_the_scenario(tmp_path):
         t = w.truth()["kpfm"]
         assert t["nacl"]["n_islands"] > 100 and 7.0 <= t["params"]["tip_protrusion_nm"] <= 12.0
         assert 0.05 <= t["nacl"]["coverage_target"] <= 0.12
+
+
+def test_the_atoms_and_their_constants_are_in_the_scenario(tmp_path):
+    from stmsim.physics.atoms import ChargeParams, SwitchParams
+
+    sc = Scenario.load(SCENARIO_DIR / "dev" / f"{NAME}.yaml")
+    assert sc.initial["surface"]["nacl"]["atoms"]["min_edge_nm"] == 10.0
+    assert sc.initial["kpfm"]["charge"] == {"q_eff_e": -0.2300, "h_e_nm": 0.2016, "z_c_nm": 0.844}
+    w = sc.build_world(0, tmp_path / "s", virtual_clock=True)
+    assert w.au is not None and w.au.charge == ChargeParams() and w.au.switching == SwitchParams()
+    assert w.kpfm.dphi_nacl_ev is not None

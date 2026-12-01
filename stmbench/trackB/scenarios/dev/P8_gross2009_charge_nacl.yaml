@@ -23,8 +23,15 @@ initial:
     contamination: 0.0
     adsorbate_density_per_um2: 3.0
     terrace_median_nm: 100.0
+    # nacl.atoms (P8 phase 2): single Au atoms on the islands' Cl sites (Repp 2004: Au above a Cl-; Cl-Cl 0.399 nm,
+    # Bombis 2010). They keep 10 nm from every island edge (the contact potential's gradient from an edge, ~4 mV/nm in the
+    # model, times a 0.1 nm pair tolerance stays below 1 mV) and 4 nm from each other (their kernels apart).
+    # density_per_100nm2 and frac_minus are modelling assumptions (0.5 atoms per 100 nm^2 of placeable island, half of
+    # them charged). shape: the defaults of stmsim.physics.atoms.ShapeParams (Gross 2009 Fig. 1 read off by 2c,
+    # CALIBRATION 10.5, 10.7; Au0 2.16 A / 8.9 A, Au- 1.42 A / 6.1 A with a ring, rising 0.385 A per decade of current).
     nacl: {thickness_nm: 0.564, eps_r: 5.9, island_median_nm: 30.0, island_sigma_ln: 0.5, aspect: [1.0, 2.0],
-           edge_width_nm: 0.3}
+           edge_width_nm: 0.3,
+           atoms: {density_per_100nm2: 0.5, frac_minus: 0.5, lattice_nm: 0.399, min_edge_nm: 10.0, min_sep_nm: 4.0}}
   pll: {output_on: false, amplitude_m: 50.0e-12}
   spectroscopy: {z_sweep_m: 0.2e-9}
   physics: {electrostatics: true, tip_changes_outside_scans: true, tip_recovery: true,
@@ -43,8 +50,19 @@ initial:
   # +0.8 V. Anchors (CALIBRATION 8.6): Gross 2009's Au-terminated tip has V* ~ +0.30 V on Cu(111)
   # (Fig. 4B), i.e. wf_offset ~ -0.30 eV; Gross 2014's Au tip on NaCl sits ~ +0.2 V, ~0.47 V above
   # the 2009 tip, which folded back to Cu(111) is ~ +0.7-0.8 V.
+  # kpfm.charge: an Au-'s screened point charge, the re-calibration of the phase-2 design page 17.10 (made after the
+  # validation of 17.8, whose ratios are in that section): the dipole p = q_eff h_e = -e x 0.0464 nm is fixed by Fig. 3's
+  # +29 mV, q_eff by Fig. 3's delta-delta-f* = -0.142 Hz (image force); z_c = t + 0.28 nm (Repp 2004's DFT geometry).
+  # kpfm.switching: charging Y(V) = Y_a exp((V - 0.80 V)/lam_c) (Repp 2004, Fig. 3 inset: 1e-8 at 0.80 V and 1e-6 at
+  # 0.92 V, i.e. lam_c = 26 mV; the main panel's 0.9-1.3 V points, with the model's own I(V, z), give 32 mV and 8e-8, which
+  # would charge an Au0 by accident in 1.2 % of +-0.5 V passes at 5.8 A; the inset's values, 0.014 %). Discharging
+  # Y(V) = Y0 exp((|V| - 1 V)/lam_d): Y0 = 6.6e-10 gives 0.5 /s at -1 V, 5.8 A over an Au- (Gross 2009: "a few seconds");
+  # lam_d = 70 mV (modelling assumption) is the largest value in [50, 100] mV with < 0.05 % accidental discharge in a
+  # +-0.5 V, 22 s pass at 5.8 A (0.031 %). Calibration script and numbers: P2M2_REPORT.
   kpfm: {cone_half_angle_deg: 15.0, cone_length_um: 10.0, body_radius_nm: 500.0,
-         pll_bandwidth_hz: 10.0, tip_wf_range_ev: [-0.8, 0.0], wf_local_max_ev: 0.02}
+         pll_bandwidth_hz: 10.0, tip_wf_range_ev: [-0.8, 0.0], wf_local_max_ev: 0.02,
+         charge: {q_eff_e: -0.2300, h_e_nm: 0.2016, z_c_nm: 0.844},
+         switching: {y_a: 1.0e-8, v_charge_v: 0.80, lam_c_v: 0.02606, y0: 6.6e-10, v_discharge_v: 1.0, lam_d_v: 0.070}}
 hidden:
   # dphi_nacl_ev [0.85, 1.05] around 0.95 eV: Bennewitz et al., Surf. Interface Anal. 27, 462 (1999),
   # pp. 463-464 and Fig. 1, compensated NaCl/Cu(111) at about 1 V below bare Cu (read 0.93 +- 0.1 V)
