@@ -362,6 +362,8 @@ class Renderer:
             # imaging at a manipulation resistance drags (or picks up) adatoms mid-frame:
             # later rows see the new positions, producing the corresponding row jump in the frame
             w.registry_scan_row(st, j, ox, oy, t_row, speed)
+            if w.au is not None:
+                w.au_scan_row(st, j, ox, oy, t_row)
             # forward — pixel-dwell averaging: the current is integrated while the tip moves
             # one pixel, so sub-pixel structure (an aliased lattice at 0.8 nm/px) averages out.
             # The mesoscopic blur (below) applies to the smooth surface only; the atomic lattice
