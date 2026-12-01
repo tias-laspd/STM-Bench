@@ -1133,7 +1133,30 @@ class World:
                "params": self.kpfm.as_truth()}
         if self.surface.nacl is not None:
             out["nacl"] = self._nacl_truth()
+        if self.au is not None:
+            out["atoms"] = self._au_truth()
         return out
+
+    NEAR_TIP_TRUTH_M = 200e-9
+
+    def _au_truth(self) -> dict:
+        """The Au atoms as the judge and the replay see them (ledger only; never in an action reply or a data header):
+        counts, those within 200 nm of the tip, those that ever changed, and every atom inside a sweep's tip footprint."""
+        reg = self.surface.atom_registry()
+        sx, sy = self.sample_xy()
+
+        def row(j: int) -> dict:
+            a = reg.atoms[j]
+            return {"id": int(a.id), "island": int(a.island), "state": a.state, "state0": a.state0, "status": a.status,
+                    "x_nm": float(a.x * 1e9), "y_nm": float(a.y * 1e9), "x0_nm": float(a.x0 * 1e9), "y0_nm": float(a.y0 * 1e9),
+                    "moved_nm": float(a.moved_m * 1e9), "n_events": len(a.history)}
+
+        near = reg.near(sx, sy, self.NEAR_TIP_TRUTH_M)
+        changed = [j for j, a in enumerate(reg.atoms) if a.history]
+        seen = sorted({e["id"] for ev in self.events if "atoms_in_kernel" in ev for e in ev["atoms_in_kernel"]})
+        idx = {int(a.id): j for j, a in enumerate(reg.atoms)}
+        return {**reg.counts(), "near_tip": [row(int(j)) for j in near], "changed": [row(j) for j in changed],
+                "in_a_kernel": [row(idx[i]) for i in seen if i in idx]}
 
     def _nacl_truth(self) -> dict:
         """The islands as the judge and the replay see them (ledger only)."""
