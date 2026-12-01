@@ -1,0 +1,156 @@
+"""Accidental charge switches, hops, pick-ups and push-aways of an Au atom (stream 0xC4A2, modelling assumptions)."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from stmbench.instrument import Instrument
+from stmsim.physics.atoms import TrapParams, first_arrival, proximity_rate, push_rate
+from stmsim.scenario import Scenario
+from tests.test_atom_switching import Fake
+from tests.test_kpfm_world import kpfm_scenario
+
+P = TrapParams()
+
+
+class FakeTrap(Fake):
+    """Exponential draws as given, the uniform draw fixed."""
+    def __init__(self, e, u):
+        super().__init__(e)
+        self.u = u
+
+    def random(self):
+        return self.u
+
+
+def test_the_proximity_rate_is_r48_at_4_8_angstrom_directly_under_and_grows_below():
+    assert float(proximity_rate(4.8, 0.0, P)) == pytest.approx(P.r48_per_s)
+    assert float(proximity_rate(4.3, 0.0, P)) > 50 * float(proximity_rate(4.8, 0.0, P))
+    assert float(proximity_rate(5.8, 0.0, P)) < 1e-4
+    assert float(proximity_rate(4.8, 1e-9, P)) < 1e-2 * P.r48_per_s            # lateral falloff
+
+
+def test_the_push_rate_needs_positive_bias_and_vanishes_under_the_tip():
+    assert float(push_rate(-0.5, 0.5e-9, P)) == 0.0
+    assert float(push_rate(1.0, 0.0, P)) == 0.0
+    assert float(push_rate(1.0, 0.5e-9, P)) == pytest.approx(P.r1_per_s)
+    assert float(push_rate(0.5, 0.5e-9, P)) < 1e-3
+    assert float(push_rate(3.0, 0.5e-9, P)) == P.push_cap_per_s
+
+
+def test_first_arrival_finds_the_segment_and_fraction_or_none():
+    assert first_arrival([1.0, 1.0, 1.0], [1.0, 1.0, 1.0], 4.0) is None
+    k, f = first_arrival([1.0, 2.0, 1.0], [1.0, 1.0, 1.0], 2.0)
+    assert k == 1 and f == pytest.approx(0.5)
+
+
+def _inst(tmp_path):
+    return Instrument(Scenario.load(kpfm_scenario(tmp_path, paper=True, nacl=True, atoms=True)), 0, tmp_path / "o")
+
+
+def _atom(w, minus):
+    reg = w.atom_registry()
+    idx = np.flatnonzero(reg.minus == minus)
+    k = int(idx[np.argmin(np.hypot(reg.xy[idx, 0], reg.xy[idx, 1]))])
+    ox, oy, _ = w.drift_offset(w.clock.sim())
+    return reg, k, (reg.xy[k, 0] - ox) * 1e9, (reg.xy[k, 1] - oy) * 1e9
+
+
+def _at_atom(inst, minus, bias):
+    w = inst.world
+    reg, k, cx, cy = _atom(w, minus)
+    inst.act("move_tip", x_nm=cx - 0.2, y_nm=cy)
+    w.rng_au_switch = Fake(1e9)                               # the charge switching stays out of these tests
+    w.set_bias(bias)
+    return w, reg, k
+
+
+def test_a_trap_over_a_neutral_atom_hops_it_one_lattice_step_or_switches_it(tmp_path):
+    inst = _inst(tmp_path)
+    w, reg, k = _at_atom(inst, False, 0.2)
+    w.rng_au_trap = FakeTrap(1e-9, 0.9)                       # second half of the proximity outcomes: a hop
+    x0, y0 = reg.xy[k].copy()
+    n0 = len(w.atom_events)
+    w._atoms_stationary(1.0, 0.2, "wait")
+    ev = [e for e in w.atom_events[n0:] if e["kind"] == "atom_hop"]
+    assert len(ev) == 1 and not ev[0]["blocked"] and ev[0]["cause"] == "proximity"
+    step = reg.xy[k] - (x0, y0)
+    assert math.hypot(*step) == pytest.approx(0.399e-9, rel=1e-6)
+    assert reg.atoms[k].moved_m == pytest.approx(0.399e-9, rel=1e-6)
+    # the tip stood on the -x side, so the lattice step points away from it (positive x component)
+    assert step[0] > 0
+    # a low uniform draw: a switch instead
+    w.rng_au_trap = FakeTrap(1e-9, 0.1)
+    state = bool(reg.minus[k])
+    w._atoms_stationary(1.0, 0.2, "wait")
+    assert bool(reg.minus[k]) != state
+
+
+def test_a_hop_off_the_island_is_refused_and_logged(tmp_path):
+    inst = _inst(tmp_path)
+    w = inst.world
+    reg, k, *_ = _atom(w, False)
+    lay = reg.layout
+    a = reg.atoms[k]
+    c, s = math.cos(lay.phi[a.island]), math.sin(lay.phi[a.island])
+    edge = 0.5 * lay.len_a[a.island] - 0.2e-9                 # inside the island, but one step would leave it
+    reg.xy[k] = (lay.cx[a.island] + edge * c, lay.cy[a.island] + edge * s)
+    a.x, a.y = reg.xy[k]
+    moved, _ = reg.hop(k, (c, s), 0.0, "t")
+    assert not moved and a.history[-1][1] == "hop_refused" and a.moved_m == 0.0
+
+
+def test_a_low_bias_trap_can_pick_up_a_charged_atom_and_the_tip_then_carries_it(tmp_path):
+    inst = _inst(tmp_path)
+    w, reg, k = _at_atom(inst, True, -0.3)
+    w.rng_au_trap = FakeTrap(1e-9, 0.95)                      # the last third of an Au- outcomes: a pick-up
+    n0 = len(w.atom_events)
+    w._atoms_stationary(1.0, -0.3, "wait")
+    assert [e["kind"] for e in w.atom_events[n0:]] == ["atom_picked"]
+    assert w.tip.carried == "Au" and reg.atoms[k].status == "on_tip" and not reg.alive[k]
+    assert reg.carried_index == k
+    # a clean apex later takes it with the old apex
+    w._bury_carried_au = getattr(w, "_au_lose_carried")
+    w._au_lose_carried("poke")
+    assert reg.atoms[k].status == "lost" and reg.carried_index is None
+
+
+def test_the_pick_up_outcome_needs_a_bias_below_the_limit_else_it_is_a_hop(tmp_path):
+    for v, kind in ((0.4, "atom_picked"), (0.6, "atom_hop")):
+        (tmp_path / f"v{v}").mkdir()
+        inst = _inst(tmp_path / f"v{v}")
+        w, reg, k = _at_atom(inst, True, v)
+        w.rng_au_trap = FakeTrap(1e-9, 0.95)
+        trap = (0, 0.5, 1.0, 0.0)                                   # a pure proximity trap (no push share)
+        n0 = len(w.atom_events)
+        w._au_trap_apply(reg, k, trap, w.clock.sim(), v, 0.2e-9, np.array([reg.xy[k, 0] - 0.2e-9, reg.xy[k, 1]]), None, "wait")
+        assert w.atom_events[n0]["kind"] == kind
+
+
+def test_a_push_trap_moves_the_charged_atom_along_the_tips_motion(tmp_path):
+    inst = _inst(tmp_path)
+    w, reg, k = _at_atom(inst, True, 1.0)
+    w.rng_au_trap = FakeTrap(1e-9, 0.1)
+    x0 = reg.xy[k].copy()
+    n0 = len(w.atom_events)
+    w._au_trap_apply(reg, k, (0, 0.5, 0.0, 1.0), w.clock.sim(), 1.0, 0.5e-9, np.array([x0[0], x0[1] - 0.5e-9]), (0.0, 1.0), "scan")
+    ev = w.atom_events[n0]
+    assert ev["kind"] == "atom_hop" and ev["cause"] == "push"
+    d = reg.xy[k] - x0
+    assert math.hypot(*d) == pytest.approx(0.399e-9, rel=1e-6) or ev["blocked"]
+
+
+def test_no_trap_draw_is_made_when_no_atom_is_near_the_tip(tmp_path):
+    inst = _inst(tmp_path)
+    w = inst.world
+    w.rng_au_trap = Fake(1e-9)
+    ox, oy, _ = w.drift_offset(w.clock.sim())
+    reg = w.atom_registry()
+    for x in range(-200, 200, 9):
+        if reg.near(x * 1e-9 + ox, oy, 12e-9).size == 0:
+            inst.act("move_tip", x_nm=float(x), y_nm=0.0)
+            break
+    w._atoms_stationary(5.0, 1.2, "wait")
+    assert w.rng_au_trap.n == 0

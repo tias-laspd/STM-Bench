@@ -62,7 +62,17 @@ initial:
   kpfm: {cone_half_angle_deg: 15.0, cone_length_um: 10.0, body_radius_nm: 500.0,
          pll_bandwidth_hz: 10.0, tip_wf_range_ev: [-0.8, 0.0], wf_local_max_ev: 0.02,
          charge: {q_eff_e: -0.2300, h_e_nm: 0.2016, z_c_nm: 0.844},
-         switching: {y_a: 1.0e-8, v_charge_v: 0.80, lam_c_v: 0.02606, y0: 6.6e-10, v_discharge_v: 1.0, lam_d_v: 0.070}}
+         switching: {y_a: 1.0e-8, v_charge_v: 0.80, lam_c_v: 0.02606, y0: 6.6e-10, v_discharge_v: 1.0, lam_d_v: 0.070},
+         # traps (all modelling assumptions; only the papers' qualitative statements anchor them): closer than 4.8 A above the
+         # film (Gross 2009: unexpected charge switches and hops), r48 0.02 /s with a 0.12 A decay length is the largest
+         # that keeps a 22 s pass at 5.8 A below 0.05 % (it is 0.011 %), a 5 s stay at 4.8 A below 10 % (9.5 %) and
+         # still gives >= 50 % in 2 s at 4.3 A (92 %); push-away of an Au- at +1 V (Repp 2004, p. 493): 5 /s, e-fold per
+         # 50 mV, zero under the tip, peaking 0.5 nm aside; picked up below +0.5 V.
+         traps: {r48_per_s: 0.02, lam_nc_a: 0.12, sigma_nc_nm: 0.3, r1_per_s: 5.0, v_push_v: 1.0, lam_p_v: 0.05,
+                 sigma_p_nm: 0.5, push_cap_per_s: 100.0, v_pickup_max_v: 0.5, reach_nm: 2.5},
+         # an Au picked up shifts the tip's V* by +0.405 V: Gross et al. 2014 (g14_fig3_out.txt, Na site, z ~ 0): V* = +163 mV
+         # with an Au-terminated tip, -242 mV with a Cu-terminated one (modelling assumption: the tip was Cu-like before)
+         pickup_vstar_shift_v: {Au: 0.405}}
 hidden:
   # dphi_nacl_ev [0.85, 1.05] around 0.95 eV: Bennewitz et al., Surf. Interface Anal. 27, 462 (1999),
   # pp. 463-464 and Fig. 1, compensated NaCl/Cu(111) at about 1 V below bare Cu (read 0.93 +- 0.1 V)

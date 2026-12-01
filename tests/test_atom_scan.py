@@ -37,6 +37,7 @@ def test_a_scan_that_charges_the_atom_draws_its_rows_with_the_state_in_force_and
     w.rng_au_switch = Fake(1e9)                                   # (the settling after the bias change must not switch it)
     inst.act("set_bias", bias_v=1.2)                              # a bias that charges an Au0
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     n0 = len(w.atom_events)
     t0 = w.clock.sim()
     fr = _scan(inst, cx, cy)
@@ -82,6 +83,7 @@ def test_a_scan_far_from_every_atom_draws_nothing(tmp_path):
     inst.act("move_tip", x_nm=spot[0], y_nm=spot[1])
     inst.act("set_bias", bias_v=1.2)
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     _scan(inst, spot[0], spot[1], size=10.0, px=32)
     assert w.rng_au_switch.n == 0
     assert [e for e in w.events if e["kind"] == "charge_switch"] == []
@@ -95,6 +97,7 @@ def test_a_move_over_an_atom_charges_it_where_it_passes_and_is_not_counted_twice
     w.rng_au_switch = Fake(1e9)
     inst.act("set_bias", bias_v=1.2)
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     calls = []
     real = w._atoms_stationary
     w._atoms_stationary = lambda *a, **kw: (calls.append(a), real(*a, **kw))[1]
@@ -114,6 +117,7 @@ def test_a_move_far_from_the_atoms_draws_nothing_and_a_world_without_atoms_has_n
     reg = w.atom_registry()
     ox, oy, _ = w.drift_offset(w.clock.sim())
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     # a short move between two points that no atom is within 2.5 nm of
     for x in range(-200, 200, 7):
         a, b = (x, 0.0), (x + 6.0, 0.0)

@@ -40,6 +40,17 @@ of an action (the points of a sweep, a pulse, a wait): one exponential random nu
 where the accumulated hazard crosses it. (Y_a, λ_c) and (Y₀, λ_d) are in the scenario; how they were calibrated is in the
 scenario's comments (P2-M2 report).
 
+**Traps** (:class:`TrapParams`; every number is a modelling assumption, only the qualitative statements of the papers
+anchor them). Gross et al. 2009 (p. 1429): closer than the 4.8 Å of Fig. 2, charge switches and lateral hops of the atom
+set in unexpectedly. Repp et al. 2004 (p. 493): at about +1 V an Au⁻ is pushed aside by a tip that comes near laterally;
+at lower or negative bias it is often picked up. The model: *proximity*, a hazard r₄₈·exp((4.8 Å − Δz)/λ)·exp(−ρ²/2σ²)
+for either state at any bias (Δz measured as the papers do: the gap above the film plus 1.3 Å; ρ the lateral distance), whose
+outcome is for an Au⁰ a switch or a hop (half and half) and for an Au⁻ a switch, a hop or a pick-up (thirds; a pick-up
+needs V < +0.5 V, else a hop); and a *push*, for an Au⁻ at V > 0 only, r₁·exp((V − 1 V)/λ_p)·f(ρ) with
+f(ρ) = (ρ/σ)² exp(1 − (ρ/σ)²) (zero straight under the tip, where the field is vertical, one at ρ = σ), capped at 100/s, whose outcome is
+a hop along the tip's lateral motion (away from the tip when it stands still). A hop is one lattice step (0.399 nm) along
+the nearest of the island's four lattice directions; it is refused when it would leave the island or land on another atom.
+
 **Charge** (:class:`ChargeParams`): the screened point charge of P2-M1's registered model: a dipole
 p = q_eff·h_e at the geometric height z_c above the metal. The values in the P8 scenario are the ones of the
 re-calibration of section 17.10 of the phase-2 design page (p from Fig. 3's +29 mV, q_eff from its
@@ -260,19 +271,80 @@ def integrate_switching(rng, minus0: bool, v, i_zero, i_minus, share_zero, share
 
 
 @dataclass(frozen=True)
+class TrapParams:
+    # proximity (below 4.8 A above the film's top, plus the papers' 1.3 A)
+    r48_per_s: float = 0.02
+    lam_nc_a: float = 0.12
+    sigma_nc_nm: float = 0.3
+    # push-away of an Au- at positive bias
+    r1_per_s: float = 5.0
+    v_push_v: float = 1.0
+    lam_p_v: float = 0.05
+    sigma_p_nm: float = 0.5
+    push_cap_per_s: float = 100.0
+    # a pick-up needs a bias below this
+    v_pickup_max_v: float = 0.5
+    reach_nm: float = 2.5
+
+    _KEYS = ("r48_per_s", "lam_nc_a", "sigma_nc_nm", "r1_per_s", "v_push_v", "lam_p_v", "sigma_p_nm", "push_cap_per_s",
+             "v_pickup_max_v", "reach_nm")
+
+    @classmethod
+    def from_yaml(cls, cfg: dict[str, Any] | None) -> "TrapParams":
+        cfg = dict(cfg or {})
+        _only_known(cfg, cls._KEYS, "kpfm.traps")
+        p = cls(**{k: float(v) for k, v in cfg.items()})
+        if min(p.lam_nc_a, p.sigma_nc_nm, p.lam_p_v, p.sigma_p_nm, p.push_cap_per_s) <= 0 or p.r48_per_s < 0 or p.r1_per_s < 0:
+            raise ValueError("kpfm.traps: widths and the cap must be positive, rates not negative")
+        return p
+
+
+def proximity_rate(dz_a, rho_m, p: TrapParams):
+    """Hazard (1/s) of an accidental switch, hop or pick-up from a tip ``dz_a`` Å above the film (the papers' convention)
+    and ``rho_m`` aside. Capped at 1e4/s (the tip is then in the sample)."""
+    dz = np.asarray(dz_a, float)
+    r = p.r48_per_s * np.exp(np.minimum((4.8 - dz) / p.lam_nc_a, 30.0)) * np.exp(-0.5 * (np.asarray(rho_m, float) / (p.sigma_nc_nm * 1e-9)) ** 2)
+    return np.minimum(r, 1.0e4)
+
+
+def push_rate(v, rho_m, p: TrapParams):
+    """Hazard (1/s) that the tip pushes an Au⁻ aside at the positive bias ``v``, ρ aside (zero for v ≤ 0 and under the tip)."""
+    v = np.asarray(v, float)
+    x = (np.asarray(rho_m, float) / (p.sigma_p_nm * 1e-9)) ** 2
+    r = p.r1_per_s * np.exp(np.minimum((v - p.v_push_v) / p.lam_p_v, 30.0)) * x * np.exp(1.0 - x)
+    return np.where(v > 0.0, np.minimum(r, p.push_cap_per_s), 0.0)
+
+
+def first_arrival(rate, dt, budget: float):
+    """Where a hazard ``rate`` (1/s per segment) over segments of ``dt`` seconds first accumulates to ``budget``:
+    ``(segment, fraction of it)`` or None."""
+    rate = np.atleast_1d(np.asarray(rate, float))
+    dt = np.broadcast_to(np.asarray(dt, float), rate.shape)
+    h = rate * dt
+    cum = np.cumsum(h)
+    if cum.size == 0 or cum[-1] < budget:
+        return None
+    k = int(np.argmax(cum >= budget))
+    before = cum[k] - h[k]
+    return k, float((budget - before) / h[k]) if h[k] > 0 else 0.0
+
+
+@dataclass(frozen=True)
 class AtomParams:
     """Everything a scenario says about its atoms (blocks ``nacl.atoms`` and ``kpfm.charge``)."""
     layout: AtomLayoutParams
     charge: ChargeParams = field(default_factory=ChargeParams)
     shape: ShapeParams = field(default_factory=ShapeParams)
     switching: SwitchParams = field(default_factory=SwitchParams)
+    traps: TrapParams = field(default_factory=TrapParams)
 
     @classmethod
     def from_yaml(cls, atoms_cfg: dict, kpfm_cfg: dict | None) -> "AtomParams":
         kpfm_cfg = kpfm_cfg or {}
         return cls(layout=AtomLayoutParams.from_yaml(atoms_cfg), charge=ChargeParams.from_yaml(kpfm_cfg.get("charge")),
                    shape=ShapeParams.from_yaml(atoms_cfg.get("shape")),
-                   switching=SwitchParams.from_yaml(kpfm_cfg.get("switching")))
+                   switching=SwitchParams.from_yaml(kpfm_cfg.get("switching")),
+                   traps=TrapParams.from_yaml(kpfm_cfg.get("traps")))
 
 
 #: the keys of ``initial.kpfm`` that belong to the atoms, not to :class:`KpfmParams`
@@ -313,6 +385,7 @@ class AtomRegistry:
         self.minus = np.array([a.state == "minus" for a in self.atoms], bool)
         self.alive = np.ones(len(self.atoms), bool)
         self.epoch = 0
+        self.carried_index: int | None = None          # the atom the tip carries (picked up), if any
 
     # ── layout ──
     def _build(self, site_seed: int, lay) -> None:
@@ -387,6 +460,40 @@ class AtomRegistry:
             if near.any():
                 out[near] += atom_profile(rho[near], bool(self.minus[k]), shape, current_a)
         return out
+
+    def hop(self, k: int, away_xy, sim_s: float, cause: str) -> tuple[bool, tuple[float, float]]:
+        """One lattice step of atom ``k`` along the island's lattice direction nearest to ``away_xy`` (a 2-vector). Refused
+        (returns False) when the target lies outside the island or within 0.3 nm of another atom. Returns (moved, target)."""
+        a = self.atoms[k]
+        lay = self.layout
+        c, s = math.cos(lay.phi[a.island]), math.sin(lay.phi[a.island])
+        step = self.params.lattice_nm * 1e-9
+        dirs = np.array([[c, s], [-s, c], [-c, -s], [s, -c]])
+        away = np.asarray(away_xy, float)
+        d = dirs[int(np.argmax(dirs @ away))] if float(np.hypot(*away)) > 0 else dirs[0]
+        tx, ty = a.x + step * d[0], a.y + step * d[1]
+        dx, dy = tx - lay.cx[a.island], ty - lay.cy[a.island]
+        u, v = dx * c + dy * s, -dx * s + dy * c
+        inside = abs(u) <= 0.5 * lay.len_a[a.island] - step and abs(v) <= 0.5 * lay.len_b[a.island] - step
+        free = not np.any(self.alive & (np.arange(self.n) != k) & (np.hypot(self.xy[:, 0] - tx, self.xy[:, 1] - ty) < 0.3e-9))
+        if not (inside and free):
+            a.history.append((float(sim_s), "hop_refused", {"cause": cause}))
+            return False, (tx, ty)
+        a.history.append((float(sim_s), "hop", {"cause": cause, "from": (a.x, a.y), "to": (tx, ty)}))
+        a.moved_m += step
+        a.x, a.y = tx, ty
+        a.ij = (a.ij[0] + int(round(float((d[0] * c + d[1] * s)))), a.ij[1] + int(round(float((-d[0] * s + d[1] * c)))))
+        self.xy[k] = (tx, ty)
+        self.epoch += 1
+        return True, (tx, ty)
+
+    def pick_up(self, k: int, sim_s: float) -> None:
+        a = self.atoms[k]
+        a.status = "on_tip"
+        self.alive[k] = False
+        self.carried_index = k
+        a.history.append((float(sim_s), "pickup", {}))
+        self.epoch += 1
 
     def set_state(self, k: int, minus: bool, sim_s: float, cause: str) -> None:
         """Change atom ``k``'s charge state and record it in its history."""

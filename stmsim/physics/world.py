@@ -653,6 +653,8 @@ class World:
         """An apex that came back clean no longer holds the atom the tip had picked up: a poke
         (:meth:`Tip.poke`) leaves it in the deposit, a pulse that re-forms the apex clean
         (:meth:`Tip.pulse`) takes it with the old apex. Lost, and the tip can move atoms again."""
+        if self.au is not None and self.tip.carried is None:
+            self._au_lose_carried(cause)             # an Au atom the tip had picked up goes with the old apex
         reg = self.surface.site.adatoms
         if reg is None or reg.carried is None or self.tip.carried is not None:
             return
@@ -1876,6 +1878,8 @@ class World:
         order = np.concatenate([np.arange(n), np.arange(n)[::-1]]) if backward else np.arange(n)
         at_start, events = integrate_switching(self.rng_au_switch, minus_now, vs[order], out["i_zero"][order],
                                                out["i_minus"][order], s0, s1, t_pt, self.au.switching)
+        prm = self.surface.nacl[0]
+        out["dz_a"] = (gap + lift_now - (prm.thickness_m - prm.h_app_m(self.bias_v))) * 1e10 + 1.3   # the tip's height, fixed
         out.update(reg=reg, k=k, rho=rho, events=events, n=n, backward=backward, minus0=minus_now,
                    minus_f=at_start[:n], minus_b=(at_start[n:][::-1] if backward else at_start[:n]), order=order)
 
@@ -1924,6 +1928,17 @@ class World:
             self._atom_event("charge_switch", atom_id=int(reg.atoms[k].id), at_sim_s=t_ev,
                              to="minus" if to_minus else "zero", cause=cause, bias_v=float(au["order_v"][seg]) if "order_v" in au else float(bias_v),
                              rho_nm=float(au["rho"] * 1e9), x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9))
+        # the traps over the same visits (the tip's height is fixed during a sweep). A trap's event takes effect when the
+        # sweep ends (its data show the atom as it was, one sweep being one measurement); it is logged at its own time
+        m = len(au["order"])
+        rho = np.full(m, au["rho"])
+        v = au["order_v"]
+        t_start = t0 + np.arange(m) * dt
+        trap = self._au_trap_draw(bool(reg.minus[k]), rho, np.full(m, dt), v, np.full(m, au["dz_a"]))
+        if trap is not None:
+            sx, sy = self.sample_xy()
+            self._au_trap_apply(reg, k, trap, float(t_start[trap[0]] + trap[1] * dt), float(v[trap[0]]), au["rho"],
+                                np.array([sx, sy]), None, cause)
 
     def _atom_event(self, kind: str, **detail) -> None:
         self.atom_events.append({"kind": kind, **detail})
@@ -1934,64 +1949,124 @@ class World:
         return float(iv_curve(np.array([v]), gap, self.phi_junction(), self.ldos_under_tip(sx, sy), self.tip.ldos)[0])
 
     def _atoms_stationary(self, dt_s: float, v: float, cause: str) -> None:
-        """The charge switching of the atom under the tip over a stretch of ``dt_s`` seconds at the bias ``v``, the tip
-        not moving (a wait, the settling after an action, a pulse). The junction carries the loop's setpoint current when
-        the loop is on, else the current at the held height, which differs with the atom's state."""
-        from .atoms import integrate_switching
+        """What happens to the atom under the tip over ``dt_s`` seconds at the bias ``v``, the tip not moving (a wait, the
+        settling after an action, a pulse): its charge switching and the traps (:meth:`_au_pass`)."""
         if self.au is None or self.withdrawn or dt_s <= 0.0:
             return
         near = self._au_nearest()
         if near is None:
             return
         reg, k, rho = near
-        h0, h1, s0, s1 = self._au_shapes(rho)
-        minus_now = bool(reg.minus[k])
-        if self.zctrl.on:
-            i0 = i1 = abs(self.zctrl.setpoint_a)
-        else:
-            lift_now = h1 if minus_now else h0
-            base = self.surface_height_here() - lift_now
-            z = self.tip_height_m()
-            i0 = abs(self._iv_point(v, max(z - (base + h0), 0.02e-9)))
-            i1 = abs(self._iv_point(v, max(z - (base + h1), 0.02e-9)))
-        _, events = integrate_switching(self.rng_au_switch, minus_now, [v], [i0], [i1], s0, s1, dt_s, self.au.switching)
-        t0 = self.clock.sim()
-        for _seg, frac, to_minus in events:
-            t_ev = t0 + frac * dt_s
-            reg.set_state(k, to_minus, t_ev, cause)
-            self._atom_event("charge_switch", atom_id=int(reg.atoms[k].id), at_sim_s=float(t_ev),
-                             to="minus" if to_minus else "zero", cause=cause, bias_v=float(v), rho_nm=float(rho * 1e9),
-                             x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9))
+        sx, sy = self.sample_xy()
+        self._au_pass(reg, k, np.array([rho]), np.array([self.clock.sim()]), np.array([float(dt_s)]), v, cause,
+                      tip_xy=np.array([[sx, sy]]))
 
-    def _au_pass(self, reg, k: int, rho, t_start, dt, v: float, cause: str, **ledger) -> None:
-        """The charge switching of atom ``k`` over a sequence of samples of the tip's path: ``rho`` (m, the tip's axis to
-        the atom), ``t_start`` (s of sim time each sample begins) and ``dt`` (s each lasts), at the bias ``v``. The loop
-        holds the setpoint current when it is on, else the junction at the held height (the base height taken as the one
-        under the atom now)."""
+    def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
+        """The tip's height above the film's top in the papers' convention, Å: Δz = (height above the film's top) + 1.3 Å.
+        With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off the
+        tip's own height counts. ``extra_m``: a z offset on top."""
+        from .atoms import atom_profile
+        prm = self.surface.nacl[0]
+        film_top_below_apparent = prm.thickness_m - prm.h_app_m(self.bias_v)         # chi = 1 on an island
+        if self.zctrl.on:
+            lift = atom_profile(rho, minus, self.au.shape, abs(self.zctrl.setpoint_a))
+            return (lift + self.equilibrium_gap() - film_top_below_apparent + extra_m) * 1e10 + 1.3
+        base = self.surface_height_here() - self.atom_lift_here()
+        return np.full(np.shape(rho), (self.tip_height_m() - base - film_top_below_apparent + extra_m) * 1e10 + 1.3)
+
+    def _au_trap_draw(self, minus: bool, rho, dt, v, dz_a):
+        """Where the atom meets a trap during a pass (proximity at any bias, push-away of an Au⁻ at positive bias), or None.
+        One exponential random number from the traps' own stream per pass; ``(segment, fraction, proximity rate, push rate)``."""
+        from .atoms import first_arrival, proximity_rate, push_rate
+        pr = self.au.traps
+        r_prox = proximity_rate(dz_a, rho, pr)
+        r_push = push_rate(np.broadcast_to(v, np.shape(rho)), rho, pr) if minus else np.zeros(np.shape(rho))
+        e = float(self.rng_au_trap.exponential())
+        hit = first_arrival(r_prox + r_push, dt, e)
+        if hit is None:
+            return None
+        return hit[0], hit[1], float(r_prox[hit[0]]), float(r_push[hit[0]])
+
+    def _au_trap_apply(self, reg, k: int, trap, t_ev: float, v: float, rho: float, tip_xy, motion, cause: str, **ledger) -> None:
+        """The outcome of a trap: a hop, a switch or a pick-up (see :mod:`stmsim.physics.atoms`)."""
+        _seg, _frac, r_prox, r_push = trap
+        pr = self.au.traps
+        a = reg.atoms[k]
+        u = float(self.rng_au_trap.random())
+        total = r_prox + r_push
+        minus = bool(reg.minus[k])
+        away = np.array([reg.xy[k, 0] - tip_xy[0], reg.xy[k, 1] - tip_xy[1]])
+        if u * total < r_push:                                     # pushed aside, along the tip's own motion
+            how, vec = "push", (np.asarray(motion, float) if motion is not None and float(np.hypot(*motion)) > 0 else away)
+        else:
+            u2 = (u * total - r_push) / max(r_prox, 1e-300)
+            vec = away
+            if not minus:
+                how = "switch" if u2 < 0.5 else "hop"
+            else:
+                how = "switch" if u2 < 1.0 / 3.0 else ("hop" if u2 < 2.0 / 3.0 else "pickup")
+                if how == "pickup" and (v >= pr.v_pickup_max_v or self.tip.carried is not None):
+                    how = "hop"                                       # a pick-up needs a low or negative bias and a free apex
+        common = dict(atom_id=int(a.id), at_sim_s=float(t_ev), cause="push" if how == "push" else "proximity", **ledger)
+        if how == "switch":
+            reg.set_state(k, not minus, t_ev, "proximity")
+            self._atom_event("charge_switch", to="zero" if minus else "minus", bias_v=float(v), rho_nm=float(rho * 1e9),
+                             x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9), **{**common, "cause": "proximity"})
+        elif how == "pickup":
+            self.tip.pick_up(t_ev, "Au")
+            reg.pick_up(k, t_ev)
+            self._atom_event("atom_picked", bias_v=float(v), rho_nm=float(rho * 1e9), **common)
+        else:
+            x0, y0 = float(reg.xy[k, 0]), float(reg.xy[k, 1])
+            moved, (tx, ty) = reg.hop(k, vec, t_ev, common["cause"])
+            self._atom_event("atom_hop", from_nm=[x0 * 1e9, y0 * 1e9], to_nm=[tx * 1e9, ty * 1e9], blocked=not moved,
+                             bias_v=float(v), rho_nm=float(rho * 1e9), **common)
+
+    def _au_pass(self, reg, k: int, rho, t_start, dt, v: float, cause: str, tip_xy=None, motion=None, extra_m: float = 0.0,
+                 **ledger) -> None:
+        """What happens to atom ``k`` over a sequence of samples of the tip's path: ``rho`` (m, the tip's axis to the atom),
+        ``t_start`` (s of sim time each sample begins), ``dt`` (s each lasts), ``tip_xy`` (their sample-frame places) and
+        ``motion`` (the tip's direction of travel at each), at the bias ``v``. The traps come first (one draw of the traps'
+        stream); the charge switching then runs over the samples until the trap, which ends the pass. The loop holds the
+        setpoint current when it is on, else the junction at the held height."""
         from .atoms import atom_current_share, atom_profile, integrate_switching
+        rho, t_start, dt = np.asarray(rho, float), np.asarray(t_start, float), np.asarray(dt, float)
+        n = len(rho)
+        minus_now = bool(reg.minus[k])
+        dz_a = self._au_dz_a(rho, minus_now, extra_m)
+        trap = self._au_trap_draw(minus_now, rho, dt, v, dz_a)
+        use = n if trap is None else trap[0] + 1
+        dt_use = dt[:use].copy()
+        if trap is not None:
+            dt_use[-1] *= trap[1]
+        rho_u = rho[:use]
         sh = self.au.shape
         i_ref = abs(self.zctrl.setpoint_a)
-        h0 = atom_profile(rho, False, sh, i_ref)
-        h1 = atom_profile(rho, True, sh, i_ref)
+        h0 = atom_profile(rho_u, False, sh, i_ref)
+        h1 = atom_profile(rho_u, True, sh, i_ref)
         kap = self.kappa_m()
         s0, s1 = atom_current_share(kap, h0), atom_current_share(kap, h1)
-        minus_now = bool(reg.minus[k])
         if self.zctrl.on:
-            i0 = i1 = np.full(len(rho), abs(self.zctrl.setpoint_a))
+            i0 = i1 = np.full(use, abs(self.zctrl.setpoint_a))
         else:
             base = self.surface_height_here() - self.atom_lift_here()
             z = self.tip_height_m()
             i0 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h0])
             i1 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h1])
-        _, events = integrate_switching(self.rng_au_switch, minus_now, np.full(len(rho), v), i0, i1, s0, s1, dt,
+        _, events = integrate_switching(self.rng_au_switch, minus_now, np.full(use, v), i0, i1, s0, s1, dt_use,
                                         self.au.switching)
         for seg, frac, to_minus in events:
-            t_ev = float(t_start[seg] + frac * dt[seg])
+            t_ev = float(t_start[seg] + frac * dt_use[seg])
             reg.set_state(k, to_minus, t_ev, cause)
             self._atom_event("charge_switch", atom_id=int(reg.atoms[k].id), at_sim_s=t_ev,
                              to="minus" if to_minus else "zero", cause=cause, bias_v=float(v),
                              rho_nm=float(rho[seg] * 1e9), x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9),
                              **ledger)
+        if trap is not None:
+            seg, frac = trap[0], trap[1]
+            xy = tip_xy[seg] if tip_xy is not None else np.array(self.sample_xy())
+            mo = motion[seg] if motion is not None else None
+            self._au_trap_apply(reg, k, trap, float(t_start[seg] + frac * dt[seg]), v, float(rho[seg]), xy, mo, cause, **ledger)
 
     def au_scan_row(self, st, row: int, ox: float, oy: float, t_row: float) -> None:
         """Per-row hook of the renderer (the frame is drawn whole at ``scan_start``): the atoms the tip passes over in
@@ -2019,7 +2094,13 @@ class World:
             order = np.concatenate([np.flatnonzero(near), np.flatnonzero(near)[::-1]])
             t_start = np.concatenate([t_f[near], t_b[near][::-1]])
             dts = np.concatenate([np.full(int(near.sum()), dt_f), np.full(int(near.sum()), dt_b)])
-            self._au_pass(reg, int(k), rho[order], t_start, dts, self.bias_v, "scan", row_sim_s=float(t_row))
+            ax_dir = np.array([xs[-1] - xs[0], ys[-1] - ys[0]])
+            ax_dir = ax_dir / max(float(np.hypot(*ax_dir)), 1e-30)
+            nn = int(near.sum())
+            pos = np.stack([xs[order], ys[order]], axis=1)
+            mot = np.concatenate([np.tile(ax_dir, (nn, 1)), np.tile(-ax_dir, (nn, 1))])      # forward, then back
+            self._au_pass(reg, int(k), rho[order], t_start, dts, self.bias_v, "scan", tip_xy=pos, motion=mot,
+                          row_sim_s=float(t_row))
 
     def _au_path(self, x0: float, y0: float, x1: float, y1: float, speed_m_s: float) -> None:
         """The atoms a move passes over: for every atom within reach of the straight path, the tip's samples while it is
@@ -2049,8 +2130,20 @@ class World:
             n = max(int(math.ceil((s_hi - s_lo) / 0.25e-9)), 1)
             s = s_lo + (np.arange(n) + 0.5) * (s_hi - s_lo) / n
             rho = np.hypot(s - s_atom, perp)
+            pos = p0[None, :] + s[:, None] * u[None, :]
             self._au_pass(reg, int(k), rho, t0 + s / speed_m_s - 0.5 * (s_hi - s_lo) / n / speed_m_s,
-                          np.full(n, (s_hi - s_lo) / n / speed_m_s), self.bias_v, "move")
+                          np.full(n, (s_hi - s_lo) / n / speed_m_s), self.bias_v, "move", tip_xy=pos,
+                          motion=np.tile(u, (n, 1)))
+
+    def _au_lose_carried(self, cause: str) -> None:
+        reg = self.surface.atom_registry()
+        k = reg.carried_index
+        if k is None or reg.atoms[k].status != "on_tip":
+            return
+        reg.atoms[k].status = "lost"
+        reg.atoms[k].history.append((float(self.clock.sim()), "lost", {"cause": cause}))
+        reg.carried_index = None
+        self._atom_event("atom_lost", atom_id=int(reg.atoms[k].id), at_sim_s=float(self.clock.sim()), cause=cause)
 
     def lose_au_atoms(self, x: float, y: float, radius: float, cause: str) -> None:
         """The Au atoms within ``radius`` of a point are lost (a pulse's field under the apex, a spatter)."""

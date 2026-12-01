@@ -135,6 +135,7 @@ def test_the_retrace_goes_on_in_the_state_the_sweep_left(tmp_path):
     reg, k = _nearest(w, False)
     _place(w, *reg.xy[k])
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     cur = w.sts_curve(0.1, 1.2, 121, settle_s=0.0, integ_s=0.005, backward=True)
     ev = [e for e in w.events if e["kind"] == "sts"][-1]
     assert len(ev["switch_points"]) == 1 and ev["switch_points"][0]["visit"] < 120      # during the forward sweep
@@ -151,6 +152,7 @@ def test_a_wait_over_an_au_minus_at_a_discharging_bias_can_switch_it_and_far_fro
     _place(w, *reg.xy[k])
     w.bias_v = -1.0
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     w.tunnel_interval(5.0)
     sw = [e for e in w.events if e["kind"] == "charge_switch"]
     assert len(sw) == 1 and sw[0]["cause"] == "wait" and sw[0]["to"] == "zero" and not reg.minus[k]
@@ -171,6 +173,7 @@ def test_a_pulse_integrates_its_own_bias(tmp_path):
     reg, k = _nearest(w, True)
     _place(w, *reg.xy[k])
     w.rng_au_switch = Fake(1e-9)
+    w.rng_au_trap = Fake(1e9)                                     # no trap: this test is about the charge
     w.bias_pulse(0.05, -1.0, True, 1)
     sw = [e for e in w.events if e["kind"] == "charge_switch"]
     assert len(sw) == 1 and sw[0]["cause"] == "pulse" and sw[0]["bias_v"] == -1.0 and sw[0]["to"] == "zero"
