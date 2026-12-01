@@ -14,7 +14,7 @@ data analysis supports it.
   preamplifier saturation, spectroscopy, and atom manipulation whose outcome depends on
   junction resistance, speed, tip state and local environment. Controller modules expose
   the physics through an SPM-controller TCP protocol.
-- **`stmbench`** is the experiment around it: seven scenarios in six paper families,
+- **`stmbench`** is the experiment around it: eight scenarios in seven paper families,
   per-seed hidden targets, a judge that checks both reported results and acquisition
   evidence, episode budgets and records, the MCP instrument, reference solutions and scripted
   baselines, and replay tools.
@@ -91,7 +91,7 @@ Other useful boundaries:
 - [stmbench/reference/](stmbench/reference/) holds the privileged reference solutions and
   [stmbench/baselines/](stmbench/baselines/) the scripted baselines, which see only what an
   MCP agent sees.
-- `P1`–`P5` and `P7` are the paper families (P6 is a prototype on another branch, so its number is
+- `P1`–`P5`, `P7` and `P8` are the paper families (P6 is a prototype on another branch, so its number is
   unused here); `B1`–`B9` are skill scenarios kept as simulator fixtures (the instrument refuses
   them). [trackA/](stmbench/trackA/) is retained development work outside the current scope.
 
