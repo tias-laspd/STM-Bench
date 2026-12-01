@@ -15,8 +15,11 @@ S1 = np.array([-1.37, -0.99, -0.76, -0.57, -0.42, -0.31, -0.20, -0.10, -0.065])
 
 
 def test_the_default_force_reproduces_the_supplements_au0_minus_nacl_curve_within_the_reading_error():
+    """In the original's frame: its dz is the oscillation's centre relative to the set point, our height = original - 0.456 A (median
+    tip), the closest approach (the term's argument) is that minus the amplitude 0.22 A."""
     p = AtomForceParams()
-    df = delta_f(lambda z: -p.f_a_n * np.exp(-z / (p.lam_a_a * 1e-10)), DZ, 0.22e-10, 23e3, 1800.0)
+    closest = DZ - 0.456e-10 - 0.22e-10
+    df = delta_f(lambda z: -p.f_a_n * np.exp(-z / (p.lam_a_a * 1e-10)), closest, 0.22e-10, 23e3, 1800.0)
     assert np.sqrt(np.mean((df - S1) ** 2)) < 0.02 and np.abs(df - S1).max() < 0.035
 
 

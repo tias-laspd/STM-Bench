@@ -340,10 +340,13 @@ class AtomForceParams:
     that fixes the charge split). ``dz`` is the papers' convention (height above the film's top + 1.3 A).
     F_a, lam_a: least-squares fit of the model's own FM integral to Gross 2009 supplement Fig. S1A, Au0 minus NaCl, nine
     points 4.8-7.0 A (2c's reading, +-0.02 Hz; V = -2 mV, A = 0.22 A, f0 = 23 kHz, k = 1800 N/m): rms 0.016 Hz,
-    chi2/dof 0.81 (briefs/kpfm/p8/p2m2/atom_force_fit.py). sigma_a: modelling assumption, Fig. 1D's Au0 FWHM 6.6 A at
+    chi2 5.66 for 9 points (briefs/kpfm/p8/p2m3/refit_chain.py step 4). The original's dz of those points is the oscillation's
+    CENTRE relative to the 2 pA / 50 mV set point (our height = original - 0.456 A for the median tip), so the closest approach
+    of the term's argument is original - 0.456 A - A. (The first fit, F_a 5.275e-8 N, took the original dz as the closest
+    approach, a misreading; lam_a does not depend on it.) sigma_a: modelling assumption, Fig. 1D's Au0 FWHM 6.6 A at
     dz = 5.0 A taken as that of a Gaussian in rho (FWHM = 2.355 sigma), no tip convolution. Not modelled (FIDELITY): the
     stronger short-range term of Au-, and its 0.4 A sinking."""
-    f_a_n: float = 5.2754e-8
+    f_a_n: float = 1.7173e-8
     lam_a_a: float = 0.6023
     sigma_a_nm: float = 0.280
     dz_offset_a: float = 1.3

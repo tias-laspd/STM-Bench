@@ -77,8 +77,10 @@ initial:
          # with an Au-terminated tip, -242 mV with a Cu-terminated one (modelling assumption: the tip was Cu-like before)
          pickup_vstar_shift_v: {Au: 0.405},
          # the Au atom's own short-range force, bias independent and equal for both states: F_a, lam_a fitted to the
-         # supplement's Fig. S1A Au0 - NaCl (9 points, rms 0.016 Hz); sigma_a from Fig. 1D's 6.6 A FWHM (assumption)
-         atom_force: {f_a_n: 5.2754e-8, lam_a_a: 0.6023, sigma_a_nm: 0.280, dz_offset_a: 1.3}}
+         # supplement's Fig. S1A Au0 - NaCl (9 points, rms 0.016 Hz) in the height frame of the original (centre of the oscillation,
+         # relative to the 2 pA / 50 mV set point; first fit 5.275e-8 N took the original dz as the closest approach); sigma_a from
+         # Fig. 1D's 6.6 A FWHM (assumption)
+         atom_force: {f_a_n: 1.7173e-8, lam_a_a: 0.6023, sigma_a_nm: 0.280, dz_offset_a: 1.3}}
 hidden:
   # dphi_nacl_ev [0.85, 1.05] around 0.95 eV: Bennewitz et al., Surf. Interface Anal. 27, 462 (1999),
   # pp. 463-464 and Fig. 1, compensated NaCl/Cu(111) at about 1 V below bare Cu (read 0.93 +- 0.1 V)
