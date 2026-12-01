@@ -282,6 +282,10 @@ class TrapParams:
     r_near_per_s: float = 0.01
     d_ref_a: float = 4.58
     lam_nc_a: float = 0.09
+    # the original's reference minus ours, for the MEDIAN tip: its 2 pA / 50 mV set point is 4.544 A in the old convention (film top
+    # + 1.3 A), the original calls it 5.0 A. A constant of the scenario, not each tip's own set point: the hazard follows the real
+    # distance, which does not change with a tip's work function (4a, 2026-12-02); the judge's dz_ref_A does use each tip's own
+    frame_offset_a: float = 0.456
     sigma_nc_nm: float = 0.3
     # push-away of an Au- at positive bias
     r1_per_s: float = 5.0
@@ -293,7 +297,7 @@ class TrapParams:
     v_pickup_max_v: float = 0.5
     reach_nm: float = 2.5
 
-    _KEYS = ("r_near_per_s", "d_ref_a", "lam_nc_a", "sigma_nc_nm", "r1_per_s", "v_push_v", "lam_p_v", "sigma_p_nm", "push_cap_per_s",
+    _KEYS = ("r_near_per_s", "d_ref_a", "lam_nc_a", "frame_offset_a", "sigma_nc_nm", "r1_per_s", "v_push_v", "lam_p_v", "sigma_p_nm", "push_cap_per_s",
              "v_pickup_max_v", "reach_nm")
 
     @classmethod

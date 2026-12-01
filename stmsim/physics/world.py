@@ -2088,11 +2088,14 @@ class World:
         return 0.0
 
     def _trap_d_a(self, gap_film_m: float) -> float:
-        """What the proximity trap reads (A): the tip's nearest point of the oscillation above the film in the ORIGINAL's reference
-        (the oscillation's centre relative to the not-oscillating 2 pA / 50 mV set point of bare NaCl = 5.0 A, minus the amplitude).
-        ``gap_film_m`` is the centre's distance to the apparent surface without the atom (the same quantity :meth:`dz_ref_A`
-        takes); the trap's anchors (the scenario) are the original's nearest distances. P2-M3, 4a's decision of 2026-12-02."""
-        return float(self.dz_ref_A(gap_film_m) - self._osc_amplitude_A())
+        """What the proximity trap reads (A): the tip's nearest point of the oscillation above the film in the ORIGINAL's reference:
+        our old-convention height of the centre (film top + 1.3 A) plus the scenario's constant frame offset (0.456 A, the median tip's
+        set point 4.544 A vs the original's 5.0 A), minus the amplitude (0 when not oscillating). ``gap_film_m`` is the centre's
+        distance to the apparent surface without the atom. A constant, not this tip's own set point: the hazard follows the real
+        distance, which does not depend on a tip's work function (4a, 2026-12-02); :meth:`dz_ref_A`, the judge's, does use the tip's own."""
+        prm = self.surface.nacl[0]
+        dz_old = (gap_film_m - (prm.thickness_m - prm.h_app_m(self.bias_v))) * 1e10 + 1.3
+        return float(dz_old + self.au.traps.frame_offset_a - self._osc_amplitude_A())
 
     def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
         """The nearest point of the oscillation (A, the original's reference, :meth:`_trap_d_a`) the trap reads, at ``rho`` aside.

@@ -43,19 +43,24 @@ def test_the_four_anchors_of_the_scenarios_trap_hold_in_the_originals_nearest_di
     assert tr.lam_nc_a == 0.09 and tr.r_near_per_s == 0.01 and tr.d_ref_a == 4.58
 
 
-def test_the_trap_reads_the_nearest_point_in_the_originals_reference(tmp_path):
+def test_the_trap_reads_the_nearest_point_in_the_originals_reference_by_a_constant_offset(tmp_path):
     inst = _inst(tmp_path)
     w = inst.world
     w.set_bias(0.05)
     w.set_setpoint(2e-12)
     inst.act("pll", on=False)
     g = w.gap_ref_m()
-    assert w._trap_d_a(g) == pytest.approx(5.0, abs=1e-9)              # the reference set point, not oscillating: 5.0 A, A = 0
+    # the median tip's set point (4.544 A + the scenario's 0.456 A) is the original's 5.0 A, not oscillating: nearest = centre
+    assert w._trap_d_a(g) == pytest.approx(5.0, abs=2e-3)
     inst.act("pll", on=True, amplitude_pm=60.0)
     a = w._osc_amplitude_A()
     assert a == pytest.approx(0.6, abs=0.02)                           # (the amplitude loop's reading, not exactly the 60 pm asked for)
-    assert w._trap_d_a(g) == pytest.approx(5.0 - a, abs=1e-6)          # the nearest point of the oscillation is A nearer than its centre
-    assert w._trap_d_a(g + 1e-10) == pytest.approx(5.0 + 1.0 - a, abs=1e-6)
+    assert w._trap_d_a(g) == pytest.approx(5.0 - a, abs=2e-3)          # the nearest point of the oscillation is A nearer than its centre
+    assert w._trap_d_a(g + 1e-10) == pytest.approx(5.0 + 1.0 - a, abs=2e-3)
+    # the trap follows the real distance: another tip's work function moves the judge's dz_ref_A (its set point is elsewhere) but not the trap
+    d0, j0 = w._trap_d_a(g), w.dz_ref_A(g)
+    w.tip.phi_ev -= 0.7
+    assert w._trap_d_a(g) == d0 and abs(w.dz_ref_A(g) - j0) > 0.2
 
 
 def test_the_push_rate_needs_positive_bias_and_vanishes_under_the_tip():
