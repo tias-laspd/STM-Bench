@@ -154,7 +154,7 @@ def test_the_image_force_decays_monotonically_as_the_tip_is_lifted_and_as_the_ch
 
 def test_a_huge_sphere_gives_the_energy_of_two_parallel_planes():
     """Dimension and image-series check against the textbook two-plane images (charge between plane 0 and
-    plane L): the sphere tends to the plane as R/D grows (here 600), the energies agree to 0.1 %."""
+    plane L): the sphere tends to the plane as R/D grows (here 176), the energies agree to 0.1 %."""
     q, h, L = -E, 0.85e-9, 1.7e-9
     n = np.arange(1, 200001)
     phi = 2.0 * q * np.sum(1.0 / (2 * n * L))
