@@ -91,7 +91,13 @@ def test_the_atoms_and_their_constants_are_in_the_scenario(tmp_path):
 
     sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
     assert sc.initial["surface"]["nacl"]["atoms"]["min_edge_nm"] == 10.0
-    assert sc.initial["kpfm"]["charge"] == {"q_eff_e": -0.2300, "h_e_nm": 0.2016, "z_c_nm": 0.844}
+    assert sc.initial["kpfm"]["charge"] == {"q_eff_e": -0.19950, "h_e_nm": 0.20031, "z_c_nm": 0.844}
     w = sc.build_world(0, tmp_path / "s", virtual_clock=True)
     assert w.au is not None and w.au.charge == ChargeParams() and w.au.switching == SwitchParams()
     assert w.kpfm.dphi_nacl_ev is not None
+
+
+def test_the_charge_split_keeps_the_dipole_the_refit_fixed():
+    """p = q_eff h_e = -e x 0.03996 nm (Fig. 3's +29 mV on the refitted blunt tip); q_eff and h_e share it (Fig. 3's -0.142 Hz)."""
+    c = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml").initial["kpfm"]["charge"]
+    assert c["q_eff_e"] * c["h_e_nm"] == pytest.approx(-0.03996, abs=2e-5)

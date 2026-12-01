@@ -83,10 +83,11 @@ def _only_known(cfg: dict, keys: tuple[str, ...], where: str) -> None:
 @dataclass(frozen=True)
 class ChargeParams:
     """The charge of an Au⁻: effective charge (units of e, negative), electrical height of the dipole and
-    geometric height above the metal. Defaults: the re-calibrated split of section 17.10 (p = −e × 0.04636 nm
-    from Fig. 3's +29 mV, q_eff from Fig. 3's ΔΔf* = −0.142 Hz, z_c = t + 0.28 nm from Repp's DFT geometry)."""
-    q_eff_e: float = -0.2300
-    h_e_nm: float = 0.2016
+    geometric height above the metal. Defaults: the split of section 17.10 refitted in the height frame of the original (P2-M3,
+    p = −e × 0.03996 nm from Fig. 3's +29 mV, q_eff from Fig. 3's ΔΔf* = −0.142 Hz, both with the refitted blunt tip, h_p 7.371 nm;
+    z_c = t + 0.28 nm from Repp's DFT geometry). Before the refit: −0.2300 e, 0.2016 nm, p = −e × 0.0464 nm."""
+    q_eff_e: float = -0.19950
+    h_e_nm: float = 0.20031
     z_c_nm: float = 0.844
 
     _KEYS = ("q_eff_e", "h_e_nm", "z_c_nm")

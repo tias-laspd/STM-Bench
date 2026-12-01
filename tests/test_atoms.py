@@ -78,7 +78,7 @@ def test_near_returns_the_atoms_on_the_surface_within_a_radius():
 
 def test_the_charge_defaults_are_the_recalibrated_split():
     c = ChargeParams()
-    assert (c.q_eff_e, c.h_e_nm, c.z_c_nm) == (-0.2300, 0.2016, 0.844)
+    assert (c.q_eff_e, c.h_e_nm, c.z_c_nm) == (-0.19950, 0.20031, 0.844)
     assert c.q_eff_c == pytest.approx(-0.23 * 1.602176634e-19)
     with pytest.raises(ValueError, match="negative"):
         ChargeParams.from_yaml({"q_eff_e": 0.1})
@@ -153,7 +153,7 @@ def test_the_atom_keys_of_the_kpfm_block_do_not_reach_kpfmparams(tmp_path):
     import yaml
     p = kpfm_scenario(tmp_path, nacl=True, atoms=True, name="ch")
     d = yaml.safe_load(p.read_text(encoding="utf-8"))
-    d["initial"]["kpfm"]["charge"] = {"q_eff_e": -0.2300, "h_e_nm": 0.2016, "z_c_nm": 0.844}
+    d["initial"]["kpfm"]["charge"] = {"q_eff_e": -0.19950, "h_e_nm": 0.20031, "z_c_nm": 0.844}
     q = tmp_path / "ch2.yaml"
     q.write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
     w = Scenario.load(q).build_world(0, tmp_path / "s3", virtual_clock=True)
