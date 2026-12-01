@@ -154,3 +154,32 @@ def test_no_trap_draw_is_made_when_no_atom_is_near_the_tip(tmp_path):
             break
     w._atoms_stationary(5.0, 1.2, "wait")
     assert w.rng_au_trap.n == 0
+
+
+def test_a_pick_up_is_a_tip_event_shifts_vstar_by_the_scenarios_amount_and_the_atom_leaves_the_images(tmp_path):
+    inst = _inst(tmp_path)
+    w, reg, k = _at_atom(inst, True, -0.3)
+    w.tip.wf_jumps = {**(w.tip.wf_jumps or {}), "pickup_vstar_shift_v": {"Au": 0.405}}      # as the dev scenario sets it
+    wf0 = w.tip.wf_offset_ev
+    n_tip0 = len(w.tip.events)
+    w.rng_au_trap = FakeTrap(1e-9, 0.95)
+    w._atoms_stationary(1.0, -0.3, "wait")
+    ev = w.tip.events[n_tip0:]
+    assert [e.kind for e in ev] == ["pick_up"] and ev[0].detail["species"] == "Au"
+    assert w.tip.wf_offset_ev == pytest.approx(wf0 - 0.405)           # V* up by the Cu-to-Au shift of Gross 2014
+    sx, sy = w.sample_xy()
+    assert float(w.surface.atom_height(np.array([sx]), np.array([sy]))[0]) < 0.05e-10   # the atom is no longer there
+    assert reg.counts()["n_on_tip"] == 1 and w.atom_registry().near(sx, sy, 0.5e-9).size == 0
+
+
+def test_a_contact_sweep_over_an_atom_does_not_leave_it_standing_untouched(tmp_path):
+    inst = _inst(tmp_path)
+    w, reg, k = _at_atom(inst, False, 0.1)
+    w.rng_au_trap = FakeTrap(1e9, 0.3)
+    n0 = len(w.atom_events)
+    rep = inst.act("sts", v_start=-0.1, v_end=0.1, points=20, z_offset_nm=-2.0, backward=False)
+    ev = [e for e in w.events if e["kind"] == "sts"][-1]
+    assert ev["contact"]
+    # a contact is a poke: the atom under the tip is lost, with its own event
+    assert reg.atoms[k].status == "lost" and not reg.alive[k]
+    assert any(e["kind"] == "atom_lost" and e["atom_id"] == reg.atoms[k].id and e["cause"] == "poke" for e in w.atom_events[n0:])

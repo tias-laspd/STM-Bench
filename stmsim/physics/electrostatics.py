@@ -360,7 +360,11 @@ class ElectrostaticModel:
             rho = math.hypot(q.x - ax, q.y - ay)
             if self.image_range_m is not None and rho > self.image_range_m:
                 continue
-            out = out + image_force(q.q_eff, q.h, D, self.radius_m, rho)
+            # a tip pushed (almost) into contact would put the charge inside its sphere, where the image series is not
+            # defined: the force is held at its value at the lowest height at which the charge is still 0.1 % outside
+            r_sph = self.radius_m * 1.001
+            d_min = q.h + math.sqrt(max(r_sph * r_sph - rho * rho, 0.0)) - self.radius_m if rho < r_sph else -1.0
+            out = out + image_force(q.q_eff, q.h, np.maximum(D, d_min), self.radius_m, rho)
         return out.reshape(z.shape)
 
     def moments(self, d, vstar: VStar | Sequence[VStar] = None):

@@ -666,7 +666,9 @@ class World:
                     xy_nm=[x * 1e9, y * 1e9], radius_nm=0.0)
 
     def _lose_adatoms(self, x: float, y: float, radius: float, *, cause: str) -> None:
-        """A crash / poke / pulse takes the adatoms it lands on with it."""
+        """A crash / poke / pulse takes the adatoms it lands on with it (and the Au atoms on a NaCl island)."""
+        if self.au is not None:
+            self.lose_au_atoms(x, y, radius, cause)
         reg = self.surface.site.adatoms
         if reg is None:
             return
