@@ -251,6 +251,7 @@ class _PathSurface:
         # Tip.height_parts asks the surface it is given for ``nacl``: say it here, not through __getattr__,
         # so that a path over NaCl islands cannot silently lose them (None in every other world)
         self.nacl = surface.nacl
+        self.au_atoms = getattr(surface, "au_atoms", None)
         self._atoms = atoms
         self._cov = np.asarray(cov_blur, float)
         # a straight edge or a smooth feature crossed along ``direction`` is blurred by the width
@@ -273,6 +274,10 @@ class _PathSurface:
         if self._sigma_samples > 0.3 and h.size > 1:
             h = ndimage.gaussian_filter1d(h, self._sigma_samples, mode="nearest")
         return h
+
+    def atom_height(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        """Au atoms along the path (the atomic channel: not blurred by the tip's radius kernel)."""
+        return self._surface.atom_height(np.asarray(x, float), np.asarray(y, float))
 
     def atomic_height(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         return self._surface.atomic_height(x, y)

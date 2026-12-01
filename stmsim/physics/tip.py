@@ -239,12 +239,15 @@ class Tip:
         transfer = self.atomic_transfer(surface.material.first_order_period_m)
         if len(apexes) == 1 and apexes[0].dx == 0 and apexes[0].dy == 0:
             smooth = surface.height_smooth(x, y) + apexes[0].dz + self.length_m
-            if getattr(surface, "nacl", None) is not None:
+            islands = getattr(surface, "nacl", None) is not None
+            if islands:
                 smooth = smooth + surface.island_height(x, y, bias_v)
             atomic = surface.atomic_height(x, y) * transfer if transfer > 1e-4 else np.zeros_like(smooth)
             elec = self._electronic(surface, x, y, kappa_m, bias_v)
             if elec is not None:
                 atomic = atomic + elec
+            if islands and getattr(surface, "au_atoms", None) is not None:
+                atomic = atomic + surface.atom_height(x, y)       # an Au atom is imaged as it is, not blurred by R
             return smooth, atomic
         hs = []
         for a in apexes:
@@ -268,6 +271,9 @@ class Tip:
                 elec = self._electronic(surface, x + a.dx, y + a.dy, kappa_m, bias_v)
                 if elec is not None:
                     atomic = atomic + (a.w / wsum) * elec
+        if getattr(surface, "nacl", None) is not None and getattr(surface, "au_atoms", None) is not None:
+            for a in apexes:                     # like the lattice: a double tip images an atom twice, each at its weight
+                atomic = atomic + (a.w / wsum) * surface.atom_height(x + a.dx, y + a.dy)
         return smooth, atomic
 
     def effective_height(self, surface, x: np.ndarray, y: np.ndarray, kappa_m: float,

@@ -17,6 +17,20 @@ the single rectangle that holds the atom (conservative: the edge of the union is
 a Poisson count per island; the initial charge state is Au⁻ with probability ``frac_minus``. Density and
 fraction are scenario constants (modelling assumptions).
 
+**Apparent height** (:class:`ShapeParams`, :func:`atom_profile`). In a constant-current image at −50 mV and 2 pA an
+Au⁰ is a Gaussian bump, 2.16 Å high with a FWHM of 8.9 Å, and an Au⁻ a lower, narrower one (1.42 Å, 6.1 Å) with a
+ring of depression around it, a "Mexican hat" (Gross et al. 2009, Fig. 1; the numbers are read off the figure,
+CALIBRATION 10.5, 10.7): the ring's lowest point is 0.55 nm from the centre, ≈0.45 Å below the background. The model's
+Au⁻ is a Gaussian core minus a Gaussian ring. The three ring numbers (depth 0.603 Å, centre 0.543 nm, sigma 0.057 nm) are
+the unique solution that gives, with a core of the figure's FWHM and height, an Au⁻ profile that is 1.42 Å high with a
+half-maximum width of 6.1 Å and has its minimum of −0.45 Å at 0.55 nm (a fit to those three read-off numbers; a Gaussian
+core and ring need a narrow ring to hold all of them, and the pixel grid of an image broadens it). The height grows with the current, 0.385 Å per decade (Repp et al.
+2004: 2.0 Å at 10 pA to 2.5 Å at 0.2 nA, another tip; the slope is taken from it, the 2 pA anchor from Gross), the same
+for both states (a modelling assumption). There is no dependence on the bias. The profile enters the tip's *atomic*
+channel (:meth:`stmsim.physics.tip.Tip.height_parts`), not the smooth one: the figure's widths are the measured image of an
+atom, and the smooth channel is blurred by the tip's mesoscopic radius kernel (σ_eff = √(R/2κ), 0.4 nm for R = 4 nm), which
+would widen an 8.9 Å atom to 1.4 nm. The junction's gap, the current and the images follow from the height.
+
 **Charge** (:class:`ChargeParams`): the screened point charge of P2-M1's registered model: a dipole
 p = q_eff·h_e at the geometric height z_c above the metal. The values in the P8 scenario are the ones of the
 re-calibration of section 17.10 of the phase-2 design page (p from Fig. 3's +29 mV, q_eff from its
@@ -103,15 +117,63 @@ class AtomLayoutParams:
 
 
 @dataclass(frozen=True)
+class ShapeParams:
+    """The atoms' apparent height in the tip's height channel (see the module docstring for the sources)."""
+    h_zero_a: float = 2.16            # Au0: height (Angstrom) at the reference current
+    fwhm_zero_a: float = 8.9
+    h_minus_a: float = 1.42           # Au-: core height
+    fwhm_minus_a: float = 6.1
+    ring_amp_a: float = 0.6031573     # the Au- ring, fitted (see the module docstring) ...
+    ring_rho_nm: float = 0.5433348    # ... so that the profile's minimum is -0.45 A at 0.55 nm
+    ring_sigma_nm: float = 0.05716623
+    ref_current_pa: float = 2.0       # the current of the heights above (Gross 2009)
+    slope_a_per_decade: float = 0.385  # Repp 2004: +0.5 A from 10 pA to 0.2 nA (1.3 decades)
+
+    _KEYS = ("h_zero_a", "fwhm_zero_a", "h_minus_a", "fwhm_minus_a", "ring_amp_a", "ring_rho_nm", "ring_sigma_nm",
+             "ref_current_pa", "slope_a_per_decade")
+
+    @classmethod
+    def from_yaml(cls, cfg: dict[str, Any] | None) -> "ShapeParams":
+        cfg = dict(cfg or {})
+        _only_known(cfg, cls._KEYS, "nacl.atoms.shape")
+        p = cls(**{k: float(v) for k, v in cfg.items()})
+        if min(p.h_zero_a, p.fwhm_zero_a, p.h_minus_a, p.fwhm_minus_a, p.ring_rho_nm, p.ring_sigma_nm, p.ref_current_pa) <= 0:
+            raise ValueError("nacl.atoms.shape: heights, widths and the reference current must be positive")
+        return p
+
+    @property
+    def sigma_zero_m(self) -> float:
+        return self.fwhm_zero_a * 1e-10 / 2.3548200450309493
+
+    @property
+    def sigma_minus_m(self) -> float:
+        return self.fwhm_minus_a * 1e-10 / 2.3548200450309493
+
+
+def atom_profile(rho, minus, shape: ShapeParams, current_a: float):
+    """Apparent height (m) of an Au atom at lateral distance ``rho`` (m, array) from its centre: ``minus`` (array of
+    bool, or one bool) selects Au⁻ (core minus ring) or Au⁰ (core); the heights of both cores move with the current by
+    ``slope`` per decade from the reference current (the ring does not)."""
+    rho = np.asarray(rho, float)
+    shift = shape.slope_a_per_decade * 1e-10 * math.log10(max(abs(current_a), 1e-15) / (shape.ref_current_pa * 1e-12))
+    zero = (shape.h_zero_a * 1e-10 + shift) * np.exp(-0.5 * (rho / shape.sigma_zero_m) ** 2)
+    core = (shape.h_minus_a * 1e-10 + shift) * np.exp(-0.5 * (rho / shape.sigma_minus_m) ** 2)
+    ring = shape.ring_amp_a * 1e-10 * np.exp(-0.5 * ((rho - shape.ring_rho_nm * 1e-9) / (shape.ring_sigma_nm * 1e-9)) ** 2)
+    return np.where(minus, core - ring, zero)
+
+
+@dataclass(frozen=True)
 class AtomParams:
     """Everything a scenario says about its atoms (blocks ``nacl.atoms`` and ``kpfm.charge``)."""
     layout: AtomLayoutParams
     charge: ChargeParams = field(default_factory=ChargeParams)
+    shape: ShapeParams = field(default_factory=ShapeParams)
 
     @classmethod
     def from_yaml(cls, atoms_cfg: dict, kpfm_cfg: dict | None) -> "AtomParams":
         kpfm_cfg = kpfm_cfg or {}
-        return cls(layout=AtomLayoutParams.from_yaml(atoms_cfg), charge=ChargeParams.from_yaml(kpfm_cfg.get("charge")))
+        return cls(layout=AtomLayoutParams.from_yaml(atoms_cfg), charge=ChargeParams.from_yaml(kpfm_cfg.get("charge")),
+                   shape=ShapeParams.from_yaml(atoms_cfg.get("shape")))
 
 
 #: the keys of ``initial.kpfm`` that belong to the atoms, not to :class:`KpfmParams`
@@ -209,6 +271,23 @@ class AtomRegistry:
             return np.zeros(0, int)
         d2 = (self.xy[:, 0] - x) ** 2 + (self.xy[:, 1] - y) ** 2
         return np.flatnonzero(self.alive & (d2 <= radius * radius))
+
+    def height(self, x, y, shape: ShapeParams, current_a: float):
+        """Apparent height (m) of the atoms on the surface at sample-frame points (arrays of one shape)."""
+        x = np.asarray(x, float)
+        y = np.asarray(y, float)
+        out = np.zeros(x.shape)
+        if not self.n:
+            return out
+        r = 2.0e-9                                   # the profile is ~0 beyond ~4 sigma_zero (1.5 nm) and the ring (0.95 nm)
+        m = (self.alive & (self.xy[:, 0] >= float(x.min()) - r) & (self.xy[:, 0] <= float(x.max()) + r)
+             & (self.xy[:, 1] >= float(y.min()) - r) & (self.xy[:, 1] <= float(y.max()) + r))
+        for k in np.flatnonzero(m):
+            rho = np.hypot(x - self.xy[k, 0], y - self.xy[k, 1])
+            near = rho <= r
+            if near.any():
+                out[near] += atom_profile(rho[near], bool(self.minus[k]), shape, current_a)
+        return out
 
     def counts(self) -> dict:
         st = [a.status for a in self.atoms]

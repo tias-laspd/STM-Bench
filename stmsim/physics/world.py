@@ -1059,6 +1059,7 @@ class World:
         with self.lock:
             self.surface.configure_atoms(params)
             self.au = params
+            self.surface.au_ref_current = lambda: self.zctrl.setpoint_a
             self.rng_au_switch = np.random.default_rng([self.seed, SWITCH_STREAM])
             self.rng_au_trap = np.random.default_rng([self.seed, TRAP_STREAM])
             self.atom_events: list[dict] = []

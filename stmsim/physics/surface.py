@@ -166,6 +166,9 @@ class Surface:
         # Au atoms on the islands (stmsim.physics.atoms): None unless the scenario has initial.surface.nacl.atoms;
         # then the AtomParams. Nothing reads anything of it while None
         self.au_atoms = None
+        # where the atoms' height gets its current from (a callable returning amperes: the loop's setpoint); set by
+        # World.attach_atoms. Constant-height scans keep the last setpoint (a modelling assumption)
+        self.au_ref_current = None
 
     # ── sites ──
     @property
@@ -347,6 +350,11 @@ class Surface:
         if self.nacl is None:
             raise ValueError("Au atoms need NaCl islands (initial.surface.nacl)")
         self.au_atoms = params
+
+    def atom_height(self, x: np.ndarray, y: np.ndarray, site: Site | None = None) -> np.ndarray:
+        """The Au atoms' apparent height at sample-frame points; call only with atoms."""
+        i_ref = abs(float(self.au_ref_current())) if self.au_ref_current is not None else self.au_atoms.shape.ref_current_pa * 1e-12
+        return self.atom_registry(site).height(x, y, self.au_atoms.shape, i_ref)
 
     def atom_registry(self, site: Site | None = None):
         """The Au atoms of a site, built on first use from the site's own stream."""
