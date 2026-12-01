@@ -1116,6 +1116,18 @@ class World:
         sx, sy = self.sample_xy()
         return float(self.surface.atom_height(np.array([sx]), np.array([sy]))[0])
 
+    def _au_force_term(self, sx: float, sy: float):
+        """The Au atoms' own short-range force under the tip's centre: (F_a, lam_a, sum of the lateral Gaussians, offset)."""
+        fp = self.au.force
+        reg = self.surface.atom_registry()
+        sig = fp.sigma_a_nm * 1e-9
+        idx = reg.near(sx, sy, 4.0 * sig)
+        if idx.size == 0:
+            return None
+        rho2 = (reg.xy[idx, 0] - sx) ** 2 + (reg.xy[idx, 1] - sy) ** 2
+        weight = float(np.sum(np.exp(-0.5 * rho2 / sig ** 2)))
+        return (fp.f_a_n, fp.lam_a_a * 1e-10, weight, fp.dz_offset_a * 1e-10)
+
     def atom_charges(self, sx: float, sy: float) -> tuple:
         """The point charges of the Au⁻ atoms in the tip's kernels (within the body's footprint of (sx, sy))."""
         from .charges import PointCharge
@@ -1192,7 +1204,8 @@ class World:
                 h_app = prm.h_app_m(self.bias_v)
                 chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
                 lift = self.atom_lift_here() if self.au is not None else 0.0
-                law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m, lift)
+                term = self._au_force_term(sx, sy) if self.au is not None else None
+                law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m, lift, term)
                 shift = h_app * chi_c + lift
             law = BodyVdwLaw(law, self.force.hamaker_j, p.body_radius_m, p.tip_protrusion_m + shift, self.force.z0_m)
             law = ElectrostaticLaw(law, self.electrostatic_model(), self.bias_v, self.vstar_bare_v())

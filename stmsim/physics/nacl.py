@@ -202,8 +202,9 @@ class IslandForceLaw:
     top, ``z − (t − h_app) χ_c``. The pieces are the ones of ``ForceLaw.F`` (same helpers), only the
     reference planes differ; ``ForceLaw`` itself is not changed."""
 
-    def __init__(self, base, chi_c: float, h_app_m: float, thickness_m: float, lift_m: float = 0.0):
+    def __init__(self, base, chi_c: float, h_app_m: float, thickness_m: float, lift_m: float = 0.0, atom_term=None):
         self.base = base
+        self.atom_term = atom_term          # (F_a N, lam_a m, weight, dz offset m) of the Au atoms under the tip, or None
         self.chi_c = float(chi_c)
         self.shift_vdw_m = float(h_app_m) * self.chi_c
         self.shift_short_m = -(float(thickness_m) - float(h_app_m)) * self.chi_c
@@ -223,4 +224,7 @@ class IslandForceLaw:
             f = f + b.w_lat * morse_force(zs, p.D_e_j, p.a_per_m, p.z_e_m)
         if p.bg_frac > 0 and b.w_lat < 1.0:
             f = f + (1.0 - b.w_lat) * morse_force(zs + b.bump_m, p.bg_frac * p.D_e_j, p.a_per_m, p.z_e_m)
+        if self.atom_term is not None:
+            fa, lam, weight, off = self.atom_term
+            f = f - fa * weight * np.exp(-np.minimum((zs + off) / lam, 700.0))
         return f

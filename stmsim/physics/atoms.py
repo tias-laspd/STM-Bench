@@ -330,6 +330,33 @@ def first_arrival(rate, dt, budget: float):
 
 
 @dataclass(frozen=True)
+class AtomForceParams:
+    """The Au atom's own short-range force, F = -F_a exp(-dz/lam_a) exp(-rho^2/2 sigma_a^2), independent of the bias and
+    the same for both charge states (so it touches neither the vertex of the Kelvin parabola nor the force difference
+    that fixes the charge split). ``dz`` is the papers' convention (height above the film's top + 1.3 A).
+    F_a, lam_a: least-squares fit of the model's own FM integral to Gross 2009 supplement Fig. S1A, Au0 minus NaCl, nine
+    points 4.8-7.0 A (2c's reading, +-0.02 Hz; V = -2 mV, A = 0.22 A, f0 = 23 kHz, k = 1800 N/m): rms 0.016 Hz,
+    chi2/dof 0.81 (briefs/kpfm/p8/p2m2/atom_force_fit.py). sigma_a: modelling assumption, Fig. 1D's Au0 FWHM 6.6 A at
+    dz = 5.0 A taken as that of a Gaussian in rho (FWHM = 2.355 sigma), no tip convolution. Not modelled (FIDELITY): the
+    stronger short-range term of Au-, and its 0.4 A sinking."""
+    f_a_n: float = 5.2754e-8
+    lam_a_a: float = 0.6023
+    sigma_a_nm: float = 0.280
+    dz_offset_a: float = 1.3
+
+    _KEYS = ("f_a_n", "lam_a_a", "sigma_a_nm", "dz_offset_a")
+
+    @classmethod
+    def from_yaml(cls, cfg: dict[str, Any] | None) -> "AtomForceParams":
+        cfg = dict(cfg or {})
+        _only_known(cfg, cls._KEYS, "kpfm.atom_force")
+        p = cls(**{k: float(v) for k, v in cfg.items()})
+        if p.f_a_n < 0 or p.lam_a_a <= 0 or p.sigma_a_nm <= 0:
+            raise ValueError("kpfm.atom_force: f_a_n >= 0, lam_a_a > 0 and sigma_a_nm > 0 are needed")
+        return p
+
+
+@dataclass(frozen=True)
 class AtomParams:
     """Everything a scenario says about its atoms (blocks ``nacl.atoms`` and ``kpfm.charge``)."""
     layout: AtomLayoutParams
@@ -337,6 +364,7 @@ class AtomParams:
     shape: ShapeParams = field(default_factory=ShapeParams)
     switching: SwitchParams = field(default_factory=SwitchParams)
     traps: TrapParams = field(default_factory=TrapParams)
+    force: AtomForceParams = field(default_factory=AtomForceParams)
 
     @classmethod
     def from_yaml(cls, atoms_cfg: dict, kpfm_cfg: dict | None) -> "AtomParams":
@@ -344,11 +372,12 @@ class AtomParams:
         return cls(layout=AtomLayoutParams.from_yaml(atoms_cfg), charge=ChargeParams.from_yaml(kpfm_cfg.get("charge")),
                    shape=ShapeParams.from_yaml(atoms_cfg.get("shape")),
                    switching=SwitchParams.from_yaml(kpfm_cfg.get("switching")),
-                   traps=TrapParams.from_yaml(kpfm_cfg.get("traps")))
+                   traps=TrapParams.from_yaml(kpfm_cfg.get("traps")),
+                   force=AtomForceParams.from_yaml(kpfm_cfg.get("atom_force")))
 
 
 #: the keys of ``initial.kpfm`` that belong to the atoms, not to :class:`KpfmParams`
-KPFM_ATOM_KEYS = ("charge", "switching", "traps")
+KPFM_ATOM_KEYS = ("charge", "switching", "traps", "atom_force")
 
 
 @dataclass
