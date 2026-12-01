@@ -192,8 +192,8 @@ def _kelvin_pair(c: dict, lang: str) -> str:
     span = _num(rule.get("span_v", D["span_v"]))
     if c.get("of_claim"):
         return _t(lang, f"（不需要引用）按 {c['of_claim']} 所引用的那两条谱来判，那两条谱须满足 {c['of_claim']} 的证据要求",
-                  f"(no citation needed) judged on the two spectra cited with {c['of_claim']}, which must meet that "
-                  f"result's evidence rule")
+                  f"(no citation needed) judged on the two spectra cited with {c['of_claim']}, which must meet "
+                  f"{c['of_claim']}'s evidence rule")
     return _t(lang,
               f"evidence 中恰好引用两条 Δf(V) 谱（qPlus 振荡开着时测的偏压谱；其他谱不要引），并且："
               f"两条都不是接触；取谱处相距不超过 {point} nm；两条谱之间针尖高度不变，相差不超过 {height} nm；"

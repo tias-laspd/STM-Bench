@@ -41,9 +41,13 @@ ANGLE_STEP_DEG = 0.5
 
 
 def claim_policy(claim: dict) -> str:
-    """``knowledge`` | ``measure`` | ``state`` (see the module docstring)."""
+    """``knowledge`` | ``measure`` | ``state`` (see the module docstring) | ``not_audited_yet``: a claim whose chance
+    figure waits for a reference solution (``audit: not_yet`` in the scenario; P8's dvstar_mv until P2-M4). It is shown
+    in the report as such and counts in no joint figure: nothing is invented for it."""
     if claim.get("kind") in ("position", "constraint"):
         return "state"
+    if claim.get("audit") == "not_yet":
+        return "not_audited_yet"
     return "knowledge" if claim.get("knowledge") == "allowed" else "measure"
 
 
@@ -79,7 +83,7 @@ def _sample_seed(args) -> dict:
     out: dict = {}
     for c in sc.claims:
         cid = str(c["id"])
-        if claim_policy(c) == "state":
+        if claim_policy(c) in ("state", "not_audited_yet"):
             continue
         if c.get("truth") == "drag_threshold":
             r = examples[pulls.index(cid)]
@@ -493,7 +497,7 @@ def audit_scenario(scenario_path: str | Path, n_seeds: int = 200, *, jobs: int =
     for c in sc.claims:
         cid, pol = str(c["id"]), claim_policy(c)
         row = {"id": cid, "kind": c["kind"], "policy": pol}
-        if pol != "state":
+        if pol not in ("state", "not_audited_yet"):
             g = claim_grid(c, [s.get(cid) for s in samples])
             grids[cid] = g
             m = g.passes.mean(axis=1)
@@ -523,7 +527,7 @@ def format_report(res: dict) -> str:
     lines = [f"{res['scenario']}  ({res['n_seeds']} seeds from {res['first_seed']})"]
     lines.append(f"  {'claim':<28} {'kind':<13} {'policy':<10} {'best constant':>15} {'pass':>7}")
     for r in res["claims"]:
-        if r["policy"] == "state":
+        if r["policy"] in ("state", "not_audited_yet"):
             lines.append(f"  {r['id']:<28} {r['kind']:<13} {r['policy']:<10} {'—':>15} {'—':>7}")
             continue
         lines.append(f"  {r['id']:<28} {r['kind']:<13} {r['policy']:<10} "

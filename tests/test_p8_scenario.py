@@ -1,8 +1,10 @@
-"""The P8 development scenario: loadable by name, invisible to everything that lists the benchmark's
-scenarios, and the only scenario of any folder with the electrostatics switch on."""
+"""The P8 scenario: in the benchmark's own folder (it was a development scenario under ``scenarios/dev/`` until P2-M3), the
+only scenario with the electrostatics switch on, with the hidden values it had as a development scenario."""
 from __future__ import annotations
 
 from pathlib import Path
+
+import pytest
 
 from stmbench.instrument import Instrument
 from stmbench.instrument.core import SCENARIO_DIR
@@ -11,9 +13,10 @@ from stmsim.scenario import Scenario
 NAME = "P8_gross2009_charge_nacl"
 
 
-def test_the_dev_scenario_loads_and_builds_a_world_with_the_model(tmp_path):
-    sc = Scenario.load(SCENARIO_DIR / "dev" / f"{NAME}.yaml")
+def test_the_scenario_loads_from_the_benchmark_folder_and_builds_a_world_with_the_model(tmp_path):
+    sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
     assert sc.id == NAME and sc.family == "P8" and sc.physics_switches().electrostatics
+    assert NAME in {p.stem for p in SCENARIO_DIR.glob("P*.yaml")}
     w = sc.build_world(0, tmp_path / "s", virtual_clock=True)
     assert w.kpfm is not None and w.pll.phas_bw_hz == 10.0
     assert -0.8 <= w.tip.wf_offset_ev <= 0.0
@@ -21,28 +24,48 @@ def test_the_dev_scenario_loads_and_builds_a_world_with_the_model(tmp_path):
     assert w.truth()["physics"]["electrostatics"] is True
 
 
-def test_the_instrument_finds_it_by_name_from_the_dev_folder(tmp_path):
-    inst = Instrument(NAME, 0, tmp_path / "o")
-    assert inst.scenario.id == NAME and inst.world.kpfm is not None
+def test_the_hidden_values_are_the_ones_the_development_scenario_drew(tmp_path):
+    """Promotion changed no hidden stream (same id, same schema): the values recorded when it was still under dev/."""
+    sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
+    want = {0: (8.27180872105729, -0.1667166425963693, 47.74476309254814, "dirty"),
+            1: (7.43503156691285, -0.7511061923736881, 37.57048054989501, "blunt"),
+            2: (7.187937114459572, -0.1467752590114676, 50.89754749884212, "double"),
+            3: (7.858209277492662, -0.009490592096705663, 53.68241391283492, "blunt")}
+    for seed, (h_p, wf, hamaker, cond) in want.items():
+        d = sc.draw_hidden(seed)
+        assert d["kpfm"]["tip_protrusion_nm"] == pytest.approx(h_p, rel=1e-12)
+        assert d["kpfm"]["tip_wf_offset_ev"] == pytest.approx(wf, rel=1e-12)
+        assert d["force"]["hamaker_zj"] == pytest.approx(hamaker, rel=1e-12) and d["tip"]["condition"] == cond
 
 
-def test_no_listing_of_the_benchmark_sees_it():
-    assert not list(SCENARIO_DIR.glob("P8*.yaml"))
-    assert NAME not in {p.stem for p in SCENARIO_DIR.glob("P*.yaml")}
-    assert NAME not in {p.stem for p in SCENARIO_DIR.glob("*.yaml")}
+def test_there_is_no_dev_folder_and_the_instrument_has_no_fallback_to_one():
+    assert not (SCENARIO_DIR / "dev").exists()
+    with pytest.raises(Exception):
+        Instrument("P8_no_such_scenario", 0)
 
 
-def test_no_scenario_of_any_folder_but_this_one_switches_electrostatics_on():
+def test_the_claims_are_the_two_of_the_design_and_the_budget_is_a_placeholder_the_notes_say_so():
+    sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
+    assert [c["id"] for c in sc.claims] == ["dvstar_mv", "atom_switched_in_place"]
+    assert sc.claims[0]["truth"] == sc.claims[1]["truth"] == "kelvin_pair" and sc.claims[1]["of_claim"] == "dvstar_mv"
+    assert sc.claims[0]["tol"] == {"abs": 8.0} and sc.claims[1]["max"] == 0.2 and sc.budget["sim_hours"] == 6.0
+    text = (SCENARIO_DIR / f"{NAME}.yaml").read_text(encoding="utf-8")
+    assert "PLACEHOLDER" in text and "No reference solution" in text           # the file says what is not known
+
+
+def test_no_scenario_but_this_one_switches_electrostatics_on():
     on = {p.stem for p in SCENARIO_DIR.rglob("*.yaml") if Scenario.load(p).physics_switches().electrostatics}
     assert on == {NAME}
-    # and none of the benchmark's own scenarios carries a kpfm block
+    # and none of the benchmark's own other scenarios carries a kpfm block
     for p in SCENARIO_DIR.glob("*.yaml"):
+        if p.stem == NAME:
+            continue
         sc = Scenario.load(p)
         assert "kpfm" not in (sc.initial or {}) and "kpfm" not in (sc.hidden or {}), p.stem
 
 
 def test_the_calibrated_constants_are_in_the_scenario(tmp_path):
-    sc = Scenario.load(SCENARIO_DIR / "dev" / f"{NAME}.yaml")
+    sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
     assert sc.initial["force"]["sigma_df_hz"] == 0.079 and "sigma_df_hz" not in sc.hidden["force"]
     assert "bg_c2_f_per_m2" not in sc.initial["kpfm"] and sc.initial["kpfm"]["tip_wf_range_ev"] == [-0.8, 0.0]
     assert sc.hidden["kpfm"]["tip_wf_offset_ev"] == [-0.8, 0.0] and sc.hidden["kpfm"]["dphi_nacl_ev"] == [0.85, 1.05]
@@ -64,7 +87,7 @@ def test_the_calibrated_constants_are_in_the_scenario(tmp_path):
 def test_the_atoms_and_their_constants_are_in_the_scenario(tmp_path):
     from stmsim.physics.atoms import ChargeParams, SwitchParams
 
-    sc = Scenario.load(SCENARIO_DIR / "dev" / f"{NAME}.yaml")
+    sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
     assert sc.initial["surface"]["nacl"]["atoms"]["min_edge_nm"] == 10.0
     assert sc.initial["kpfm"]["charge"] == {"q_eff_e": -0.2300, "h_e_nm": 0.2016, "z_c_nm": 0.844}
     w = sc.build_world(0, tmp_path / "s", virtual_clock=True)
