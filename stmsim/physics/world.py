@@ -1962,8 +1962,9 @@ class World:
         return (prm.h_app_m(self.bias_v) - prm.h_app_m(self.DZ_REF_BIAS_V)) * chi
 
     def dz_ref_A(self, gap_film_m: float) -> float:
-        """Delta z in the rule card's reference (A, mean tip height): 5.0 A plus how far the tip is above the height
-        the 2 pA / 50 mV set point holds it at over bare NaCl. ``gap_film_m`` is the tip's distance to the apparent
+        """Delta z in the rule card's reference (A, measured to the centre of the oscillation, as the original's Delta z is
+        -- 2c's correction of 2026-12-02): 5.0 A plus how far the tip's centre is above the height the not-oscillating
+        2 pA / 50 mV set point holds it at over bare NaCl. ``gap_film_m`` is the tip's distance to the apparent
         surface without the atom at the present bias; the apparent surface of the film moves with the bias, which is
         brought back to the reference bias here so that the physical height is what is compared."""
         return self.DZ_REF_A + (gap_film_m + self._ref_shift_m() - self.gap_ref_m()) * 1e10

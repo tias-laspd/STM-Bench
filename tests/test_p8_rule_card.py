@@ -26,6 +26,8 @@ def test_the_pair_line_states_every_number_of_the_rule_and_the_two_definitions(l
     for n in ("0.1", "0.02", "10", "0.2", "5.0", "2", "50"):
         assert n in numbers(text), (n, text)
     assert ("2 pA" in text and "50 mV" in text and "Δz = 5.0 Å" in text)
+    assert ("oscillation" in text and "centre" in text) if lang == "en" else ("振荡中心" in text and "不振荡" in text)
+    assert "turning point" not in text and "下转折点" not in text
 
 
 def test_the_two_languages_state_the_same_numbers():

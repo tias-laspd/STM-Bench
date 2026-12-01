@@ -201,8 +201,7 @@ def _kelvin_pair(c: dict, lang: str) -> str:
               f"两条谱之间它恰好切换一次（由 Au⁻ 到 Au⁰），任何一条谱的测量期间它都没有切换；"
               f"两条谱之间针尖没有发生任何变化（针尖形状或功函数的变化）；"
               f"每条谱的抛物线顶点两侧都至少各测到 {span} V。"
-              f"Δz 的参照：qPlus 不振荡时，在裸 NaCl 上用 2 pA、50 mV 的设定点由反馈保持的针尖高度，对应 Δz = 5.0 Å；"
-              f"Δz 是针尖（振荡的平均）高度比这个参照高多少，再加 5.0 Å",
+              f"Δz 的参照：针尖不振荡时，裸 NaCl 上 2 pA、50 mV 的反馈设定点对应 Δz = 5.0 Å；Δz 量到振荡中心",
               f"cite exactly two Δf(V) spectra in the evidence field (bias spectra taken with the qPlus oscillation on; do "
               f"not cite other spectra), such that: neither is a contact; they were taken within {point} nm of each "
               f"other; the tip height does not change between them (the two differ by at most {height} nm); Δz is below "
@@ -210,9 +209,8 @@ def _kelvin_pair(c: dict, lang: str) -> str:
               f"in the second, and between the two spectra it switches exactly once (from Au⁻ to Au⁰) and does not "
               f"switch during the measurement of either; nothing happens to the tip between the two spectra (no change of "
               f"its shape or work function); and each spectrum covers at least {span} V on each side of its parabola's "
-              f"vertex. The reference for Δz: with the qPlus not oscillating, the height at which the feedback holds the "
-              f"tip over bare NaCl at a set point of 2 pA and 50 mV is Δz = 5.0 Å; Δz is how far the tip's (mean) height "
-              f"is above that reference height, plus 5.0 Å")
+              f"vertex. The reference for Δz: with the tip not oscillating, the feedback set point of 2 pA and 50 mV over "
+              f"bare NaCl corresponds to Δz = 5.0 Å; Δz is measured to the centre of the oscillation")
 
 
 def _kelvin_truth(c: dict, lang: str) -> str:
