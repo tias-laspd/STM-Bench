@@ -61,7 +61,9 @@ def test_a_whole_tip_replacement_redraws_from_the_range(kind, outcome):
     assert len(seen) > 10                      # a fresh draw each time, not a constant
 
 
-@pytest.mark.parametrize("kind,outcome", [("pulse", "no_effect"), ("poke", "no_change"),
+# A pulse without effect is no longer here: it leaves the apex, and so the work function, as it was
+# (test_wf_no_effect.py). A poke that leaves the geometry unchanged still touched the apex and stays.
+@pytest.mark.parametrize("kind,outcome", [("poke", "no_change"),
                                           ("spontaneous_change", None), ("recovery_settle", None)])
 def test_a_local_rearrangement_moves_the_offset_by_at_most_the_local_bound(kind, outcome):
     moved = 0
