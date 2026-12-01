@@ -247,6 +247,7 @@ def claims_verified(truth: dict, thr: dict | None = None, *, claims=(), report=N
     checks: dict[str, bool] = {}
     details: dict[str, dict] = {}
     n_verified = 0
+    cited_by_claim: dict[str, list] = {}
     for claim in claims:
         cid = str(claim.get("id"))
         kind = str(claim.get("kind", "scalar"))
@@ -291,7 +292,19 @@ def claims_verified(truth: dict, thr: dict | None = None, *, claims=(), report=N
             unresolved = [r for r, ev in resolved if ev is None]
             if unresolved:
                 info["unresolved_citations"] = unresolved
-        if kind == "constraint":
+        if claim["truth"] == "kelvin_pair" and kind == "constraint" and claim.get("of_claim"):
+            # a property of the atom of the pair another claim cites: judged on that claim's cited spectra
+            cited = cited_by_claim.get(str(claim["of_claim"]))
+        if kind == "constraint" and claim["truth"] == "kelvin_pair":
+            ktruth = C.kelvin_pair_truth(rule, truth, cited if cited is not None else [])
+            truth_val = ktruth.get(str(claim.get("field", "in_place_nm")))
+            info["truth_pair"] = ktruth
+            info["truth"] = truth_val
+            if isinstance(truth_val, (int, float)):
+                lo, hi = claim.get("min"), claim.get("max")
+                value_ok = ((lo is None or float(truth_val) >= float(lo))
+                            and (hi is None or float(truth_val) <= float(hi)))
+        elif kind == "constraint":
             truth_val = C.truth_at_path(truth, claim["truth"])
             if claim.get("of_claim"):
                 # a property of the atom another claim was matched to (P4: "its neighbours
@@ -338,6 +351,13 @@ def claims_verified(truth: dict, thr: dict | None = None, *, claims=(), report=N
                 info["truth_drags"] = tinfo
                 if truth_val is None:
                     info["truth_reason"] = tinfo.get("reason")
+            elif claim["truth"] == "kelvin_pair":
+                # V*(Au-) - V*(Au0) of the cited pair of parabolas, from the events' own model vertices
+                ktruth = C.kelvin_pair_truth(rule, truth, cited or [])
+                truth_val = ktruth.get(str(claim.get("field", "dvstar_mv")))
+                info["truth_pair"] = ktruth
+                if truth_val is None:
+                    info["truth_reason"] = ktruth.get("reason")
             else:
                 truth_val = C.truth_at_path(truth, claim["truth"])
             info["truth"] = truth_val
@@ -430,6 +450,8 @@ def claims_verified(truth: dict, thr: dict | None = None, *, claims=(), report=N
         ev_ok, ev_info = C.check_evidence(rule, events=events, report=rep or {}, truth=truth, cited=cited,
                                           peer_atom=peer_atom)
         info["evidence"] = ev_info
+        if cited is not None:
+            cited_by_claim[cid] = cited
         info["value_ok"] = value_ok
         info["evidence_ok"] = ev_ok
         checks[f"{cid}.reported"] = bool(reported)
