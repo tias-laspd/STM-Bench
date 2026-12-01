@@ -2005,7 +2005,11 @@ class World:
     def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
         """The tip's height above the film's top in the papers' convention, Å: Δz = (height above the film's top) + 1.3 Å.
         With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off the
-        tip's own height counts. ``extra_m``: a z offset on top."""
+        tip's own height counts. ``extra_m``: a z offset on top.
+
+        This is the tip's real distance from the film's top, so under the loop it differs by the atom's apparent height
+        between the two charge states (about 0.7 A at one set point): the hazards follow the real distance. It is *not* the
+        height the judge compares (``gap_film_m`` of an open-loop sweep, equal for both states at one real height)."""
         from .atoms import atom_profile
         prm = self.surface.nacl[0]
         film_top_below_apparent = prm.thickness_m - prm.h_app_m(self.bias_v)         # chi = 1 on an island
