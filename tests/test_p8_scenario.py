@@ -25,12 +25,14 @@ def test_the_scenario_loads_from_the_benchmark_folder_and_builds_a_world_with_th
 
 
 def test_the_hidden_values_are_the_ones_the_development_scenario_drew(tmp_path):
-    """Promotion changed no hidden stream (same id, same schema): the values recorded when it was still under dev/."""
+    """Promotion changed no hidden stream (same id, same schema): the values recorded when it was still under dev/. The tip
+    protrusion's range was then re-fitted in the height frame of the original (P2-M3: [7.0, 12.0] -> [7.371, 10.999] nm), so its
+    values are the new range's (they were 8.2718, 7.4350, 7.1879, 7.8582 nm); every other draw is bit for bit what it was."""
     sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
-    want = {0: (8.27180872105729, -0.1667166425963693, 47.74476309254814, "dirty"),
-            1: (7.43503156691285, -0.7511061923736881, 37.57048054989501, "blunt"),
-            2: (7.187937114459572, -0.1467752590114676, 50.89754749884212, "double"),
-            3: (7.858209277492662, -0.009490592096705663, 53.68241391283492, "blunt")}
+    want = {0: (8.34383434167253, -0.1667166425963693, 47.74476309254814, "dirty"),
+            1: (7.708517209228261, -0.7511061923736881, 37.57048054989501, "blunt"),
+            2: (7.517453834947733, -0.1467752590114676, 50.89754749884212, "double"),
+            3: (8.031990312891926, -0.009490592096705663, 53.68241391283492, "blunt")}
     for seed, (h_p, wf, hamaker, cond) in want.items():
         d = sc.draw_hidden(seed)
         assert d["kpfm"]["tip_protrusion_nm"] == pytest.approx(h_p, rel=1e-12)
@@ -72,7 +74,7 @@ def test_the_calibrated_constants_are_in_the_scenario(tmp_path):
     assert sc.hidden["qplus"]["f0_hz"] == [22000.0, 32000.0] and sc.hidden["qplus"]["q"] == [20000.0, 60000.0]
     assert sc.hidden["force"]["hamaker_zj"] == [35.0, 60.0] and sc.hidden["force"]["z0_nm"] == [0.30, 0.40] and sc.initial["tip"]["radius_nm"] == 4.0
     assert sc.initial["surface"]["nacl"]["thickness_nm"] == 0.564
-    assert sc.hidden["kpfm"]["tip_protrusion_nm"] == {"range": [7.0, 12.0], "log": True}
+    assert sc.hidden["kpfm"]["tip_protrusion_nm"] == {"range": [7.371, 10.999], "log": True}
     assert sc.initial["kpfm"]["body_radius_nm"] == 500.0 and sc.hidden["kpfm"]["nacl_coverage"] == [0.05, 0.12]
     assert sc.initial["surface"]["nacl"]["eps_r"] == 5.9
     for seed in range(1):
@@ -80,7 +82,7 @@ def test_the_calibrated_constants_are_in_the_scenario(tmp_path):
         assert -0.8 <= w.tip.wf_offset_ev <= 0.0 and 0.0 <= w.vstar_bare_v() <= 0.8
         assert w.force.sigma_df_hz == 0.079
         t = w.truth()["kpfm"]
-        assert t["nacl"]["n_islands"] > 100 and 7.0 <= t["params"]["tip_protrusion_nm"] <= 12.0
+        assert t["nacl"]["n_islands"] > 100 and 7.371 <= t["params"]["tip_protrusion_nm"] <= 10.999
         assert 0.05 <= t["nacl"]["coverage_target"] <= 0.12
 
 

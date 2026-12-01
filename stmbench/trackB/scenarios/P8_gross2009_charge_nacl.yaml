@@ -82,12 +82,15 @@ hidden:
   # with the same constant-height delta-f(V) vertex, on islands larger than 1 um, so with little
   # averaging. Gross 2009 Fig. 4B (566 mV at 5.9 A) is that contrast averaged down, not a bound on it.
   # tip_wf_offset_ev: see initial.kpfm above.
-  # tip_protrusion_nm = h_p, [7, 12] nm: fit to Gross 2009 Figs. 3 and 4B (M2 calibration scan, 56
-  # settings; R 4 nm, R_b 500 nm, cone 15 deg / 10 um, A 60 pm, f0 23 kHz, dphi 0.95 eV; not independently
-  # validated). The blunt end that gives Fig. 3's curvature of 1.95 Hz/V^2 at 5.8 A on NaCl needs h_p = 6.7-7.9 nm
-  # (z0 0.4 / 0.3 nm); the sharp end that fits Fig. 4B's seven differences (566 ... 184 mV) needs 9.4-12.3 nm
-  # with a residual rms of 10-15 mV (11.4 mV at h_p 11.3 nm, z0 0.4 nm, coverage 0.10). The ratio
-  # sharp/blunt is ~1.6. h_p scales with R_b (~0.022 R_b), so it is not a free number.
+  # tip_protrusion_nm = h_p, [7.371, 10.999] nm: fit to Gross 2009 Figs. 3, 4B and 4C in the height frame of the original (the
+  # original's dz is the oscillation's centre, relative to the not-oscillating 2 pA / 50 mV set point of bare NaCl = 5.0 A; for
+  # the median tip that set point is 4.544 A in the calibration's old convention, so our height = original - 0.456 A; refit of
+  # 2026-12-02, briefs/kpfm/p8/p2m3/refit_chain.py, CALIBRATION 10.11). R 4 nm, R_b 500 nm, cone 15 deg / 10 um, A 60 pm
+  # (Fig. 3) / 20 pm (Fig. 4), f0 23 kHz, dphi 0.95 eV, z0 0.4 nm; not independently validated. The blunt end gives Fig. 3's
+  # curvature of 1.95 Hz/V^2 at the original 5.8 A on NaCl (7.371 nm; it was 7.040 nm in the old frame); the sharp end, with
+  # A_H = 40 zJ (inside the hidden range [35, 60] zJ below), fits Fig. 4B's seven differences (566 ... 184 mV, +-15 mV) and
+  # Fig. 4C's three anchors (+-30 mHz) with chi2 8.3 (4B 6.6, 4C 1.8; the old h_p 11.29 nm / A_H 55 zJ gave 37.3 in the new
+  # frame). Before the refit the range was [7.0, 12.0] nm (fitted in the old frame). h_p scales with R_b (~0.022 R_b).
   # nacl_coverage, [0.05, 0.12]: set by the flatness of V* on Cu in Fig. 4B (V* stays within ~10 mV of its
   # 5.9 A value up to 15.5 A, ~35 mV at 22.4 A): the tip body, which sees islands over a ~100 nm
   # kernel, must find little film around a Cu point. The scan gives drops of 11-13 / 14-17 mV (15.5 / 22.5 A)
@@ -96,7 +99,7 @@ hidden:
   # 35 mV: ~20 mV short, within the paper's +-15 meV per-point error (Fig. 4 caption; CALIBRATION 3.1); the model
   # falls smoothly from 5.9 A, the paper stays flat to ~15 A and then drops. T1 (Fig. 4B differences) and
   # T2 (this flatness) cannot both be met by any setting scanned; this one favours T1.
-  kpfm: {tip_protrusion_nm: {range: [7.0, 12.0], log: true}, tip_wf_offset_ev: [-0.8, 0.0], dphi_nacl_ev: [0.85, 1.05], nacl_coverage: [0.05, 0.12]}
+  kpfm: {tip_protrusion_nm: {range: [7.371, 10.999], log: true}, tip_wf_offset_ev: [-0.8, 0.0], dphi_nacl_ev: [0.85, 1.05], nacl_coverage: [0.05, 0.12]}
   # f0 must contain Gross's 23 kHz, Q his 5e4; k as in P5.
   qplus: {f0_hz: [22000.0, 32000.0], k_n_per_m: [1600.0, 2000.0], q: [20000.0, 60000.0]}
   # hamaker_zj [35, 60] and z0_nm [0.3, 0.4]: fit to the Fig. 4C anchors of the sharp tip (delta-f* at
