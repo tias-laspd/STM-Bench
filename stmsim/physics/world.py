@@ -1922,7 +1922,7 @@ class World:
         at_start, events = integrate_switching(self.rng_au_switch, minus_now, vs[order], out["i_zero"][order],
                                                out["i_minus"][order], s0, s1, t_pt, self.au.switching)
         prm = self.surface.nacl[0]
-        out["dz_a"] = (gap + lift_now - (prm.thickness_m - prm.h_app_m(self.bias_v))) * 1e10 + 1.3   # the tip's height, fixed
+        out["dz_a"] = self._trap_d_a(gap + lift_now)                   # the tip's nearest point, fixed during the sweep
         out.update(reg=reg, k=k, rho=rho, events=events, n=n, backward=backward, minus0=minus_now,
                    minus_f=at_start[:n], minus_b=(at_start[n:][::-1] if backward else at_start[:n]), order=order)
 
@@ -2081,22 +2081,33 @@ class World:
         self._au_pass(reg, k, np.array([rho]), np.array([self.clock.sim()]), np.array([float(dt_s)]), v, cause,
                       tip_xy=np.array([[sx, sy]]))
 
+    def _osc_amplitude_A(self) -> float:
+        """The qPlus oscillation's amplitude now (A), 0 when the sensor is not oscillating."""
+        if self.pll is not None and self.pll.output_on:
+            return float(self.pll.amplitude_now(self.clock.wall())) * 1e10
+        return 0.0
+
+    def _trap_d_a(self, gap_film_m: float) -> float:
+        """What the proximity trap reads (A): the tip's nearest point of the oscillation above the film in the ORIGINAL's reference
+        (the oscillation's centre relative to the not-oscillating 2 pA / 50 mV set point of bare NaCl = 5.0 A, minus the amplitude).
+        ``gap_film_m`` is the centre's distance to the apparent surface without the atom (the same quantity :meth:`dz_ref_A`
+        takes); the trap's anchors (the scenario) are the original's nearest distances. P2-M3, 4a's decision of 2026-12-02."""
+        return float(self.dz_ref_A(gap_film_m) - self._osc_amplitude_A())
+
     def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
-        """The tip's height above the film's top in the papers' convention, Å: Δz = (height above the film's top) + 1.3 Å.
+        """The nearest point of the oscillation (A, the original's reference, :meth:`_trap_d_a`) the trap reads, at ``rho`` aside.
         With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off the
         tip's own height counts. ``extra_m``: a z offset on top.
 
-        This is the tip's real distance from the film's top, so under the loop it differs by the atom's apparent height
-        between the two charge states (about 0.7 A at one set point): the hazards follow the real distance. It is *not* the
-        height the judge compares (``gap_film_m`` of an open-loop sweep, equal for both states at one real height)."""
+        This is the tip's real distance from the film, so under the loop it differs by the atom's apparent height between the
+        two charge states (about 0.7 A at one set point): the hazards follow the real distance. It is *not* the height the
+        judge compares (``gap_film_m`` of an open-loop sweep, equal for both states at one real height)."""
         from .atoms import atom_profile
-        prm = self.surface.nacl[0]
-        film_top_below_apparent = prm.thickness_m - prm.h_app_m(self.bias_v)         # chi = 1 on an island
         if self.zctrl.on:
             lift = atom_profile(rho, minus, self.au.shape, abs(self.zctrl.setpoint_a))
-            return (lift + self.equilibrium_gap() - film_top_below_apparent + extra_m) * 1e10 + 1.3
+            return self._trap_d_a(self.equilibrium_gap() + extra_m) + np.asarray(lift, float) * 1e10     # d is linear in the gap
         base = self.surface_height_here() - self.atom_lift_here()
-        return np.full(np.shape(rho), (self.tip_height_m() - base - film_top_below_apparent + extra_m) * 1e10 + 1.3)
+        return np.full(np.shape(rho), self._trap_d_a(self.tip_height_m() - base + extra_m))
 
     def _au_trap_draw(self, minus: bool, rho, dt, v, dz_a):
         """Where the atom meets a trap during a pass (proximity at any bias, push-away of an Au⁻ at positive bias), or None.

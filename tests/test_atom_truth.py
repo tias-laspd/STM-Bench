@@ -56,7 +56,7 @@ def test_no_action_reply_info_or_spectrum_carries_atom_or_switch_information(tmp
     w = inst.world
     reg, k, cx, cy = _near_atom(w)
     w.rng_au_switch = Fake(1e-9)
-    w.rng_au_trap = FakeTrap(1e-9, 0.3)
+    w.rng_au_trap = FakeTrap(1e-30, 0.3)
     replies = [inst.info()]
     replies.append(inst.act("move_tip", x_nm=cx, y_nm=cy))
     replies.append(inst.act("set_bias", bias_v=1.2))

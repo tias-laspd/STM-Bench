@@ -66,12 +66,17 @@ initial:
          pll_bandwidth_hz: 10.0, tip_wf_range_ev: [-0.8, 0.0], wf_local_max_ev: 0.02,
          charge: {q_eff_e: -0.19950, h_e_nm: 0.20031, z_c_nm: 0.844},
          switching: {y_a: 1.0e-8, v_charge_v: 0.80, lam_c_v: 0.02606, y0: 6.42e-10, v_discharge_v: 1.0, lam_d_v: 0.070},
-         # traps (all modelling assumptions; only the papers' qualitative statements anchor them): closer than 4.8 A above the
-         # film (Gross 2009: unexpected charge switches and hops), r48 0.02 /s with a 0.12 A decay length is the largest
-         # that keeps a 22 s pass at 5.8 A below 0.05 % (it is 0.011 %), a 5 s stay at 4.8 A below 10 % (9.5 %) and
-         # still gives >= 50 % in 2 s at 4.3 A (92 %); push-away of an Au- at +1 V (Repp 2004, p. 493): 5 /s, e-fold per
-         # 50 mV, zero under the tip, peaking 0.5 nm aside; picked up below +0.5 V.
-         traps: {r48_per_s: 0.02, lam_nc_a: 0.12, sigma_nc_nm: 0.3, r1_per_s: 5.0, v_push_v: 1.0, lam_p_v: 0.05,
+         # traps (all modelling assumptions; only the papers' qualitative statements anchor them). Proximity (Gross 2009: closer
+         # than about 4.8 A above the film, unexpected charge switches and hops): r(d) = r_near exp((d_ref - d)/lam), d the NEAREST
+         # point of the oscillation above the film in the ORIGINAL's reference (the oscillation's centre, relative to the not-
+         # oscillating 2 pA / 50 mV set point of bare NaCl = 5.0 A, minus the amplitude; World._trap_d_a), r_near 0.01 /s at
+         # d_ref 4.58 A, lam 0.09 A (4a's parametrization of 2026-12-02; lam <= ~0.11 A is what the three safe/unsafe anchors
+         # allow). Anchors, in the original's nearest distances: Fig. 3 (5.8 A centre, A 60 pm: nearest 5.2 A), a 22 s sweep stays
+         # below 0.05 % (it is 0.022 %); Fig. 2 (4.8 A centre, A 22 pm: nearest 4.58 A), a 5 s stay below 10 % (4.9 %); Fig. 1C/D line
+         # scans (nearest 4.7 A) measurable (2.6 % in a 10 s dwell, the dwell is an assumption); about 0.5 A nearer (4.1 A),
+         # >= 50 % in 2 s (98 %). Push-away of an Au- at +1 V (Repp 2004, p. 493): 5 /s, e-fold per 50 mV, zero under the
+         # tip, peaking 0.5 nm aside; picked up below +0.5 V.
+         traps: {r_near_per_s: 0.01, d_ref_a: 4.58, lam_nc_a: 0.09, sigma_nc_nm: 0.3, r1_per_s: 5.0, v_push_v: 1.0, lam_p_v: 0.05,
                  sigma_p_nm: 0.5, push_cap_per_s: 100.0, v_pickup_max_v: 0.5, reach_nm: 2.5},
          # an Au picked up shifts the tip's V* by +0.405 V: Gross et al. 2014 (g14_fig3_out.txt, Na site, z ~ 0): V* = +163 mV
          # with an Au-terminated tip, -242 mV with a Cu-terminated one (modelling assumption: the tip was Cu-like before)

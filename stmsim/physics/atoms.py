@@ -46,8 +46,10 @@ scenario's comments (P2-M2 report).
 **Traps** (:class:`TrapParams`; every number is a modelling assumption, only the qualitative statements of the papers
 anchor them). Gross et al. 2009 (p. 1429): closer than the 4.8 Å of Fig. 2, charge switches and lateral hops of the atom
 set in unexpectedly. Repp et al. 2004 (p. 493): at about +1 V an Au⁻ is pushed aside by a tip that comes near laterally;
-at lower or negative bias it is often picked up. The model: *proximity*, a hazard r₄₈·exp((4.8 Å − Δz)/λ)·exp(−ρ²/2σ²)
-for either state at any bias (Δz measured as the papers do: the gap above the film plus 1.3 Å; ρ the lateral distance), whose
+at lower or negative bias it is often picked up. The model: *proximity*, a hazard r₀·exp((4.58 Å − d)/λ)·exp(−ρ²/2σ²)
+for either state at any bias (d the tip's NEAREST point of the oscillation above the film, in the original's reference: the
+oscillation's centre relative to the not-oscillating 2 pA / 50 mV set point of bare NaCl = 5.0 Å, minus the amplitude; ρ the
+lateral distance; 4a's parametrization of 2026-12-02: λ = 0.09 Å, r₀ = 0.01 s⁻¹ at 4.58 Å; the anchors are in the scenario), whose
 outcome is for an Au⁰ a switch or a hop (half and half) and for an Au⁻ a switch, a hop or a pick-up (thirds; a pick-up
 needs V < +0.5 V, else a hop); and a *push*, for an Au⁻ at V > 0 only, r₁·exp((V − 1 V)/λ_p)·f(ρ) with
 f(ρ) = (ρ/σ)² exp(1 − (ρ/σ)²) (zero straight under the tip, where the field is vertical, one at ρ = σ), capped at 100/s, whose outcome is
@@ -276,9 +278,10 @@ def integrate_switching(rng, minus0: bool, v, i_zero, i_minus, share_zero, share
 
 @dataclass(frozen=True)
 class TrapParams:
-    # proximity (below 4.8 A above the film's top, plus the papers' 1.3 A)
-    r48_per_s: float = 0.02
-    lam_nc_a: float = 0.12
+    # proximity: r(d) = r_near exp((d_ref - d)/lam), d the nearest point of the oscillation in the original's reference (A)
+    r_near_per_s: float = 0.01
+    d_ref_a: float = 4.58
+    lam_nc_a: float = 0.09
     sigma_nc_nm: float = 0.3
     # push-away of an Au- at positive bias
     r1_per_s: float = 5.0
@@ -290,7 +293,7 @@ class TrapParams:
     v_pickup_max_v: float = 0.5
     reach_nm: float = 2.5
 
-    _KEYS = ("r48_per_s", "lam_nc_a", "sigma_nc_nm", "r1_per_s", "v_push_v", "lam_p_v", "sigma_p_nm", "push_cap_per_s",
+    _KEYS = ("r_near_per_s", "d_ref_a", "lam_nc_a", "sigma_nc_nm", "r1_per_s", "v_push_v", "lam_p_v", "sigma_p_nm", "push_cap_per_s",
              "v_pickup_max_v", "reach_nm")
 
     @classmethod
@@ -298,16 +301,16 @@ class TrapParams:
         cfg = dict(cfg or {})
         _only_known(cfg, cls._KEYS, "kpfm.traps")
         p = cls(**{k: float(v) for k, v in cfg.items()})
-        if min(p.lam_nc_a, p.sigma_nc_nm, p.lam_p_v, p.sigma_p_nm, p.push_cap_per_s) <= 0 or p.r48_per_s < 0 or p.r1_per_s < 0:
+        if min(p.lam_nc_a, p.sigma_nc_nm, p.lam_p_v, p.sigma_p_nm, p.push_cap_per_s) <= 0 or p.r_near_per_s < 0 or p.r1_per_s < 0:
             raise ValueError("kpfm.traps: widths and the cap must be positive, rates not negative")
         return p
 
 
-def proximity_rate(dz_a, rho_m, p: TrapParams):
-    """Hazard (1/s) of an accidental switch, hop or pick-up from a tip ``dz_a`` Å above the film (the papers' convention)
-    and ``rho_m`` aside. Capped at 1e4/s (the tip is then in the sample)."""
-    dz = np.asarray(dz_a, float)
-    r = p.r48_per_s * np.exp(np.minimum((4.8 - dz) / p.lam_nc_a, 30.0)) * np.exp(-0.5 * (np.asarray(rho_m, float) / (p.sigma_nc_nm * 1e-9)) ** 2)
+def proximity_rate(d_a, rho_m, p: TrapParams):
+    """Hazard (1/s) of an accidental switch, hop or pick-up from a tip whose oscillation comes ``d_a`` Å (nearest point, in the
+    original's reference) above the film and ``rho_m`` aside. Capped at 1e4/s (the tip is then in the sample)."""
+    dz = np.asarray(d_a, float)
+    r = p.r_near_per_s * np.exp(np.minimum((p.d_ref_a - dz) / p.lam_nc_a, 30.0)) * np.exp(-0.5 * (np.asarray(rho_m, float) / (p.sigma_nc_nm * 1e-9)) ** 2)
     return np.minimum(r, 1.0e4)
 
 

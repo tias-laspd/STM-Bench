@@ -25,11 +25,37 @@ class FakeTrap(Fake):
         return self.u
 
 
-def test_the_proximity_rate_is_r48_at_4_8_angstrom_directly_under_and_grows_below():
-    assert float(proximity_rate(4.8, 0.0, P)) == pytest.approx(P.r48_per_s)
-    assert float(proximity_rate(4.3, 0.0, P)) > 50 * float(proximity_rate(4.8, 0.0, P))
-    assert float(proximity_rate(5.8, 0.0, P)) < 1e-4
-    assert float(proximity_rate(4.8, 1e-9, P)) < 1e-2 * P.r48_per_s            # lateral falloff
+def test_the_proximity_rate_is_r_near_at_the_reference_distance_directly_under_and_grows_below():
+    assert float(proximity_rate(P.d_ref_a, 0.0, P)) == pytest.approx(P.r_near_per_s)
+    assert float(proximity_rate(P.d_ref_a - 0.5, 0.0, P)) > 100 * float(proximity_rate(P.d_ref_a, 0.0, P))
+    assert float(proximity_rate(5.8, 0.0, P)) < 1e-6
+    assert float(proximity_rate(P.d_ref_a, 1e-9, P)) < 1e-2 * P.r_near_per_s        # lateral falloff
+
+
+def test_the_four_anchors_of_the_scenarios_trap_hold_in_the_originals_nearest_distances():
+    """Gross 2009 / Repp 2004 as the scenario's comments state them: Fig. 3's sweep (nearest 5.2 A, 22 s) <= 0.05 %, Fig. 2's stay
+    (nearest 4.58 A, 5 s) <= 10 %, Fig. 1C/D's line scan (nearest 4.7 A, 10 s dwell, assumed) measurable, 0.5 A nearer (4.1 A, 2 s) >= 50 %."""
+    p = Scenario.load(__import__("stmbench.instrument.core", fromlist=["SCENARIO_DIR"]).SCENARIO_DIR / "P8_gross2009_charge_nacl.yaml")
+    from stmsim.physics.atoms import AtomParams
+    tr = AtomParams.from_yaml(p.initial["surface"]["nacl"]["atoms"], p.initial["kpfm"]).traps
+    P_ = lambda d, secs: 1 - np.exp(-float(proximity_rate(d, 0.0, tr)) * secs)
+    assert P_(5.2, 22.0) <= 5e-4 and P_(4.58, 5.0) <= 0.10 and P_(4.7, 10.0) <= 0.10 and P_(4.1, 2.0) >= 0.50
+    assert tr.lam_nc_a == 0.09 and tr.r_near_per_s == 0.01 and tr.d_ref_a == 4.58
+
+
+def test_the_trap_reads_the_nearest_point_in_the_originals_reference(tmp_path):
+    inst = _inst(tmp_path)
+    w = inst.world
+    w.set_bias(0.05)
+    w.set_setpoint(2e-12)
+    inst.act("pll", on=False)
+    g = w.gap_ref_m()
+    assert w._trap_d_a(g) == pytest.approx(5.0, abs=1e-9)              # the reference set point, not oscillating: 5.0 A, A = 0
+    inst.act("pll", on=True, amplitude_pm=60.0)
+    a = w._osc_amplitude_A()
+    assert a == pytest.approx(0.6, abs=0.02)                           # (the amplitude loop's reading, not exactly the 60 pm asked for)
+    assert w._trap_d_a(g) == pytest.approx(5.0 - a, abs=1e-6)          # the nearest point of the oscillation is A nearer than its centre
+    assert w._trap_d_a(g + 1e-10) == pytest.approx(5.0 + 1.0 - a, abs=1e-6)
 
 
 def test_the_push_rate_needs_positive_bias_and_vanishes_under_the_tip():
@@ -70,7 +96,7 @@ def _at_atom(inst, minus, bias):
 def test_a_trap_over_a_neutral_atom_hops_it_one_lattice_step_or_switches_it(tmp_path):
     inst = _inst(tmp_path)
     w, reg, k = _at_atom(inst, False, 0.2)
-    w.rng_au_trap = FakeTrap(1e-9, 0.9)                       # second half of the proximity outcomes: a hop
+    w.rng_au_trap = FakeTrap(1e-30, 0.9)                       # second half of the proximity outcomes: a hop
     x0, y0 = reg.xy[k].copy()
     n0 = len(w.atom_events)
     w._atoms_stationary(1.0, 0.2, "wait")
@@ -82,7 +108,7 @@ def test_a_trap_over_a_neutral_atom_hops_it_one_lattice_step_or_switches_it(tmp_
     # the tip stood on the -x side, so the lattice step points away from it (positive x component)
     assert step[0] > 0
     # a low uniform draw: a switch instead
-    w.rng_au_trap = FakeTrap(1e-9, 0.1)
+    w.rng_au_trap = FakeTrap(1e-30, 0.1)
     state = bool(reg.minus[k])
     w._atoms_stationary(1.0, 0.2, "wait")
     assert bool(reg.minus[k]) != state
@@ -105,7 +131,7 @@ def test_a_hop_off_the_island_is_refused_and_logged(tmp_path):
 def test_a_low_bias_trap_can_pick_up_a_charged_atom_and_the_tip_then_carries_it(tmp_path):
     inst = _inst(tmp_path)
     w, reg, k = _at_atom(inst, True, -0.3)
-    w.rng_au_trap = FakeTrap(1e-9, 0.95)                      # the last third of an Au- outcomes: a pick-up
+    w.rng_au_trap = FakeTrap(1e-30, 0.95)                      # the last third of an Au- outcomes: a pick-up
     n0 = len(w.atom_events)
     w._atoms_stationary(1.0, -0.3, "wait")
     assert [e["kind"] for e in w.atom_events[n0:]] == ["atom_picked"]
@@ -122,7 +148,7 @@ def test_the_pick_up_outcome_needs_a_bias_below_the_limit_else_it_is_a_hop(tmp_p
         (tmp_path / f"v{v}").mkdir()
         inst = _inst(tmp_path / f"v{v}")
         w, reg, k = _at_atom(inst, True, v)
-        w.rng_au_trap = FakeTrap(1e-9, 0.95)
+        w.rng_au_trap = FakeTrap(1e-30, 0.95)
         trap = (0, 0.5, 1.0, 0.0)                                   # a pure proximity trap (no push share)
         n0 = len(w.atom_events)
         w._au_trap_apply(reg, k, trap, w.clock.sim(), v, 0.2e-9, np.array([reg.xy[k, 0] - 0.2e-9, reg.xy[k, 1]]), None, "wait")
@@ -132,7 +158,7 @@ def test_the_pick_up_outcome_needs_a_bias_below_the_limit_else_it_is_a_hop(tmp_p
 def test_a_push_trap_moves_the_charged_atom_along_the_tips_motion(tmp_path):
     inst = _inst(tmp_path)
     w, reg, k = _at_atom(inst, True, 1.0)
-    w.rng_au_trap = FakeTrap(1e-9, 0.1)
+    w.rng_au_trap = FakeTrap(1e-30, 0.1)
     x0 = reg.xy[k].copy()
     n0 = len(w.atom_events)
     w._au_trap_apply(reg, k, (0, 0.5, 0.0, 1.0), w.clock.sim(), 1.0, 0.5e-9, np.array([x0[0], x0[1] - 0.5e-9]), (0.0, 1.0), "scan")
@@ -162,7 +188,7 @@ def test_a_pick_up_is_a_tip_event_shifts_vstar_by_the_scenarios_amount_and_the_a
     w.tip.wf_jumps = {**(w.tip.wf_jumps or {}), "pickup_vstar_shift_v": {"Au": 0.405}}      # as the dev scenario sets it
     wf0 = w.tip.wf_offset_ev
     n_tip0 = len(w.tip.events)
-    w.rng_au_trap = FakeTrap(1e-9, 0.95)
+    w.rng_au_trap = FakeTrap(1e-30, 0.95)
     w._atoms_stationary(1.0, -0.3, "wait")
     ev = w.tip.events[n_tip0:]
     assert [e.kind for e in ev] == ["pick_up"] and ev[0].detail["species"] == "Au"
