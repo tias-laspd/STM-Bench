@@ -399,6 +399,11 @@ class Tip:
                       "poke": ("ring_up", "cluster", "pit")}
 
     def _wf_after_event(self, kind: str, detail: dict) -> None:
+        if detail.get("outcome") == "no_effect":
+            # an event that did nothing to the apex (a bias pulse below the thresholds, e.g. the -1 V pulse that
+            # switches an Au atom) leaves the work function alone and draws nothing from the stream; the original's
+            # switching pulse did not move the tip either, or the pair of parabolas would not compare the charge states
+            return
         r = self.wf_rng
         j = self.wf_jumps or {}
         if kind == "crash" or detail.get("outcome") in self.WF_REPLACED_BY.get(kind, ()):

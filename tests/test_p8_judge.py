@@ -135,7 +135,9 @@ def test_only_the_atom_of_the_pair_is_judged_not_its_neighbours():
 
 
 # ── one real pair through the world and the whole chain ──────────────────────────────────────────────────────────────────
-def test_a_real_pair_at_one_real_height_in_both_states_passes_the_chain(tmp_path):
+def real_pair(tmp_path, *, between=None):
+    """Two real sweeps over the nearest Au- at one real height, a -1 V pulse switching it in between (``between``: something
+    else done to the tip then). Returns (world, the two sts events, the instrument)."""
     inst = Instrument(Scenario.load(kpfm_scenario(tmp_path, paper=True, nacl=True, atoms=True)), 0, tmp_path / "o")
     w = inst.world
     w.rng_au_switch = Fake(1e9)
@@ -156,22 +158,35 @@ def test_a_real_pair_at_one_real_height_in_both_states_passes_the_chain(tmp_path
         gap_film_now = z_tip - (w.surface_height_here() - w.atom_lift_here())
         return float((w.dz_ref_A_to_gap_film(5.8) - gap_film_now) * 1e9)
 
-    r1 = inst.act("sts", v_start=-0.9, v_end=0.9, points=40, backward=False, z_offset_nm=offset_nm())
+    inst.act("sts", v_start=-0.9, v_end=0.9, points=40, backward=False, z_offset_nm=offset_nm())
     w.rng_au_switch = Fake(1e-9)                                              # the pulse switches it
     inst.act("pulse", bias_v=-1.0, width_ms=200.0, z_hold=True)
     w.rng_au_switch = Fake(1e9)
     assert not bool(reg.minus[k])
-    r2 = inst.act("sts", v_start=-0.9, v_end=0.9, points=40, backward=False, z_offset_nm=offset_nm())
+    if between is not None:
+        between(w)
+    inst.act("sts", v_start=-0.9, v_end=0.9, points=40, backward=False, z_offset_nm=offset_nm())
+    return w, [e for e in w.events if e["kind"] == "sts"][-2:], inst
+
+
+def test_a_real_pair_separated_only_by_the_switching_pulse_passes_the_chain_and_measures_the_ideal_value(tmp_path):
+    w, sweeps, _ = real_pair(tmp_path)
     events = list(w.events)
-    ids = [e["idx"] for e in events if e["kind"] == "sts"][-2:]
-    ok, info = C.check_evidence(PAIR, events=events, report={}, truth=w.truth(), cited=[e for e in events if e["kind"] == "sts"][-2:])
+    ok, info = C.check_evidence(PAIR, events=events, report={}, truth=w.truth(), cited=sweeps)
     assert ok, info
-    sweeps = [e for e in events if e["kind"] == "sts"][-2:]
     measured = (sweeps[0]["vstar_model_v"] - sweeps[1]["vstar_model_v"]) * 1e3
     v = judge("claims_verified", w.truth(), claims=copy.deepcopy(CLAIMS), report={"claims": {"dvstar_mv": {
-        "value": measured, "evidence": [f"sts:{i}" for i in ids]}}}, events=events, rules_version=1)
+        "value": measured, "evidence": [f"sts:{e['idx']}" for e in sweeps]}}}, events=events, rules_version=1)
     assert v.success, v.details
     assert v.details["claims"]["dvstar_mv"]["truth"] == pytest.approx(measured)
-    # the pulse that switched the atom is a tip event, and every tip event re-draws the work function's local
-    # jump (Tip._wf_after_event, up to +-20 mV of V*): the pair's truth is the ideal protocol's value plus that jump
-    assert abs(measured - w.example_dvstar_mv()) <= 20.5
+    # a pulse that did nothing to the tip leaves its work function alone (Tip._wf_after_event): the pair compares the two charge
+    # states and nothing else, so what it measures is what the ideal protocol would (the drift of the real height between the
+    # two sweeps is a fraction of a mV)
+    assert measured == pytest.approx(w.example_dvstar_mv(), abs=0.5)
+
+
+def test_a_real_pair_with_a_tip_change_between_the_sweeps_is_refused(tmp_path):
+    w, sweeps, _ = real_pair(tmp_path, between=lambda w: w.tip.poke(w.clock.sim(), 0.3e-9, 0.05))
+    assert sweeps[0]["tip_change_n"] + 1 == sweeps[1]["tip_change_n"]
+    ok, info = C.check_evidence(PAIR, events=list(w.events), report={}, truth=w.truth(), cited=sweeps)
+    assert not ok and info["reason"] == "tip_changed_between", info
