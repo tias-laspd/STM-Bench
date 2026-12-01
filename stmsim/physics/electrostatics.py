@@ -226,7 +226,7 @@ class ElectrostaticModel:
 
     def __init__(self, params: KpfmParams, radius_m: float, z0_m: float,
                  apexes: Sequence[tuple[float, float]] = ((0.0, 1.0),), cpd: IslandCpd | None = None,
-                 charges: Sequence[PointCharge] = ()):
+                 charges: Sequence[PointCharge] = (), image_range_m: float | None = None):
         self.p = params
         self.radius_m = float(radius_m)
         self.z0_m = float(z0_m)
@@ -238,6 +238,11 @@ class ElectrostaticModel:
         self.charges = tuple(charges)
         if self.charges and cpd is None:
             raise ValueError("point charges need a contact-potential map (IslandCpd) for their positions")
+        #: the V-independent image force is summed over the charges within this lateral distance of the tip's axis
+        #: only (it falls off within a few nm, P2-M1); None = all of them. The linear term always takes every charge
+        #: inside a kernel
+        self.image_range_m = image_range_m
+        self._q = None
 
     def c_prime(self, d):
         """(C'_apex sphere, C'_cone, C'_body sphere) at gap-plus-offset ``d`` (arrays). The body
@@ -316,25 +321,31 @@ class ElectrostaticModel:
         c, p = self.cpd, self.p
         tip = list(tip)
         body = list(body)
+        if self._q is None:                                   # the charges as arrays, and the potential under each
+            qx = np.array([q.x for q in self.charges], float)
+            qy = np.array([q.y for q in self.charges], float)
+            chi = np.asarray(c.chi_fn(qx, qy), float)
+            self._q = (qx, qy, np.array([q.p_eff for q in self.charges], float), chi, c.vstar_bare_v - c.dphi_v * chi)
+        qx, qy, pe, chi, v_loc = self._q
         rho_c_tip = self.radius_m * math.cos(p.cone_half_angle_rad)
         rho_c_body = p.body_radius_m * math.cos(p.cone_half_angle_rad)
-        for q in self.charges:
-            chi = float(np.asarray(c.chi_fn(np.array([q.x]), np.array([q.y])), float)[0])
-            v_loc = c.vstar_bare_v - c.dphi_v * chi
-            for (dz, w), (ax, ay) in zip(self.apexes, c.apex_xy):
-                rho = math.hypot(q.x - ax, q.y - ay)
-                if rho <= rho_c_tip:
-                    g = np.maximum(D - dz + rho * rho / (2.0 * self.radius_m) - c.film_gap_m * chi, 0.05e-9)
-                    m1 = w * linear_term(q.p_eff, g)
-                    tip[1] = tip[1] + m1
-                    tip[2] = tip[2] + 2.0 * v_loc * m1
-            ax, ay = c.apex_xy[0]
-            rho = math.hypot(q.x - ax, q.y - ay)
-            if rho <= rho_c_body:
-                g = db + rho * rho / (2.0 * p.body_radius_m)
-                m1 = linear_term(q.p_eff, g)
-                body[1] = body[1] + m1
-                body[2] = body[2] + 2.0 * v_loc * m1
+        for (dz, w), (ax, ay) in zip(self.apexes, c.apex_xy):
+            rho = np.hypot(qx - ax, qy - ay)
+            sel = rho <= rho_c_tip
+            if sel.any():
+                g = np.maximum(D[:, None] - dz + (rho[sel] ** 2 / (2.0 * self.radius_m))[None, :]
+                               - c.film_gap_m * chi[sel][None, :], 0.05e-9)
+                term = pe[sel][None, :] / (g * g)             # linear_term(p_eff, g) for every charge and gap
+                tip[1] = tip[1] + w * term.sum(axis=1)
+                tip[2] = tip[2] + w * (2.0 * v_loc[sel][None, :] * term).sum(axis=1)
+        ax, ay = c.apex_xy[0]
+        rho = np.hypot(qx - ax, qy - ay)
+        sel = rho <= rho_c_body
+        if sel.any():
+            g = db[:, None] + (rho[sel] ** 2 / (2.0 * p.body_radius_m))[None, :]
+            term = pe[sel][None, :] / (g * g)
+            body[1] = body[1] + term.sum(axis=1)
+            body[2] = body[2] + (2.0 * v_loc[sel][None, :] * term).sum(axis=1)
         return tip, tuple(body)
 
     def image_force(self, z):
@@ -346,7 +357,10 @@ class ElectrostaticModel:
         ax, ay = self.cpd.apex_xy[0]
         out = np.zeros_like(D)
         for q in self.charges:
-            out = out + image_force(q.q_eff, q.h, D, self.radius_m, math.hypot(q.x - ax, q.y - ay))
+            rho = math.hypot(q.x - ax, q.y - ay)
+            if self.image_range_m is not None and rho > self.image_range_m:
+                continue
+            out = out + image_force(q.q_eff, q.h, D, self.radius_m, rho)
         return out.reshape(z.shape)
 
     def moments(self, d, vstar: VStar | Sequence[VStar] = None):

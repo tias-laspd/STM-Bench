@@ -1082,13 +1082,40 @@ class World:
             lay = self.surface.nacl_layout()
             sx, sy = self.sample_xy()
             chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
+            shift = prm.h_app_m(self.bias_v) * chi_c
+            charges = ()
+            if self.au is not None:
+                shift += self.atom_lift_here()               # the apparent surface under the tip, atoms included
+                charges = self.atom_charges(sx, sy)
             cpd = IslandCpd(chi_fn=self.surface.island_chi,
                             apex_xy=tuple((sx + a.dx, sy + a.dy) for a in self.tip.apexes),
                             vstar_bare_v=self.vstar_bare_v(), dphi_v=float(self.kpfm.dphi_nacl_ev),
                             coverage=lay.coverage_realised(), thickness_m=prm.thickness_m,
-                            eps_r=prm.eps_r, shift_m=prm.h_app_m(self.bias_v) * chi_c)
+                            eps_r=prm.eps_r, shift_m=shift)
+            if charges:
+                return ElectrostaticModel(self.kpfm, self.tip.radius_m, self.force.z0_m,
+                                          [(a.dz, a.w) for a in self.tip.apexes], cpd=cpd, charges=charges,
+                                          image_range_m=self.IMAGE_RANGE_M)
         return ElectrostaticModel(self.kpfm, self.tip.radius_m, self.force.z0_m,
                                   [(a.dz, a.w) for a in self.tip.apexes], cpd=cpd)
+
+    #: the image force of a charge further than this from the tip's axis is dropped (P2-M1: it falls off within ~nm)
+    IMAGE_RANGE_M = 8.0e-9
+
+    def atom_lift_here(self) -> float:
+        """How far the Au atoms under the tip raise the apparent surface at its centre (m)."""
+        sx, sy = self.sample_xy()
+        return float(self.surface.atom_height(np.array([sx]), np.array([sy]))[0])
+
+    def atom_charges(self, sx: float, sy: float) -> tuple:
+        """The point charges of the Au⁻ atoms in the tip's kernels (within the body's footprint of (sx, sy))."""
+        from .charges import PointCharge
+        reg = self.surface.atom_registry()
+        radius = self.kpfm.body_radius_m * math.cos(self.kpfm.cone_half_angle_rad)
+        ch = self.au.charge
+        idx = reg.near(sx, sy, radius)
+        idx = idx[reg.minus[idx]]
+        return tuple(PointCharge(float(reg.xy[k, 0]), float(reg.xy[k, 1]), ch.q_eff_c, ch.h_e_m, ch.z_c_m) for k in idx)
 
     def _kpfm_truth(self) -> dict:
         out = {"tip_wf_offset_ev": float(self.tip.wf_offset_ev),
@@ -1132,8 +1159,9 @@ class World:
                 prm = self.surface.nacl[0]
                 h_app = prm.h_app_m(self.bias_v)
                 chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
-                law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m)
-                shift = h_app * chi_c
+                lift = self.atom_lift_here() if self.au is not None else 0.0
+                law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m, lift)
+                shift = h_app * chi_c + lift
             law = BodyVdwLaw(law, self.force.hamaker_j, p.body_radius_m, p.tip_protrusion_m + shift, self.force.z0_m)
             law = ElectrostaticLaw(law, self.electrostatic_model(), self.bias_v, self.vstar_bare_v())
         return law
@@ -1698,7 +1726,10 @@ class World:
                 law = self.force_law_here()          # an ElectrostaticLaw in this world
                 z_close = np.array([max(gap - amp_free, 0.02e-9)])
                 f0, k_n = float(self.tip.qplus_f0_hz), float(self.tip.qplus_k_n_per_m)
-                base = float(delta_f(law.base.F, z_close, amp_free, f0, k_n)[0])
+                base_f = law.base.F
+                if law.model.charges:                  # the V-independent force of the charges' images is base
+                    base_f = (lambda zz, b=law.base.F, m=law.model: b(zz) + m.image_force(zz))
+                base = float(delta_f(base_f, z_close, amp_free, f0, k_n)[0])
                 par = df_parabola(law.model, law.vstar, z_close, amp_free, f0, k_n)
                 x_phys = base + float(par["d0"][0]) * vs * vs - 2.0 * float(par["d1"][0]) * vs + float(par["d2"][0])
                 df_lag, y_end = pll_lag(x_phys, settle_s, integ_s, tau, float(x_phys[0]))

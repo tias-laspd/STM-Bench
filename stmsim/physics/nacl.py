@@ -202,11 +202,16 @@ class IslandForceLaw:
     top, ``z − (t − h_app) χ_c``. The pieces are the ones of ``ForceLaw.F`` (same helpers), only the
     reference planes differ; ``ForceLaw`` itself is not changed."""
 
-    def __init__(self, base, chi_c: float, h_app_m: float, thickness_m: float):
+    def __init__(self, base, chi_c: float, h_app_m: float, thickness_m: float, lift_m: float = 0.0):
         self.base = base
         self.chi_c = float(chi_c)
         self.shift_vdw_m = float(h_app_m) * self.chi_c
         self.shift_short_m = -(float(thickness_m) - float(h_app_m)) * self.chi_c
+        if lift_m:
+            # an Au atom under the tip raises the apparent surface by ``lift_m``: the tip is that much further from
+            # the metal and from the film's top than ``z`` (measured from the apparent surface) says
+            self.shift_vdw_m += float(lift_m)
+            self.shift_short_m += float(lift_m)
 
     def F(self, z):
         b = self.base
