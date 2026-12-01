@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 import numpy as np
 
 from stmbench.instrument import Instrument
@@ -86,3 +88,24 @@ def test_a_spectrum_taken_over_a_switching_atom_leaks_nothing_in_its_reply_objec
     for text in texts:
         for tok in ("charge_switch", "atoms_in_kernel", "state_changed", "switch_points", "atom_hop", "au_atom"):
             assert tok not in text, tok
+
+
+def test_the_recorded_film_gap_does_not_depend_on_the_atoms_state_at_one_real_height(tmp_path):
+    inst = _inst(tmp_path)
+    w = inst.world
+    reg, k, cx, cy = _near_atom(w)
+    inst.act("move_tip", x_nm=cx, y_nm=cy)
+    w.rng_au_switch = Fake(1e9)
+    w.rng_au_trap = FakeTrap(1e9, 0.3)
+    if bool(reg.minus[k]):
+        reg.set_state(k, False, w.clock.sim(), "test")
+    w.achievable_z_tip()
+    w.zctrl.on = False                                              # hold the real height
+    got = {}
+    for state in (False, True):
+        reg.set_state(k, state, w.clock.sim(), "test")
+        inst.act("sts", v_start=-0.3, v_end=0.3, points=20, backward=False)
+        ev = [e for e in w.events if e["kind"] == "sts"][-1]
+        got[state] = (ev["gap_film_m"], ev["gap_m"])
+    assert got[False][0] == pytest.approx(got[True][0], abs=2e-11)    # the film reference: same real height, same gap (drift: 0.1 A)
+    assert abs(got[False][1] - got[True][1]) > 0.5e-10             # (gap_m includes the atom's apparent height)
