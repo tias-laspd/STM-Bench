@@ -1169,7 +1169,8 @@ class World:
         changed = [j for j, a in enumerate(reg.atoms) if a.history]
         seen = sorted({e["id"] for ev in self.events if "atoms_in_kernel" in ev for e in ev["atoms_in_kernel"]})
         idx = {int(a.id): j for j, a in enumerate(reg.atoms)}
-        return {**reg.counts(), "near_tip": [row(int(j)) for j in near], "changed": [row(j) for j in changed],
+        return {**reg.counts(), "example_dvstar_mv": self.example_dvstar_mv(),
+                "near_tip": [row(int(j)) for j in near], "changed": [row(j) for j in changed],
                 "in_a_kernel": [row(idx[i]) for i in seen if i in idx]}
 
     def _nacl_truth(self) -> dict:
@@ -1855,9 +1856,8 @@ class World:
                         contact=bool(contact), gap_m=float(gap), **truth_model, **au_fields,
                         # the height reference of the papers is the film, not the atom's top: gap_film_m does not change
                         # with the atom's charge state at one real height (gap_m includes the atom's apparent height);
-                        # the judge of a later milestone uses this one
-                        **({"gap_film_m": float(max(z_tip + z_offset_m - (h - self.atom_lift_here()), 0.02e-9))}
-                           if self.au is not None else {}))
+                        # the judge uses it for "the same height". dz_ref_A and tip_change_n are ledger-only as well
+                        **self._au_height_fields(z_tip + z_offset_m - h))
             if au is not None:
                 au["order_v"] = vs[au["order"]]
                 self._au_apply_events(au, "sweep", self.bias_v, t0=sweep_t0, dt=t_pt)
@@ -1939,6 +1939,82 @@ class World:
 
         out["states"] = states
         return out
+
+    #: the set point the rule card gives as the height reference: bare NaCl, 2 pA, 50 mV, not oscillating, Delta z = 5.0 A
+    DZ_REF_CURRENT_A = 2e-12
+    DZ_REF_BIAS_V = 0.05
+    DZ_REF_A = 5.0
+
+    def gap_ref_m(self) -> float:
+        """The gap (m, to the apparent surface of bare NaCl at the reference bias, no atom) at which the *current* tip
+        carries 2 pA at 50 mV: the height the rule card calls Delta z = 5.0 A. Computed from the tip's own work
+        function and the material's, without touching the world's state (the loop's set point, the bias and the
+        lateral place are not read)."""
+        phi = 0.5 * (self.surface.material.phi_ev + self.tip.phi_ev)
+        return float(gap_for_current(self.DZ_REF_CURRENT_A, self.DZ_REF_BIAS_V, phi))
+
+    def _ref_shift_m(self) -> float:
+        """How far the film's apparent surface under the tip has moved, at the present bias, from where it sits at
+        the reference bias (the apparent height depends on the bias)."""
+        prm = self.surface.nacl[0]
+        sx, sy = self.sample_xy()
+        chi = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
+        return (prm.h_app_m(self.bias_v) - prm.h_app_m(self.DZ_REF_BIAS_V)) * chi
+
+    def dz_ref_A(self, gap_film_m: float) -> float:
+        """Delta z in the rule card's reference (A, mean tip height): 5.0 A plus how far the tip is above the height
+        the 2 pA / 50 mV set point holds it at over bare NaCl. ``gap_film_m`` is the tip's distance to the apparent
+        surface without the atom at the present bias; the apparent surface of the film moves with the bias, which is
+        brought back to the reference bias here so that the physical height is what is compared."""
+        return self.DZ_REF_A + (gap_film_m + self._ref_shift_m() - self.gap_ref_m()) * 1e10
+
+    def dz_ref_A_to_gap_film(self, dz_ref_a: float) -> float:
+        """The inverse of :meth:`dz_ref_A` at the present bias and place."""
+        return self.gap_ref_m() - self._ref_shift_m() + (dz_ref_a - self.DZ_REF_A) * 1e-10
+
+    def tip_change_n(self) -> int:
+        """How many tip events so far changed the tip (a bias pulse that did nothing does not count)."""
+        return int(sum(1 for e in self.tip.events if e.detail.get("outcome") != "no_effect"))
+
+    def _au_height_fields(self, gap_with_atom_m: float) -> dict:
+        """``gap_with_atom_m``: the tip's distance to the apparent surface as the sweep sees it (the atom under the tip
+        included); the film reference is that plus the atom's apparent height."""
+        if self.au is None:
+            return {}
+        gap_film_m = max(gap_with_atom_m + self.atom_lift_here(), 0.02e-9)
+        return {"gap_film_m": float(gap_film_m), "dz_ref_A": float(self.dz_ref_A(gap_film_m)),
+                "tip_change_n": self.tip_change_n()}
+
+    EXAMPLE_DZ_REF_A = 5.8
+    EXAMPLE_AMPLITUDE_M = 60e-12
+
+    def example_dvstar_mv(self) -> float | None:
+        """The Delta V* (mV) the ideal protocol would measure in this world: the Au- nearest the origin, tip over it at
+        Delta z (rule card) 5.8 A, A = 60 pm, the same real height in both states, no noise, no lag; V*(Au-) - V*(Au0)
+        from :meth:`expected_kelvin_now`, the function that gives every sts event's ``vstar_model_v``. The state of the
+        registry and the tip's place are put back exactly (nothing is drawn, nothing is logged)."""
+        if self.au is None or self.kpfm is None:
+            return None
+        reg = self.surface.atom_registry()
+        idx = np.flatnonzero(reg.minus & reg.alive)
+        if idx.size == 0:
+            return None
+        ox, oy, _ = self.drift_offset(self.clock.sim())
+        k = int(idx[np.argmin(np.hypot(reg.xy[idx, 0] - ox, reg.xy[idx, 1] - oy))])
+        keep = (self.tip_x, self.tip_y, bool(reg.minus[k]))
+        vals = {}
+        try:
+            self.tip_x, self.tip_y = float(reg.xy[k, 0] - ox), float(reg.xy[k, 1] - oy)
+            gap_film = self.dz_ref_A_to_gap_film(self.EXAMPLE_DZ_REF_A)
+            for state in (True, False):
+                reg.minus[k] = state
+                reg.epoch += 1
+                vals[state] = self.expected_kelvin_now(gap_film - self.atom_lift_here(), self.EXAMPLE_AMPLITUDE_M)[0]
+        finally:
+            self.tip_x, self.tip_y = keep[0], keep[1]
+            reg.minus[k] = keep[2]
+            reg.epoch += 1
+        return float((vals[True] - vals[False]) * 1e3)
 
     def _au_sweep_fields(self, au, sx, sy, t_pt, n, backward) -> dict:
         """The ledger-only fields a sweep's event gains where there are atoms: those in the tip sphere's footprint

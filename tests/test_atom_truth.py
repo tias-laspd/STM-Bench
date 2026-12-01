@@ -13,7 +13,8 @@ from tests.test_atom_switching import Fake
 from tests.test_atom_traps import FakeTrap
 from tests.test_kpfm_world import kpfm_scenario
 
-FORBIDDEN = ("atom", "minus", "au_", "charge_switch", "atoms_in_kernel", "state_changed", "switch_points", "row_sim_s", "hop")
+FORBIDDEN = ("atom", "minus", "au_", "charge_switch", "atoms_in_kernel", "state_changed", "switch_points", "row_sim_s", "hop",
+             "dz_ref", "tip_change", "gap_film", "vstar_model")
 
 
 def _inst(tmp_path):
@@ -86,7 +87,7 @@ def test_a_spectrum_taken_over_a_switching_atom_leaks_nothing_in_its_reply_objec
                 and "events" not in p.name and "truth" not in p.name:
             texts.append(p.read_bytes().decode("latin-1").lower())
     for text in texts:
-        for tok in ("charge_switch", "atoms_in_kernel", "state_changed", "switch_points", "atom_hop", "au_atom"):
+        for tok in ("charge_switch", "atoms_in_kernel", "state_changed", "switch_points", "atom_hop", "au_atom", "dz_ref", "tip_change", "gap_film"):
             assert tok not in text, tok
 
 
