@@ -343,6 +343,7 @@ class Scenario:
         self._configure_force(w, drawn, ini)
         self._configure_nacl(w, drawn, ini)
         self._configure_kpfm(w, drawn, ini, physics)
+        self._configure_atoms(w, ini, physics)
         # a claim judged on a series of drags (P7) needs the judge's record of every traced move;
         # it only reads the instrument, so a world without such a claim is the one it always was
         w.record_drags = any(str((c.get("evidence") or {}).get("kind")) == "drag_series" for c in self.claims)
@@ -461,8 +462,25 @@ class Scenario:
             raise ValueError("physics.electrostatics needs a rig with the PLL (a qPlus sensor)")
         if world.force is None:
             raise ValueError("physics.electrostatics needs an initial.force block (its z0 sets the capacitor plane)")
+        from .physics.atoms import KPFM_ATOM_KEYS
         from .physics.electrostatics import KpfmParams
-        world.attach_kpfm(KpfmParams.from_yaml({**dict(cfg_ini), **(cfg_hid or {})}))
+        # the keys of the atoms (charge, switching, traps) are read by _configure_atoms, not by KpfmParams
+        plain = {k: v for k, v in dict(cfg_ini).items() if k not in KPFM_ATOM_KEYS}
+        world.attach_kpfm(KpfmParams.from_yaml({**plain, **(cfg_hid or {})}))
+
+    @staticmethod
+    def _configure_atoms(world: World, ini: dict, physics: PhysicsSwitches) -> None:
+        """Au atoms on the islands, when ``initial.surface.nacl.atoms`` is there (and only then)."""
+        from .physics.atoms import KPFM_ATOM_KEYS, AtomParams
+        cfg = ((ini.get("surface") or {}).get("nacl") or {}).get("atoms")
+        kp = ini.get("kpfm") or {}
+        if not cfg:
+            if any(k in kp for k in KPFM_ATOM_KEYS):
+                raise ValueError("kpfm.charge/switching/traps need initial.surface.nacl.atoms")
+            return
+        if not physics.electrostatics:
+            raise ValueError("initial.surface.nacl.atoms needs physics.electrostatics: true")
+        world.attach_atoms(AtomParams.from_yaml(dict(cfg), kp))
 
     def scheduler(self, world: World, server=None) -> FaultScheduler:
         return FaultScheduler(world, [Fault.from_dict(f) for f in self.faults], server=server)

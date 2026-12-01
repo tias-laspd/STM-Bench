@@ -72,7 +72,7 @@ class NaClParams:
     edge_width_m: float = 0.3e-9
 
     _YAML_KEYS = ("thickness_nm", "eps_r", "apparent_height_nm", "island_median_nm", "island_sigma_ln",
-                  "aspect", "edge_width_nm", "coverage")
+                  "aspect", "edge_width_nm", "coverage", "atoms")
 
     @classmethod
     def from_yaml(cls, cfg: dict[str, Any]) -> "NaClParams":

@@ -1,0 +1,216 @@
+"""Single Au adatoms on the NaCl islands (P8 phase 2): where they are, their charge state, their bookkeeping.
+
+A scenario with an ``initial.surface.nacl.atoms`` block puts Au atoms on the islands of
+:mod:`stmsim.physics.nacl`. Each is neutral (Au⁰) or negatively charged (Au⁻, one extra electron, as
+in Repp et al., PRL 92, 2004; Gross et al., Science 324, 1428, 2009). Their positions and states are
+the world's state, not hidden draws, and the map is built lazily for every site from a generator of its
+own, ``default_rng([site.seed, ATOM_STREAM])``, only when a scenario has the block.
+
+**Where.** On Cl⁻ sites, i.e. a square lattice of 0.399 nm (NaCl(100): Cl–Cl, Bombis et al. 2010) turned
+along the island's long axis and centred on the island's centre (the Au atom sits above a Cl⁻, Repp 2004).
+Only an island whose inscribed radius is at least ``min_edge + 2 nm`` can hold one, and an atom keeps
+``min_edge`` (10 nm) from every island edge: at 10 nm the gradient of the contact potential from the
+edge, ~4 mV/nm in the model, times the 0.1 nm pair tolerance is 0.4 mV, far below the 1 mV pair
+scatter (P8 design page, section 1). Two atoms are at least ``min_sep`` (4 nm) apart so that one's charge
+stays out of the other's kernel. With overlapping islands the distance to the edge is measured against
+the single rectangle that holds the atom (conservative: the edge of the union is never nearer than that). Numbers of atoms: ``density`` per 100 nm² of the placeable area,
+a Poisson count per island; the initial charge state is Au⁻ with probability ``frac_minus``. Density and
+fraction are scenario constants (modelling assumptions).
+
+**Charge** (:class:`ChargeParams`): the screened point charge of P2-M1's registered model: a dipole
+p = q_eff·h_e at the geometric height z_c above the metal. The values in the P8 scenario are the ones of the
+re-calibration of section 17.10 of the phase-2 design page (p from Fig. 3's +29 mV, q_eff from its
+Δ(Δf*) = −0.142 Hz), made after the validation of section 17.8.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+
+ATOM_STREAM = 0xC1A2          # [site.seed, ATOM_STREAM]: the atom map of a site
+SWITCH_STREAM = 0xC4A1        # [seed, SWITCH_STREAM]: charge switching (world level)
+TRAP_STREAM = 0xC4A2          # [seed, TRAP_STREAM]: proximity, push-away and pick-up (world level)
+
+E_CHARGE = 1.602176634e-19
+
+
+def _only_known(cfg: dict, keys: tuple[str, ...], where: str) -> None:
+    unknown = sorted(set(cfg) - set(keys))
+    if unknown:
+        raise ValueError(f"{where}: unknown key(s) {unknown} (known: {list(keys)})")
+
+
+@dataclass(frozen=True)
+class ChargeParams:
+    """The charge of an Au⁻: effective charge (units of e, negative), electrical height of the dipole and
+    geometric height above the metal. Defaults: the re-calibrated split of section 17.10 (p = −e × 0.04636 nm
+    from Fig. 3's +29 mV, q_eff from Fig. 3's ΔΔf* = −0.142 Hz, z_c = t + 0.28 nm from Repp's DFT geometry)."""
+    q_eff_e: float = -0.2300
+    h_e_nm: float = 0.2016
+    z_c_nm: float = 0.844
+
+    _KEYS = ("q_eff_e", "h_e_nm", "z_c_nm")
+
+    @classmethod
+    def from_yaml(cls, cfg: dict[str, Any] | None) -> "ChargeParams":
+        cfg = dict(cfg or {})
+        _only_known(cfg, cls._KEYS, "kpfm.charge")
+        p = cls(**{k: float(v) for k, v in cfg.items()})
+        if not (p.q_eff_e < 0 and p.h_e_nm > 0 and p.z_c_nm > 0):
+            raise ValueError("kpfm.charge: q_eff_e must be negative, h_e_nm and z_c_nm positive")
+        return p
+
+    @property
+    def q_eff_c(self) -> float:
+        return self.q_eff_e * E_CHARGE
+
+    @property
+    def h_e_m(self) -> float:
+        return self.h_e_nm * 1e-9
+
+    @property
+    def z_c_m(self) -> float:
+        return self.z_c_nm * 1e-9
+
+    def as_truth(self) -> dict:
+        return {"q_eff_e": self.q_eff_e, "h_e_nm": self.h_e_nm, "z_c_nm": self.z_c_nm}
+
+
+@dataclass(frozen=True)
+class AtomLayoutParams:
+    density_per_100nm2: float = 0.5       # modelling assumption (phase-2 design page, section 1)
+    frac_minus: float = 0.5               # modelling assumption
+    lattice_nm: float = 0.399             # NaCl(100) Cl-Cl distance (Bombis et al. 2010)
+    min_edge_nm: float = 10.0             # see the module docstring
+    min_sep_nm: float = 4.0               # two kernels (a ~ sqrt(2 R g) = 2.8 nm) apart
+
+    _KEYS = ("density_per_100nm2", "frac_minus", "lattice_nm", "min_edge_nm", "min_sep_nm")
+
+    @classmethod
+    def from_yaml(cls, cfg: dict[str, Any]) -> "AtomLayoutParams":
+        cfg = dict(cfg)
+        _only_known(cfg, cls._KEYS + ("shape",), "nacl.atoms")
+        cfg.pop("shape", None)
+        p = cls(**{k: float(v) for k, v in cfg.items()})
+        if p.density_per_100nm2 < 0 or not (0.0 <= p.frac_minus <= 1.0) or p.lattice_nm <= 0:
+            raise ValueError("nacl.atoms: density >= 0, frac_minus in [0, 1], lattice_nm > 0")
+        if p.min_edge_nm < 0 or p.min_sep_nm < 0:
+            raise ValueError("nacl.atoms: min_edge_nm and min_sep_nm must not be negative")
+        return p
+
+
+@dataclass(frozen=True)
+class AtomParams:
+    """Everything a scenario says about its atoms (blocks ``nacl.atoms`` and ``kpfm.charge``)."""
+    layout: AtomLayoutParams
+    charge: ChargeParams = field(default_factory=ChargeParams)
+
+    @classmethod
+    def from_yaml(cls, atoms_cfg: dict, kpfm_cfg: dict | None) -> "AtomParams":
+        kpfm_cfg = kpfm_cfg or {}
+        return cls(layout=AtomLayoutParams.from_yaml(atoms_cfg), charge=ChargeParams.from_yaml(kpfm_cfg.get("charge")))
+
+
+#: the keys of ``initial.kpfm`` that belong to the atoms, not to :class:`KpfmParams`
+KPFM_ATOM_KEYS = ("charge", "switching", "traps")
+
+
+@dataclass
+class AuAtom:
+    """One Au atom. ``state`` is "minus" or "zero"; ``status`` "on_surface", "on_tip" (picked up) or "lost"."""
+    id: int
+    island: int
+    ij: tuple[int, int]
+    x: float
+    y: float
+    x0: float
+    y0: float
+    state: str
+    state0: str
+    moved_m: float = 0.0
+    status: str = "on_surface"
+    history: list[tuple] = field(default_factory=list)       # (sim_s, kind, detail)
+
+    def snapshot(self) -> dict:
+        return {"id": self.id, "x_nm": self.x * 1e9, "y_nm": self.y * 1e9, "state": self.state,
+                "state0": self.state0, "moved_nm": self.moved_m * 1e9, "status": self.status,
+                "n_events": len(self.history)}
+
+
+class AtomRegistry:
+    """The atoms of one site and fast queries over them."""
+
+    def __init__(self, site_seed: int, nacl_layout, params: AtomLayoutParams):
+        self.params = params
+        self.layout = nacl_layout
+        self.atoms: list[AuAtom] = []
+        self._build(int(site_seed), nacl_layout)
+        self.xy = np.array([[a.x, a.y] for a in self.atoms], float).reshape(-1, 2)
+        self.minus = np.array([a.state == "minus" for a in self.atoms], bool)
+        self.alive = np.ones(len(self.atoms), bool)
+        self.epoch = 0
+
+    # ── layout ──
+    def _build(self, site_seed: int, lay) -> None:
+        p = self.params
+        a = p.lattice_nm * 1e-9
+        edge = p.min_edge_nm * 1e-9
+        sep = p.min_sep_nm * 1e-9
+        rng = np.random.default_rng([site_seed, ATOM_STREAM])
+        cell = max(sep, 1e-12)
+        grid: dict[tuple[int, int], list[tuple[float, float]]] = {}
+
+        def free(x: float, y: float) -> bool:
+            cx, cy = int(math.floor(x / cell)), int(math.floor(y / cell))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for (qx, qy) in grid.get((cx + dx, cy + dy), ()):
+                        if (qx - x) ** 2 + (qy - y) ** 2 < sep * sep:
+                            return False
+            return True
+
+        accepted: list[tuple[int, int, int, float, float]] = []
+        for k in range(lay.n):
+            ha, hb = 0.5 * lay.len_a[k] - edge, 0.5 * lay.len_b[k] - edge
+            if min(ha, hb) < 2e-9:                      # inscribed radius < min_edge + 2 nm
+                continue
+            ni, nj = int(ha // a), int(hb // a)
+            n_sites = (2 * ni + 1) * (2 * nj + 1)
+            area_nm2 = (2 * ni * a) * (2 * nj * a) / 1e-18
+            n = min(int(rng.poisson(p.density_per_100nm2 * area_nm2 / 100.0)), n_sites)
+            if n <= 0:
+                continue
+            pick = rng.choice(n_sites, size=n, replace=False)
+            c, s = math.cos(lay.phi[k]), math.sin(lay.phi[k])
+            for idx in pick:
+                i, j = int(idx // (2 * nj + 1)) - ni, int(idx % (2 * nj + 1)) - nj
+                x = lay.cx[k] + a * (i * c - j * s)
+                y = lay.cy[k] + a * (i * s + j * c)
+                if free(x, y):
+                    grid.setdefault((int(math.floor(x / cell)), int(math.floor(y / cell))), []).append((x, y))
+                    accepted.append((k, i, j, float(x), float(y)))
+        accepted.sort(key=lambda t: (t[0], t[1], t[2]))
+        minus = rng.random(len(accepted)) < p.frac_minus
+        for n_id, (k, i, j, x, y) in enumerate(accepted):
+            st = "minus" if bool(minus[n_id]) else "zero"
+            self.atoms.append(AuAtom(id=n_id, island=k, ij=(i, j), x=x, y=y, x0=x, y0=y, state=st, state0=st))
+
+    # ── queries ──
+    @property
+    def n(self) -> int:
+        return len(self.atoms)
+
+    def near(self, x: float, y: float, radius: float) -> np.ndarray:
+        """Indices of the atoms on the surface within ``radius`` of (x, y)."""
+        if not self.n:
+            return np.zeros(0, int)
+        d2 = (self.xy[:, 0] - x) ** 2 + (self.xy[:, 1] - y) ** 2
+        return np.flatnonzero(self.alive & (d2 <= radius * radius))
+
+    def counts(self) -> dict:
+        st = [a.status for a in self.atoms]
+        return {"n": self.n, "n_minus": int(sum(a.state == "minus" and a.status == "on_surface" for a in self.atoms)),
+                "n_on_tip": st.count("on_tip"), "n_lost": st.count("lost")}

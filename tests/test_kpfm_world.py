@@ -13,7 +13,7 @@ NEW_STREAMS = {TIP_WF_STREAM, STS_DF_STREAM, KELVIN_STREAM, STS_BWD_STREAM}
 
 
 def kpfm_scenario(tmp_path, *, switch=True, kpfm=True, hidden_kpfm=None, rig="reference-stm-qplus",
-                  force=True, physics_extra=None, name="p8x", paper=False, nacl=False):
+                  force=True, physics_extra=None, name="p8x", paper=False, nacl=False, atoms=False):
     """A minimal electrostatics scenario on bare Cu(111), written to ``tmp_path``."""
     ini = {
         "approached": True, "bias_v": 0.1, "setpoint_a": 10.0e-12,
@@ -42,6 +42,8 @@ def kpfm_scenario(tmp_path, *, switch=True, kpfm=True, hidden_kpfm=None, rig="re
         d["hidden"]["kpfm"] = {"tip_wf_offset_ev": [-0.3, 0.3], "tip_protrusion_nm": [4.0, 6.0]}
     if nacl:                        # NaCl islands (a property of the sample), coverage drawn per seed
         ini["surface"]["nacl"] = {"eps_r": 5.9}
+        if atoms:                    # Au atoms on the islands (P8 phase 2)
+            ini["surface"]["nacl"]["atoms"] = {"density_per_100nm2": 0.5, "frac_minus": 0.5}
         d["hidden"].setdefault("kpfm", {}).update(nacl_coverage=[0.2, 0.3], dphi_nacl_ev=[0.9, 1.0])
     if paper:                       # what an Instrument needs to be built on it (a development claim)
         d.update(family="P8", success={"kind": "claims_verified"},

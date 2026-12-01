@@ -229,6 +229,7 @@ class World:
         self.drag_records: list[dict] = []
         self.force = None                       # ForceParams (P5) or None
         self.kpfm = None                        # KpfmParams (``electrostatics``) or None; see attach_kpfm
+        self.au = None                          # AtomParams (Au atoms on NaCl islands) or None; see attach_atoms
         self.pll = None                         # PLLState when the rig loads the PLL module
         self.z_sweep_m = float(self.rig.get("spectroscopy.z_sweep_m", 0.2e-9))
         if "PLL" in (self.rig.modules_loaded or ()):
@@ -1050,6 +1051,21 @@ class World:
                                  "pickup_vstar_shift_v": dict(params.pickup_vstar_shift_v)}
             if self.pll is not None:
                 self.pll.phas_bw_hz = float(params.pll_bandwidth_hz)
+
+    def attach_atoms(self, params) -> None:
+        """Give the world Au atoms on its NaCl islands (:mod:`stmsim.physics.atoms`): their parameters and the two
+        generators of their dynamics, made here and nowhere else so that a world without atoms has none of them."""
+        from .atoms import SWITCH_STREAM, TRAP_STREAM
+        with self.lock:
+            self.surface.configure_atoms(params)
+            self.au = params
+            self.rng_au_switch = np.random.default_rng([self.seed, SWITCH_STREAM])
+            self.rng_au_trap = np.random.default_rng([self.seed, TRAP_STREAM])
+            self.atom_events: list[dict] = []
+
+    def atom_registry(self):
+        """The Au atoms of the site under the tip (None in a world without atoms)."""
+        return self.surface.atom_registry() if self.au is not None else None
 
     def vstar_bare_v(self) -> float:
         """The contact potential over bare metal: V* = -(φ_tip − φ_sample)/e (sample-bias convention)."""
