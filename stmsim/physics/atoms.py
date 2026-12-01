@@ -21,10 +21,13 @@ fraction are scenario constants (modelling assumptions).
 Au⁰ is a Gaussian bump, 2.16 Å high with a FWHM of 8.9 Å, and an Au⁻ a lower, narrower one (1.42 Å, 6.1 Å) with a
 ring of depression around it, a "Mexican hat" (Gross et al. 2009, Fig. 1; the numbers are read off the figure,
 CALIBRATION 10.5, 10.7): the ring's lowest point is 0.55 nm from the centre, ≈0.45 Å below the background. The model's
-Au⁻ is a Gaussian core minus a Gaussian ring. The three ring numbers (depth 0.603 Å, centre 0.543 nm, sigma 0.057 nm) are
-the unique solution that gives, with a core of the figure's FWHM and height, an Au⁻ profile that is 1.42 Å high with a
-half-maximum width of 6.1 Å and has its minimum of −0.45 Å at 0.55 nm (a fit to those three read-off numbers; a Gaussian
-core and ring need a narrow ring to hold all of them, and the pixel grid of an image broadens it). The height grows with the current, 0.385 Å per decade (Repp et al.
+Au⁻ is a Gaussian core minus a Gaussian ring. The five Au⁻ numbers (core 1.4345 Å high, σ 3.276 Å; ring 0.7865 Å deep,
+at 0.5239 nm, σ 0.1432 nm) are a least-squares fit to the full digitised vector profile of Fig. 1B (718 points, both sides
+folded, rms 0.106 Å; briefs/kpfm/p8/p2m2/fig1B_profile_fit.py, 2c's extraction): the profile is 1.43 Å high, 5.97 Å wide at
+half maximum and has its minimum of −0.43 Å at 0.57 nm, i.e. it reproduces the three read-off numbers (1.42 Å, 6.1 Å,
+−0.45 Å at 0.55 nm) without the very narrow ring (σ 0.057 nm) that a fit to those three alone forced. The Au⁰ Gaussian
+stays at the figure's own extremum and FWHM (2.16 Å, 8.9 Å): a least-squares Gaussian to the whole profile gives 2.31 Å and
+7.9 Å (rms 0.147 Å against 0.19 Å for these numbers), because the profile is not Gaussian; this is reported, not adopted. The height grows with the current, 0.385 Å per decade (Repp et al.
 2004: 2.0 Å at 10 pA to 2.5 Å at 0.2 nA, another tip; the slope is taken from it, the 2 pA anchor from Gross), the same
 for both states (a modelling assumption). There is no dependence on the bias. The profile enters the tip's *atomic*
 channel (:meth:`stmsim.physics.tip.Tip.height_parts`), not the smooth one: the figure's widths are the measured image of an
@@ -141,11 +144,11 @@ class ShapeParams:
     """The atoms' apparent height in the tip's height channel (see the module docstring for the sources)."""
     h_zero_a: float = 2.16            # Au0: height (Angstrom) at the reference current
     fwhm_zero_a: float = 8.9
-    h_minus_a: float = 1.42           # Au-: core height
-    fwhm_minus_a: float = 6.1
-    ring_amp_a: float = 0.6031573     # the Au- ring, fitted (see the module docstring) ...
-    ring_rho_nm: float = 0.5433348    # ... so that the profile's minimum is -0.45 A at 0.55 nm
-    ring_sigma_nm: float = 0.05716623
+    h_minus_a: float = 1.4345         # Au-: core height (fit to the full profile of Fig. 1B, see the module docstring)
+    fwhm_minus_a: float = 7.7146      # the core's own FWHM (sigma 3.276 A); the profile with the ring is 5.97 A wide
+    ring_amp_a: float = 0.7864961     # the Au- ring, same fit
+    ring_rho_nm: float = 0.5238961
+    ring_sigma_nm: float = 0.1432321
     ref_current_pa: float = 2.0       # the current of the heights above (Gross 2009)
     slope_a_per_decade: float = 0.385  # Repp 2004: +0.5 A from 10 pA to 0.2 nA (1.3 decades)
 
@@ -187,7 +190,7 @@ class SwitchParams:
     y_a: float = 1.0e-8               # Y(V) at v_charge_v: Repp 2004, Fig. 3 inset (1e-8 per electron at 0.80 V)
     v_charge_v: float = 0.80
     lam_c_v: float = 0.02606          # 26 mV: the inset's two points (0.80 V: 1e-8, 0.92 V: 1e-6)
-    y0: float = 6.6e-10               # Y⁻ at -v_discharge_v: 0.5 /s at -1 V, 5.8 A over an Au⁻ (Gross 2009: "a few seconds")
+    y0: float = 6.42e-10              # Y⁻ at -v_discharge_v: 0.5 /s at -1 V (132 pA through the world model), 5.8 A over an Au⁻ (Gross 2009: "a few seconds")
     v_discharge_v: float = 1.0
     lam_d_v: float = 0.070            # modelling assumption (the largest value with < 0.05 % accidental discharge)
 

@@ -30,8 +30,8 @@ def test_the_yields_follow_the_laws_and_only_the_right_polarity_switches():
     assert float(charging_yield(0.92, P)) == pytest.approx(1e-6, rel=0.01)            # the inset's second point
     assert float(charging_yield(1.5, P)) == 1.0                                          # saturated
     assert float(charging_yield(-0.8, P)) == 0.0 and float(charging_yield(0.0, P)) == 0.0
-    assert float(discharging_yield(-1.0, P)) == pytest.approx(6.6e-10)
-    assert float(discharging_yield(-0.5, P)) == pytest.approx(6.6e-10 * math.exp(-0.5 / 0.070))
+    assert float(discharging_yield(-1.0, P)) == pytest.approx(6.42e-10)
+    assert float(discharging_yield(-0.5, P)) == pytest.approx(6.42e-10 * math.exp(-0.5 / 0.070))
     assert float(discharging_yield(+1.0, P)) == 0.0
     assert float(discharging_yield(-3.0, P)) == 1.0
 

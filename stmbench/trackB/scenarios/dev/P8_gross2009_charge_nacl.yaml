@@ -56,13 +56,13 @@ initial:
   # kpfm.switching: charging Y(V) = Y_a exp((V - 0.80 V)/lam_c) (Repp 2004, Fig. 3 inset: 1e-8 at 0.80 V and 1e-6 at
   # 0.92 V, i.e. lam_c = 26 mV; the main panel's 0.9-1.3 V points, with the model's own I(V, z), give 32 mV and 8e-8, which
   # would charge an Au0 by accident in 1.2 % of +-0.5 V passes at 5.8 A; the inset's values, 0.014 %). Discharging
-  # Y(V) = Y0 exp((|V| - 1 V)/lam_d): Y0 = 6.6e-10 gives 0.5 /s at -1 V, 5.8 A over an Au- (Gross 2009: "a few seconds");
+  # Y(V) = Y0 exp((|V| - 1 V)/lam_d): Y0 = 6.42e-10 (the world model: 132 pA at -1 V over an Au-, after the profile refit; 6.6e-10 before) gives 0.5 /s at -1 V, 5.8 A over an Au- (Gross 2009: "a few seconds");
   # lam_d = 70 mV (modelling assumption) is the largest value in [50, 100] mV with < 0.05 % accidental discharge in a
   # +-0.5 V, 22 s pass at 5.8 A (0.031 %). Calibration script and numbers: P2M2_REPORT.
   kpfm: {cone_half_angle_deg: 15.0, cone_length_um: 10.0, body_radius_nm: 500.0,
          pll_bandwidth_hz: 10.0, tip_wf_range_ev: [-0.8, 0.0], wf_local_max_ev: 0.02,
          charge: {q_eff_e: -0.2300, h_e_nm: 0.2016, z_c_nm: 0.844},
-         switching: {y_a: 1.0e-8, v_charge_v: 0.80, lam_c_v: 0.02606, y0: 6.6e-10, v_discharge_v: 1.0, lam_d_v: 0.070},
+         switching: {y_a: 1.0e-8, v_charge_v: 0.80, lam_c_v: 0.02606, y0: 6.42e-10, v_discharge_v: 1.0, lam_d_v: 0.070},
          # traps (all modelling assumptions; only the papers' qualitative statements anchor them): closer than 4.8 A above the
          # film (Gross 2009: unexpected charge switches and hops), r48 0.02 /s with a 0.12 A decay length is the largest
          # that keeps a 22 s pass at 5.8 A below 0.05 % (it is 0.011 %), a 5 s stay at 4.8 A below 10 % (9.5 %) and

@@ -31,10 +31,10 @@ def test_au0_is_a_gaussian_of_the_figures_height_and_width():
 
 def test_au_minus_is_lower_narrower_and_has_the_ring_where_the_figure_puts_it():
     r, h = _profile(True)
-    assert h[0] == pytest.approx(1.42e-10, rel=1e-6)
-    assert _half_width(r, h) == pytest.approx(6.1e-10, rel=3e-3)
-    assert r[int(np.argmin(h))] == pytest.approx(0.55e-9, abs=0.01e-9)
-    assert h.min() == pytest.approx(-0.45e-10, abs=0.01e-10)
+    assert h[0] == pytest.approx(1.4345e-10, rel=1e-6)
+    assert _half_width(r, h) == pytest.approx(6.0e-10, rel=0.015)
+    assert r[int(np.argmin(h))] == pytest.approx(0.57e-9, abs=0.015e-9)
+    assert h.min() == pytest.approx(-0.43e-10, abs=0.015e-10)
     assert h.min() < 0                                            # the depression only the charged one has
     # and it recovers to the background far out
     assert abs(h[-1]) < 1e-14
