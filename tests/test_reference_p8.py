@@ -19,8 +19,8 @@ def test_the_window_is_the_originals_unless_the_vertex_needs_more():
 
 
 def test_a_switch_is_a_current_jump_by_the_factor_the_two_states_give():
-    assert not p8.switched(10.0, 10.5) and not p8.switched(10.0, 6.0)
-    assert p8.switched(10.0, 57.0) and p8.switched(10.0, 1.7)         # the two states differ by about 5.7
+    assert not p8.switched(10.0, 10.5) and not p8.switched(10.0, 7.0)
+    assert p8.switched(10.0, 57.0) and p8.switched(10.0, 1.7) and p8.switched(10.0, 23.8)  # 5.7 apart; 2.4 on a double tip
     assert p8.switched(10.0, -10.0)                                   # a sign change is not the same junction
 
 

@@ -91,9 +91,9 @@ def sweep_window(v_star: float) -> tuple[float, float]:
     return min(WINDOW_V[0], v_star - (SIDE_NEED_V + DELTA_V_ROOM_V + SIDE_MARGIN_V)), max(WINDOW_V[1], v_star + SIDE_NEED_V + SIDE_MARGIN_V)
 
 
-def switched(i_ref_pa: float, i_now_pa: float, factor: float = 2.4) -> bool:
-    """Whether the -0.5 V current moved by more than ``factor`` (the geometric middle of the 5.7 the two states
-    give) against its value in the first parabola."""
+def switched(i_ref_pa: float, i_now_pa: float, factor: float = 1.6) -> bool:
+    """Whether the -0.5 V current moved by more than ``factor`` (5.7 for the two states of a single tip, only 2.4 on seed 2's double tip,
+    where the second apex sees no atom; drift moves it by a few per cent) against its value in the first parabola."""
     if i_ref_pa == 0 or i_now_pa == 0 or math.copysign(1, i_ref_pa) != math.copysign(1, i_now_pa):
         return True
     r = abs(i_now_pa / i_ref_pa)
@@ -195,8 +195,10 @@ class _Ref:
         inst.act("pll", on=False)
         inst.act("feedback", on=True)
         inst.act("drift_comp", on=False)
-        inst.act("set_bias", bias_v=0.1)
-        inst.act("set_setpoint", current_pa=10.0)
+        # imaged at the rule card's own set point (50 mV, 2 pA: Delta z = 5.0 A over bare NaCl). At the scenario's 100 mV
+        # and 10 pA the tip is closer than 4.8 A and picks the Au- up ('proximity', seen on seed 2 in the first drift frame)
+        inst.act("set_bias", bias_v=SET_V)
+        inst.act("set_setpoint", current_pa=SETPOINT_PA)
         self.go_to(x, y)
         rx = ry = 0.0
         vx, vy = 0.0, 0.0
@@ -209,10 +211,6 @@ class _Ref:
             vx, vy = vx + rx, vy + ry
             inst.act("drift_comp", on=True, vx_nm_per_min=vx, vy_nm_per_min=vy, vz_pm_per_min=0.0)
             self.s.go(x, y)
-            if k == 0:
-                inst.act("set_bias", bias_v=SET_V)
-                inst.act("set_setpoint", current_pa=SETPOINT_PA)
-                inst.act("wait", seconds=5.0)
             if k > 0 and math.hypot(rx, ry) < 0.1:
                 break
         self._v = (vx, vy)
@@ -249,8 +247,8 @@ class _Ref:
         reg = w.surface.atom_registry()
         x, y = float(reg.xy[j, 0]), float(reg.xy[j, 1])
         self.settle_at_atom(x, y)
-        if not bool(reg.minus[j]):
-            raise PairFailed("not_minus_after_approach")
+        if not bool(reg.minus[j]) or not bool(reg.alive[j]):
+            raise PairFailed("lost_or_discharged_after_approach")
         self.s.go(x, y)                  # back onto the atom: the drift since the move is up to ~0.1 nm
         self._z_off = self.level()
         v_coarse = self.probe(self._z_off)
