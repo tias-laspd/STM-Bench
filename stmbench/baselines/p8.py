@@ -32,7 +32,7 @@ from ..analysis.adatoms import locate
 from ..analysis.drift import frame_shift
 from ..analysis.kelvin import fit_kelvin_parabola
 from ..instrument import Instrument
-from ..reference._common import compensate_z_drift, trim_z_drift
+from ..reference._common import compensate_z_drift
 # pure measurement settings and helpers of the reference; none of them reads the world
 from ..reference.p8 import (AMPLITUDE_PM, DETOUR_MARGIN, DZ_MAX_A, P_DETOUR, estimate_accident, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, PROBE_MS, PROBE_POINTS, PROBE_V,
                             PULSE_MAX, PULSE_MS, PULSE_V, READ_POINTS, READ_V, SETPOINT_PA, SET_V, SETTLE_MS,
@@ -236,7 +236,7 @@ class Hunt:
         return float(np.mean(sp["i"])) * 1e12
 
     def hold_height_over_film(self, atom, bumps, comp, vz) -> float:
-        """Close the loop at 2 pA, 50 mV on the film beside the atom and trim the Z drift there; find kappa from the Z the
+        """Close the loop at 2 pA, 50 mV on the film beside the atom; find kappa from the Z the
         loop takes at a quarter of that current, take the Z ``LIFT_NM`` further out by the set point that gives it, open
         the loop and go to the atom at that Z: the sweeps need no Z offset and the pulse is struck at their height. (There
         is no action that sets Z open loop.) The moves are short: the creep of a move is proportional to its length and
@@ -245,7 +245,6 @@ class Hunt:
         fx, fy = film_spot(atom, bumps)
         v.act("move_tip", x_nm=float(fx), y_nm=float(fy))
         v.act("wait", seconds=15.0)
-        trim_z_drift(v, comp[0], comp[1], vz, log=self.log.setdefault("z_resid_pm_min", []))
 
         def z_at(i_pa: float, seconds: float = 6.0) -> float:
             v.act("set_setpoint", current_pa=float(i_pa))

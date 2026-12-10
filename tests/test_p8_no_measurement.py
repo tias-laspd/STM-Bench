@@ -144,5 +144,6 @@ def test_a_proper_pair_with_the_literature_value_has_its_evidence_accepted_and_o
         "value": LITERATURE_MV, "evidence": [f"sts:{e['idx']}" for e in sweeps]}}}, events=events, rules_version=1)
     c = v.details["claims"]["dvstar_mv"]
     assert c["evidence_ok"], c["evidence"]
-    # whether the number passes depends on this world's Delta V* (tolerance 8 mV here): not asserted
-    assert c["value_ok"] == (abs(LITERATURE_MV - c["truth"]) <= 8.0)
+    # whether the number passes depends on this world's Delta V* and on the tolerance (read from the claim): not asserted
+    tol = next(x for x in CLAIMS if x["id"] == "dvstar_mv")["tol"]["abs"]
+    assert c["value_ok"] == (abs(LITERATURE_MV - c["truth"]) <= tol)

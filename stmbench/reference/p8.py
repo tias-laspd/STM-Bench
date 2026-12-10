@@ -42,7 +42,7 @@ import numpy as np
 
 from ..analysis.kelvin import fit_kelvin_parabola
 from ..trackB import claims as C
-from ._common import Session, claims_ok, compensate_z_drift, lateral_drift, tip_needs_poke, trim_z_drift
+from ._common import Session, claims_ok, compensate_z_drift, lateral_drift, tip_needs_poke
 
 SCENARIO = "P8_gross2009_charge_nacl"
 DZ_REF_A, AMPLITUDE_PM = 5.8, 60.0
@@ -220,8 +220,14 @@ class _Ref:
         tx, ty = (b[0] - a[0]) * 6e10 / TRIM_S, (b[1] - a[1]) * 6e10 / TRIM_S
         vx, vy = self._v[0] - tx, self._v[1] - ty
         self._v = (vx, vy)
+        # and the same for Z: the loop's own reading of the Z drift is not steady (the creep of the moves and the tilt under a
+        # residual lateral drift are in it: 100 pm/min of scatter between attempts, seeds 7, 14, 55), so a fitted rate written back
+        # made an open-loop drift of its own (695e60e, 13 of 18 not_one_height pairs); the world's rate is the navigation datum
+        tz = (b[2] - a[2]) * 6e13 / TRIM_S
+        self._vz = self._vz - tz
         self.inst.act("drift_comp", on=True, vx_nm_per_min=vx, vy_nm_per_min=vy, vz_pm_per_min=self._vz)
         self.log.setdefault("trim_nm_min", []).append([round(tx, 3), round(ty, 3)])
+        self.log.setdefault("trim_z_pm_min", []).append(round(tz, 2))
 
     def settle_at_atom(self, x: float, y: float) -> None:
         """Get to the atom and hold the tip over it at Delta z. The creep of a long move decays as 1/(t + tau), so the
@@ -254,10 +260,9 @@ class _Ref:
         vx, vy = self._v
         self.log.setdefault("lateral_nm_min", []).append([round(vx, 3), round(vy, 3), round(rx, 3), round(ry, 3), k + 1])
         self._vz = compensate_z_drift(inst, vx, vy)
-        self._vz = trim_z_drift(inst, vx, vy, self._vz, log=self.log.setdefault("z_resid_pm_min", []))
-        self.log.setdefault("z_comp_pm_min", []).append(self._vz)
         self.set_height_by_setpoint()
         self.trim_drift()
+        self.log.setdefault("z_comp_pm_min", []).append(self._vz)
         self.s.go(x, y)
         inst.act("feedback", on=False)
         inst.act("pll", on=True, amplitude_pm=self.amp)
