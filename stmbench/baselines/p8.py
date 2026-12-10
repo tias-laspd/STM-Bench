@@ -44,20 +44,22 @@ SCENARIO = "P8_gross2009_charge_nacl"
 TILE_NM, TILE_PX, TILE_LINE_S, TILE_STEP_NM, MAX_RADIUS_NM = 120.0, 400, 0.3, 100.0, 1200.0
 #: an Au- in a tile (0.3 s per line, 400 nm/s): its height (pm above the island) between these; below, noise; above, an Au0
 TILE_MINUS_PM = (40.0, 98.0)
-#: ... and in the fine frame (0.1 nm/px), where the centre of the atom is sampled
-FINE_MINUS_PM = (45.0, 108.0)
+#: the same atom in the fine frame (0.1 nm/px, where its centre is sampled) over in its tile: 1.3-1.6 for the atoms measured
+FINE_OVER_TILE = (0.9, 2.4)
 EDGE_NM, ALONE_NM = 10.0, 5.0
+#: a bump this fraction of the atom's height, within ALONE_NM of it, is the image of the atom in a second apex of the tip
+GHOST_RATIO = (0.25, 0.95)
 FINE_NM, FINE_PX, FINE_LINE_S = 24.0, 240, 0.07
 DRIFT_NM, DRIFT_PX, DRIFT_LINE_S = 24.0, 160, 0.08
-#: the frame that finds the atom again after the move: the size, the heights of a low bump in it (pm), the radius it is looked for in
-SEARCH_NM, SEARCH_PX, SEARCH_LINE_S, SEARCH_BAND_PM, SEARCH_R_NM = 40.0, 200, 0.1, (30.0, 125.0), 10.0
+#: the frame that finds the atom again after the move: the size, the lowest bump taken (pm), the radius it is looked for in
+SEARCH_NM, SEARCH_PX, SEARCH_LINE_S, SEARCH_MIN_PM, SEARCH_R_NM = 40.0, 200, 0.1, 15.0, 10.0
 DRIFT_ROUNDS, DRIFT_GAP_S, RESIDUAL_GAP_S, RESIDUAL_OK = 8, 20.0, 90.0, 0.05
 FILM_ASIDE_NM = 2.2
 #: Delta z of the sweeps minus the rule card's reference over the film (5.8 - 5.0 A)
 LIFT_NM = 0.08
 #: it gives up after this many atoms, or tiles, or this share of the budget (a tip whose vertex lies where the Au- cannot be
 #: swept fails on every atom alike)
-MAX_ATTEMPTS, MAX_TILES, MAX_BUDGET_SHARE = 6, 60, 0.6
+MAX_ATTEMPTS, MAX_TILES, MAX_BUDGET_SHARE = 10, 60, 0.6
 
 
 class PairFailed(Exception):
@@ -88,11 +90,51 @@ def minus_candidates(bumps, size_nm: float, centre: tuple[float, float], *, band
             continue
         if abs(x - centre[0]) > half or abs(y - centre[1]) > half:
             continue
-        if any(j != i and math.hypot(x - bx, y - by) < alone_nm for j, (bx, by, _) in enumerate(bumps)):
-            continue
+        if any(j != i and math.hypot(x - bx, y - by) < alone_nm and not (GHOST_RATIO[0] * h <= bh <= GHOST_RATIO[1] * h)
+               for j, (bx, by, bh) in enumerate(bumps)):
+            continue            # another atom close by; a weaker bump close by is the ghost of a second apex, and this one its primary
         out.append((x, y, h))
     out.sort(key=lambda p: math.hypot(p[0] - centre[0], p[1] - centre[1]))
     return out
+
+
+def height_band(heights_pm, default=TILE_MINUS_PM, *, min_n: int = 5) -> tuple[float, float]:
+    """The heights (pm) of the bumps in the tiles so far, in the band of the Au-: an Au- is about 0.55 of an Au0 and the tip scales both
+    (a double tip halves them), so the two clusters of the heights, found by two-means on their logarithms, tell which is which when
+    both are there; else the default band."""
+    h = np.log(np.asarray([x for x in heights_pm if x >= 12.0], float))
+    if h.size < min_n:
+        return default
+    lo, hi = float(h.min()), float(h.max())
+    for _ in range(30):
+        mid = 0.5 * (lo + hi)
+        a, b = h[h <= mid], h[h > mid]
+        if a.size < 2 or b.size < 2:
+            return default
+        lo, hi = float(a.mean()), float(b.mean())
+    ratio = math.exp(hi - lo)
+    if not 1.35 <= ratio <= 2.6:
+        return default
+    thr = math.exp(0.5 * (lo + hi))
+    return 0.55 * math.exp(lo), thr
+
+
+def has_step(frame: dict, bumps, *, clear_nm: float = 2.0, spread_pm: float = 70.0) -> bool:
+    """Whether a frame shows a step (a Cu step under the island moves the film's height under the tip as the sample drifts): the
+    spread between the 2nd and 98th percentile of the heights outside ``clear_nm`` of every bump, after a plane is taken out."""
+    z = np.asarray(frame["array"], float)
+    ny, nx = z.shape
+    npx = float(frame["nm_per_px"])
+    x0, y0 = float(frame["center_nm"][0]) - 0.5 * nx * npx, float(frame["center_nm"][1]) + 0.5 * ny * npx
+    X, Y = x0 + (np.arange(nx) + 0.5) * npx, y0 - (np.arange(ny) + 0.5) * npx
+    XX, YY = np.meshgrid(X, Y)
+    keep = np.isfinite(z)
+    for bx, by, _ in bumps:
+        keep &= np.hypot(XX - bx, YY - by) > clear_nm
+    A = np.stack([np.ones(keep.sum()), XX[keep], YY[keep]], axis=1)
+    coef, *_ = np.linalg.lstsq(A, z[keep], rcond=None)
+    res = z[keep] - A @ coef
+    return float(np.percentile(res, 98) - np.percentile(res, 2)) * 1e12 > spread_pm
 
 
 def film_spot(atom: tuple[float, float], bumps, *, aside_nm: float = FILM_ASIDE_NM) -> tuple[float, float]:
@@ -163,7 +205,7 @@ class Hunt:
         tip has come), so a frame of 40 nm around where it was shows it, as the low bump nearest to that place."""
         r = self.v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=SEARCH_NM, pixels=SEARCH_PX, line_time_s=SEARCH_LINE_S)
         b = _bumps(self.v.frame(r["frame"]))
-        low = [p for p in b if SEARCH_BAND_PM[0] * 1e-12 <= p[2] <= SEARCH_BAND_PM[1] * 1e-12 and math.hypot(p[0] - x, p[1] - y) < SEARCH_R_NM]
+        low = [p for p in b if p[2] >= SEARCH_MIN_PM * 1e-12 and math.hypot(p[0] - x, p[1] - y) < SEARCH_R_NM]
         if not low:
             raise PairFailed("atom_not_found_again")
         p = min(low, key=lambda q: math.hypot(q[0] - x, q[1] - y))
@@ -242,23 +284,27 @@ class Hunt:
         v.act("pll", on=True, amplitude_pm=self.amp)
         return 0.0
 
-    def pair(self, atom: tuple[float, float], dist_nm: float) -> dict:
+    def pair(self, atom: tuple[float, float], dist_nm: float, tile_h_pm: float) -> dict:
         v = self.v
         x, y, comp, (vz, bumps) = self.settle(atom[0], atom[1], dist_nm)
         self.log.setdefault("comp_vz", []).append(vz)
         # the atom looks like an Au- also in a fine frame
         r = v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=FINE_NM, pixels=FINE_PX, line_time_s=FINE_LINE_S)
-        fine = _bumps(v.frame(r["frame"]))
+        ff = v.frame(r["frame"])
+        fine = _bumps(ff)
         mine = [p for p in fine if math.hypot(p[0] - x, p[1] - y) < 2.0]
         if not mine:
             raise PairFailed("atom_not_in_fine_frame")
         p = max(mine, key=lambda q: q[2])
         x, y = p[0], p[1]
         h_pm = p[2] * 1e12
+        if has_step(ff, fine):
+            raise PairFailed("step_near")
         self.log.setdefault("fine_h_pm", []).append(round(h_pm, 1))
-        if not (FINE_MINUS_PM[0] <= h_pm <= FINE_MINUS_PM[1]):
-            raise PairFailed("looks_neutral")
-        if any(math.hypot(q[0] - x, q[1] - y) < ALONE_NM for q in fine if q is not p):
+        if not (FINE_OVER_TILE[0] <= h_pm / tile_h_pm <= FINE_OVER_TILE[1]):
+            raise PairFailed("not_the_atom_of_the_tile")
+        if any(math.hypot(q[0] - x, q[1] - y) < ALONE_NM and not (GHOST_RATIO[0] * p[2] <= q[2] <= GHOST_RATIO[1] * p[2])
+               for q in fine if q is not p):
             raise PairFailed("not_alone")
         z_off = self.hold_height_over_film((x, y), fine, comp, vz)
         v0 = self.probe(z_off)
@@ -302,7 +348,7 @@ def play(v: Blind, log: dict) -> dict | None:
     v.act("set_bias", bias_v=SET_V)
     v.act("set_setpoint", current_pa=SETPOINT_PA)
     home = (0.0, 0.0)
-    attempts, failures, tiles = 0, [], 0
+    attempts, failures, tiles, heights = 0, [], 0, []
     log["failures"] = failures
     for cx, cy in tile_centres():
         if tiles >= MAX_TILES or h.ops.now() > MAX_BUDGET_SHARE * h.ops.budget_s:
@@ -312,18 +358,21 @@ def play(v: Blind, log: dict) -> dict | None:
         tiles += 1
         log["tiles"] = tiles
         bumps = _bumps(f)
-        if h.ops.unstable():
+        heights.extend(b[2] * 1e12 for b in bumps)
+        band = height_band(heights[-60:])
+        log["band_pm"] = [round(band[0], 1), round(band[1], 1)]
+        if h.ops.unstable(n=1) and not log.get("pokes"):         # a tip that changed in a tile: poke it once, before anything is measured
             h.poke_clear((cx, cy), bumps)
             f, _ = h.ops.frame(cx, cy, TILE_NM, TILE_PX, TILE_LINE_S, retakes=0)
             bumps = _bumps(f)
-        for x, y, hh in minus_candidates(bumps, TILE_NM, (cx, cy)):
+        for x, y, hh in minus_candidates(bumps, TILE_NM, (cx, cy), band_pm=band):
             if attempts >= MAX_ATTEMPTS:
                 log["gave_up"] = "attempts"
                 return None
             attempts += 1
             try:
                 dist = math.hypot(x - float(v.status()["tip_nm"][0]), y - float(v.status()["tip_nm"][1]))
-                out = h.pair((x, y), dist)
+                out = h.pair((x, y), dist, hh * 1e12)
             except PairFailed as exc:
                 failures.append(str(exc.args[0]))
                 continue
