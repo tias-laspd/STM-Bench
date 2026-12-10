@@ -56,8 +56,6 @@ PULSE_V, PULSE_MS, PULSE_MAX = -1.0, 5000.0, 4
 READ_V, READ_POINTS = -0.5, 8
 FIT_WINDOWS_V = (0.5, 0.3, 0.2)
 ATOM_CLEAR_NM, EDGE_NM, PAIR_APART_NM, BARE_CU_NM = 8.0, 10.0, 10.0, 40.0
-#: no Cu step within this window around the atom (a step under the film is 0.1-0.2 nm of apparent height)
-STEP_FREE_NM = 8.0
 CREEP_WAIT_S = 300.0
 #: the second drift measurement (the residual) uses frames this far apart: the error of a velocity falls with the baseline
 RESIDUAL_GAP_S = 60.0
@@ -79,8 +77,6 @@ def atom_candidates(w, *, clear_nm: float = ATOM_CLEAR_NM, edge_nm: float = EDGE
         ring = w.surface.island_chi(x + edge_nm * 1e-9 * np.cos(ang), y + edge_nm * 1e-9 * np.sin(ang))
         if float(np.min(ring)) < 0.9:
             continue
-        if not w.surface.step_free_window(x, y, STEP_FREE_NM * 1e-9):
-            continue        # a Cu step under the island: the lateral drift between two parabolas moves the film's height under the tip
         near = [i for i in reg.near(x, y, clear_nm * 1e-9) if i != j]
         if near:
             continue

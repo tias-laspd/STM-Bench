@@ -63,14 +63,3 @@ def test_the_band_of_an_au_minus_follows_the_tip_that_scales_the_heights():
     assert 70 < hi1 < 124 and 35 < hi2 < 60 and lo1 > 30
     assert p8.height_band([60.0, 61.0]) == p8.TILE_MINUS_PM                    # too few bumps: the default
 
-
-def test_a_step_in_a_frame_is_seen_and_a_bump_is_not():
-    import numpy as np
-    n, npx = 120, 0.2
-    yy, xx = np.mgrid[0:n, 0:n]
-    flat = np.zeros((n, n)) + 3e-12 * np.sin(xx / 7.0)
-    bump = flat + 0.1e-9 * np.exp(-((xx - 60) ** 2 + (yy - 60) ** 2) * npx ** 2 / 0.5)
-    step = flat + 0.15e-9 * (xx > 80)
-    frame = lambda z: {"array": z, "nm_per_px": npx, "center_nm": [0.0, 0.0]}
-    atom = [(0.0, 0.0, 100e-12)]                    # the bump at the centre of the frame
-    assert not p8.has_step(frame(bump), atom) and p8.has_step(frame(step), atom)

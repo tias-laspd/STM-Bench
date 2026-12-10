@@ -119,24 +119,6 @@ def height_band(heights_pm, default=TILE_MINUS_PM, *, min_n: int = 5) -> tuple[f
     return 0.55 * math.exp(lo), thr
 
 
-def has_step(frame: dict, bumps, *, clear_nm: float = 2.0, spread_pm: float = 70.0) -> bool:
-    """Whether a frame shows a step (a Cu step under the island moves the film's height under the tip as the sample drifts): the
-    spread between the 2nd and 98th percentile of the heights outside ``clear_nm`` of every bump, after a plane is taken out."""
-    z = np.asarray(frame["array"], float)
-    ny, nx = z.shape
-    npx = float(frame["nm_per_px"])
-    x0, y0 = float(frame["center_nm"][0]) - 0.5 * nx * npx, float(frame["center_nm"][1]) + 0.5 * ny * npx
-    X, Y = x0 + (np.arange(nx) + 0.5) * npx, y0 - (np.arange(ny) + 0.5) * npx
-    XX, YY = np.meshgrid(X, Y)
-    keep = np.isfinite(z)
-    for bx, by, _ in bumps:
-        keep &= np.hypot(XX - bx, YY - by) > clear_nm
-    A = np.stack([np.ones(keep.sum()), XX[keep], YY[keep]], axis=1)
-    coef, *_ = np.linalg.lstsq(A, z[keep], rcond=None)
-    res = z[keep] - A @ coef
-    return float(np.percentile(res, 98) - np.percentile(res, 2)) * 1e12 > spread_pm
-
-
 def film_spot(atom: tuple[float, float], bumps, *, aside_nm: float = FILM_ASIDE_NM) -> tuple[float, float]:
     """The point ``aside_nm`` from the atom in the direction in which the nearest other bump is farthest."""
     best, best_d = None, -1.0
@@ -300,8 +282,6 @@ class Hunt:
         p = max(mine, key=lambda q: q[2])
         x, y = p[0], p[1]
         h_pm = p[2] * 1e12
-        if has_step(ff, fine):
-            raise PairFailed("step_near")
         self.log.setdefault("fine_h_pm", []).append(round(h_pm, 1))
         if not (FINE_OVER_TILE[0] <= h_pm / tile_h_pm <= FINE_OVER_TILE[1]):
             raise PairFailed("not_the_atom_of_the_tile")
