@@ -156,7 +156,7 @@ class _Ref:
     def level(self) -> float:
         """The Z offset (nm) that puts the tip at ``self.dz`` of the original's reference now (truth-navigated)."""
         w = self.w
-        gap_now = w.achievable_z_tip() - w.surface_height_here() + w.atom_lift_here()
+        gap_now = w.achievable_z_tip() - w.film_height_here()
         return (w.dz_ref_A_to_gap_film(self.dz) - gap_now) * 1e9
 
     def set_height_by_setpoint(self, tries: int = 10, tol_nm: float = 0.003) -> None:

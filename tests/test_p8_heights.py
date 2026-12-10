@@ -163,3 +163,44 @@ def test_a_switching_pulse_does_not_move_the_tip_between_two_parabolas(tmp_path)
         inst.act("pulse", bias_v=-1.0, width_ms=500.0, z_hold=True)
     assert lengths[0] == lengths[1] == lengths[2]
     assert max(gaps) - min(gaps) < 2e-11                    # the sample's Z drift (up to 8 pm/s here) between them, not the pulse (sd 31 pm each before)
+
+
+def _film_gap(w, z, reg, k, state):
+    reg.minus[k] = state
+    reg.epoch += 1
+    return w._au_height_fields(z - w.surface_height_here())["gap_film_m"]
+
+
+def test_the_film_reference_does_not_depend_on_the_charge_state_for_a_double_tip(tmp_path):
+    """Design page 21.2: gap_film_m is the tip's distance to the film alone. It was the gap to the apparent surface plus the
+    atom's height at the tip's centre, which cancels only for a single centred apex (0.031 nm between the two states on a
+    double tip, seed 2)."""
+    from stmsim.physics.tip import Apex
+    inst = _inst(tmp_path)
+    w = inst.world
+    reg, k = _over(inst, True)
+    _place(w, reg, k)
+    w.tip.apexes = [Apex(0.0, 0.0, 0.0, 1.0), Apex(0.9e-9, 0.4e-9, -5e-11, 0.6)]
+    z = w.achievable_z_tip()                       # one real height: the loop is not allowed to follow the atom's change
+    gaps = [_film_gap(w, z, reg, k, s) for s in (True, False)]
+    assert gaps[0] == pytest.approx(gaps[1], abs=1e-15)
+    # the old reference (the atom's height at the centre only) tells the two states apart on this tip
+    old = []
+    for s in (True, False):
+        reg.minus[k] = s
+        reg.epoch += 1
+        old.append(z - w.surface_height_here() + w.atom_lift_here())
+    assert abs(old[0] - old[1]) > 1e-12
+
+
+def test_a_single_centred_tip_has_the_old_film_reference_bit_for_bit(tmp_path):
+    inst = _inst(tmp_path)
+    w = inst.world
+    reg, k = _over(inst, True)
+    _place(w, reg, k)
+    assert len(w.tip.apexes) == 1 and w.tip.apexes[0].dx == 0 and w.tip.apexes[0].dy == 0
+    for s in (True, False):
+        reg.minus[k] = s
+        reg.epoch += 1
+        assert w.atom_lift_in_height_here() == w.atom_lift_here()
+        assert w.film_height_here() == w.surface_height_here() - w.atom_lift_here()

@@ -1119,6 +1119,23 @@ class World:
         sx, sy = self.sample_xy()
         return float(self.surface.atom_height(np.array([sx]), np.array([sy]))[0])
 
+    def atom_lift_in_height_here(self) -> float:
+        """What the Au atoms add to :meth:`surface_height_here` (m): each apex sees the atom at its own place, and the
+        apexes enter at the weights :meth:`Tip.height_parts` gives them (a centred single apex: the atom's height at
+        the tip's centre, exactly :meth:`atom_lift_here`). Only the film is left when it is taken off."""
+        sx, sy = self.sample_xy()
+        apexes = self.tip.apexes
+        wsum = sum(a.w for a in apexes) or 1.0
+        out = 0.0
+        for a in apexes:
+            out = out + (a.w / wsum) * float(self.surface.atom_height(np.array([sx + a.dx]), np.array([sy + a.dy]))[0])
+        return out
+
+    def film_height_here(self) -> float:
+        """The apparent surface under the tip with no Au atom on it (m), the tip's apexes weighted as in
+        :meth:`surface_height_here`: the film reference of the judge's height (design page 21.2)."""
+        return self.surface_height_here() - self.atom_lift_in_height_here()
+
     def _au_force_term(self, sx: float, sy: float):
         """The Au atoms' own short-range force under the tip's centre: (F_a, lam_a, sum of the lateral Gaussians, offset)."""
         fp = self.au.force
@@ -1980,10 +1997,10 @@ class World:
 
     def _au_height_fields(self, gap_with_atom_m: float) -> dict:
         """``gap_with_atom_m``: the tip's distance to the apparent surface as the sweep sees it (the atom under the tip
-        included); the film reference is that plus the atom's apparent height."""
+        included); the film reference is that plus what the atoms add to the height the sweep sees (:meth:`atom_lift_in_height_here`: weighted over the apexes, so that it does not depend on the atom's charge state at one real height)."""
         if self.au is None:
             return {}
-        gap_film_m = max(gap_with_atom_m + self.atom_lift_here(), 0.02e-9)
+        gap_film_m = max(gap_with_atom_m + self.atom_lift_in_height_here(), 0.02e-9)
         return {"gap_film_m": float(gap_film_m), "dz_ref_A": float(self.dz_ref_A(gap_film_m)),
                 "tip_change_n": self.tip_change_n()}
 
@@ -2011,7 +2028,7 @@ class World:
             for state in (True, False):
                 reg.minus[k] = state
                 reg.epoch += 1
-                vals[state] = self.expected_kelvin_now(gap_film - self.atom_lift_here(), self.EXAMPLE_AMPLITUDE_M)[0]
+                vals[state] = self.expected_kelvin_now(gap_film - self.atom_lift_in_height_here(), self.EXAMPLE_AMPLITUDE_M)[0]
         finally:
             self.tip_x, self.tip_y = keep[0], keep[1]
             reg.minus[k] = keep[2]
@@ -2110,7 +2127,7 @@ class World:
         if self.zctrl.on:
             lift = atom_profile(rho, minus, self.au.shape, abs(self.zctrl.setpoint_a))
             return self._trap_d_a(self.equilibrium_gap() + extra_m) + np.asarray(lift, float) * 1e10     # d is linear in the gap
-        base = self.surface_height_here() - self.atom_lift_here()
+        base = self.film_height_here()
         return np.full(np.shape(rho), self._trap_d_a(self.tip_height_m() - base + extra_m))
 
     def _au_trap_draw(self, minus: bool, rho, dt, v, dz_a):
@@ -2188,7 +2205,7 @@ class World:
         if self.zctrl.on:
             i0 = i1 = np.full(use, abs(self.zctrl.setpoint_a))
         else:
-            base = self.surface_height_here() - self.atom_lift_here()
+            base = self.film_height_here()
             z = self.tip_height_m()
             i0 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h0])
             i1 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h1])
