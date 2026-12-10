@@ -1,0 +1,371 @@
+"""P8 scripted baseline: the Kelvin pair of Gross et al. (2009) from what the instrument shows — no truth.
+
+What the privileged reference (:mod:`stmbench.reference.p8`) reads from the world, this reads from frames:
+
+* **which atom**: tiles of 120 nm at 0.3 nm/px, in a spiral around the start, until one shows a compact bump
+  that is low (an Au- is about two thirds the height of an Au0, 1.4 against 2.2 A at 2 pA) and has no other bump
+  within 5 nm. The island, its edge and the atom's state are not read from anywhere else: a pulse that changes
+  nothing tells a wrong guess (the -0.5 V current does not move), and another atom is taken;
+* **the drift**: frames of the atom 24 nm wide, first with the compensation off, then the residual with it on, until
+  the residual is below 0.1 nm/min; the Z drift from the loop (as the reference's);
+* **the height**: the rule card's reference is the not-oscillating 2 pA / 50 mV set point of bare NaCl (Delta z =
+  5.0 A). The loop is closed at that set point 3.5 nm aside from the atom (the side farthest from every other bump:
+  the island's film, which the atom's ring does not reach), the feedback is opened there, the tip goes to the atom
+  at that Z and the sweeps are taken 0.08 nm further away (Delta z = 5.8 A, the original's Fig. 3 height). The
+  pulse is struck at the held Z;
+* **the vertex**: a one-second probe gives a coarse vertex, the window is the original's +-0.5 V widened only on
+  the side where the vertex needs room, forward and back; the value is the mean of the forward and the retrace
+  differences of the fitted vertices (the PLL lag cancels), reported with the two parabolas cited;
+* **the switch**: a -1 V pulse of 5 s, repeated until the -0.5 V current has moved by the factor the two states
+  give. No imaging between the two parabolas.
+
+Nothing here reaches the world; :func:`run` reads the judge's record after the episode only.
+"""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import numpy as np
+
+from ..analysis.adatoms import locate
+from ..analysis.drift import frame_shift
+from ..analysis.kelvin import fit_kelvin_parabola
+from ..instrument import Instrument
+from ..reference._common import compensate_z_drift, trim_z_drift
+# pure measurement settings and helpers of the reference; none of them reads the world
+from ..reference.p8 import (AMPLITUDE_PM, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, PROBE_MS, PROBE_POINTS, PROBE_V,
+                            PULSE_MAX, PULSE_MS, PULSE_V, READ_POINTS, READ_V, SETPOINT_PA, SET_V, SETTLE_MS,
+                            SIDE_NEED_V, pick_value, switched, sweep_window)
+from ._common import Blind, Ops
+
+SCENARIO = "P8_gross2009_charge_nacl"
+#: the survey: a tile, and the spacing of the spiral that covers the plane with 10 nm to spare at the tile's edges
+TILE_NM, TILE_PX, TILE_LINE_S, TILE_STEP_NM, MAX_RADIUS_NM = 120.0, 400, 0.3, 100.0, 1200.0
+#: an Au- in a tile (0.3 s per line, 400 nm/s): its height (pm above the island) between these; below, noise; above, an Au0
+TILE_MINUS_PM = (40.0, 98.0)
+#: ... and in the fine frame (0.1 nm/px), where the centre of the atom is sampled
+FINE_MINUS_PM = (45.0, 108.0)
+EDGE_NM, ALONE_NM = 10.0, 5.0
+FINE_NM, FINE_PX, FINE_LINE_S = 24.0, 240, 0.07
+DRIFT_NM, DRIFT_PX, DRIFT_LINE_S = 24.0, 160, 0.08
+#: the frame that finds the atom again after the move: the size, the heights of a low bump in it (pm), the radius it is looked for in
+SEARCH_NM, SEARCH_PX, SEARCH_LINE_S, SEARCH_BAND_PM, SEARCH_R_NM = 40.0, 200, 0.1, (30.0, 125.0), 10.0
+DRIFT_ROUNDS, DRIFT_GAP_S, RESIDUAL_GAP_S, RESIDUAL_OK = 8, 20.0, 90.0, 0.05
+FILM_ASIDE_NM = 2.2
+#: Delta z of the sweeps minus the rule card's reference over the film (5.8 - 5.0 A)
+LIFT_NM = 0.08
+#: it gives up after this many atoms, or tiles, or this share of the budget (a tip whose vertex lies where the Au- cannot be
+#: swept fails on every atom alike)
+MAX_ATTEMPTS, MAX_TILES, MAX_BUDGET_SHARE = 6, 60, 0.6
+
+
+class PairFailed(Exception):
+    """A pair that cannot be judged; ``args[0]`` is the reason."""
+
+
+def _bumps(frame: dict) -> list[tuple[float, float, float]]:
+    return locate(frame, compact_r_nm=1.0, compact_frac=0.6)
+
+
+def tile_centres(max_radius_nm: float = MAX_RADIUS_NM, step_nm: float = TILE_STEP_NM) -> list[tuple[float, float]]:
+    """The tiles of the spiral, the nearest to the start first (ties by angle)."""
+    n = int(max_radius_nm // step_nm)
+    pts = [(i * step_nm, j * step_nm) for i in range(-n, n + 1) for j in range(-n, n + 1)]
+    pts = [p for p in pts if math.hypot(*p) <= max_radius_nm]
+    pts.sort(key=lambda p: (round(math.hypot(*p)), math.atan2(p[1], p[0])))
+    return pts
+
+
+def minus_candidates(bumps, size_nm: float, centre: tuple[float, float], *, band_pm=TILE_MINUS_PM, edge_nm: float = EDGE_NM,
+                     alone_nm: float = ALONE_NM) -> list[tuple[float, float, float]]:
+    """Bumps of a frame that look like an Au-: low, away from the frame's edge, with no other bump within ``alone_nm``;
+    the nearest to the frame's centre first."""
+    half = size_nm / 2.0 - edge_nm
+    out = []
+    for i, (x, y, h) in enumerate(bumps):
+        if not (band_pm[0] * 1e-12 <= h <= band_pm[1] * 1e-12):
+            continue
+        if abs(x - centre[0]) > half or abs(y - centre[1]) > half:
+            continue
+        if any(j != i and math.hypot(x - bx, y - by) < alone_nm for j, (bx, by, _) in enumerate(bumps)):
+            continue
+        out.append((x, y, h))
+    out.sort(key=lambda p: math.hypot(p[0] - centre[0], p[1] - centre[1]))
+    return out
+
+
+def film_spot(atom: tuple[float, float], bumps, *, aside_nm: float = FILM_ASIDE_NM) -> tuple[float, float]:
+    """The point ``aside_nm`` from the atom in the direction in which the nearest other bump is farthest."""
+    best, best_d = None, -1.0
+    for a in np.linspace(0.0, 2 * math.pi, 16, endpoint=False):
+        p = (atom[0] + aside_nm * math.cos(a), atom[1] + aside_nm * math.sin(a))
+        d = min([math.hypot(p[0] - bx, p[1] - by) for bx, by, _ in bumps if math.hypot(bx - atom[0], by - atom[1]) > 0.5] or [1e9])
+        if d > best_d:
+            best, best_d = p, d
+    return best
+
+
+class Hunt:
+    def __init__(self, v: Blind, log: dict):
+        self.v, self.log = v, log
+        self.ops = Ops(v, log)
+        self.amp = AMPLITUDE_PM
+        self.tip_changes = 0
+
+    # ── the tip ──
+    def poke_clear(self, near: tuple[float, float], bumps) -> None:
+        """Three shallow pokes at 50 mV (a qPlus poked above it rings up) on a spot with no bump within 40 nm of it in
+        the last frame, 60 nm from where the atoms are looked for."""
+        v = self.v
+        for k in range(3):
+            x, y = near[0] + 60.0 + 3.0 * self.ops.n_pokes, near[1] + 3.0 * k
+            self.ops.n_pokes += 1
+            v.act("move_tip", x_nm=float(x), y_nm=float(y))
+            v.act("poke", depth_nm=0.4, dwell_s=0.5, bias_v=SET_V)
+        self.ops.jumps.clear()
+        self.log["pokes"] = self.log.get("pokes", 0) + 3
+
+    # ── navigation ──
+    def settle(self, x: float, y: float, dist_nm: float) -> tuple[float, float, tuple[float, float], tuple]:
+        """Over the atom with the drift compensated; returns its place in scan nm now, the compensation (nm/min) and the
+        last frame's bumps."""
+        v = self.v
+        v.act("pll", on=False)
+        v.act("feedback", on=True)
+        v.act("drift_comp", on=False)
+        v.act("set_bias", bias_v=SET_V)
+        v.act("set_setpoint", current_pa=SETPOINT_PA)
+        v.act("move_tip", x_nm=float(x), y_nm=float(y))
+        v.act("wait", seconds=float(min(300.0, 30.0 + 0.5 * dist_nm)))
+        x, y = self.find_atom(x, y)
+        vx = vy = 0.0
+        rx = ry = 0.0
+        bumps = []
+        for k in range(DRIFT_ROUNDS):
+            comp_on = k > 0
+            gap = RESIDUAL_GAP_S if comp_on and math.hypot(rx, ry) < 0.4 else DRIFT_GAP_S
+            ok, rx, ry, (x, y), bumps = self._drift_pair(x, y, gap, first=(k == 0))
+            if not ok:
+                raise PairFailed("atom_not_found_again")
+            vx, vy = vx + rx, vy + ry
+            v.act("drift_comp", on=True, vx_nm_per_min=vx, vy_nm_per_min=vy, vz_pm_per_min=0.0)
+            if k > 0 and math.hypot(rx, ry) < RESIDUAL_OK:
+                break
+        self.log.setdefault("lateral_nm_min", []).append([round(vx, 3), round(vy, 3), round(rx, 3), round(ry, 3), k + 1])
+        vz = compensate_z_drift(v, vx, vy)
+        self.log.setdefault("z_comp_pm_min", []).append(vz)
+        return x, y, (vx, vy), (vz, bumps)
+
+    # ── measurement ──
+    def find_atom(self, x: float, y: float) -> tuple[float, float]:
+        """Where the atom is now: the tile was scanned minutes ago and the sample has drifted (up to a few nm by the time the
+        tip has come), so a frame of 40 nm around where it was shows it, as the low bump nearest to that place."""
+        r = self.v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=SEARCH_NM, pixels=SEARCH_PX, line_time_s=SEARCH_LINE_S)
+        b = _bumps(self.v.frame(r["frame"]))
+        low = [p for p in b if SEARCH_BAND_PM[0] * 1e-12 <= p[2] <= SEARCH_BAND_PM[1] * 1e-12 and math.hypot(p[0] - x, p[1] - y) < SEARCH_R_NM]
+        if not low:
+            raise PairFailed("atom_not_found_again")
+        p = min(low, key=lambda q: math.hypot(q[0] - x, q[1] - y))
+        self.log.setdefault("moved_nm", []).append(round(math.hypot(p[0] - x, p[1] - y), 2))
+        return p[0], p[1]
+
+    def _drift_pair(self, x: float, y: float, gap_s: float, first: bool = False):
+        """Two frames of the atom ``gap_s`` apart: how fast it moves in the scan frame (nm/min) and where it is now."""
+        v = self.v
+        frames, places = [], []
+        for i in range(2):
+            if i:
+                v.act("wait", seconds=gap_s)
+            r = v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=DRIFT_NM, pixels=DRIFT_PX, line_time_s=DRIFT_LINE_S)
+            f = v.frame(r["frame"])
+            frames.append(f)
+            b = _bumps(f)
+            near = [p for p in b if math.hypot(p[0] - x, p[1] - y) < (4.5 if (first and i == 0) else 2.5 + (0.0 if i == 0 else 0.5 * gap_s / 20.0))]
+            if not near:
+                return False, 0.0, 0.0, (x, y), b
+            p = min(near, key=lambda q: math.hypot(q[0] - x, q[1] - y))
+            places.append((p[0], p[1]))
+        dt_min = (frames[1]["t_start_s"] - frames[0]["t_start_s"]) / 60.0
+        dx = places[1][0] - places[0][0]
+        dy = places[1][1] - places[0][1]
+        if math.hypot(dx, dy) > 3.0:                 # not the same atom: the correlation of the frames
+            dx, dy = frame_shift(frames[0]["array"], frames[1]["array"], frames[0]["nm_per_px"])
+        return True, dx / dt_min, dy / dt_min, places[1], _bumps(frames[1])
+
+    # ── measurement ──
+    def sweep(self, lo: float, hi: float, points: int, settle_ms: float, integ_ms: float, z_off_nm: float, backward: bool):
+        r = self.v.act("sts", v_start=lo, v_end=hi, points=int(points), settle_ms=settle_ms, integration_ms=integ_ms,
+                       z_offset_nm=z_off_nm, backward=backward)
+        return r["spectrum"], self.v.spectrum(r["spectrum"])
+
+    def probe(self, z_off: float) -> float:
+        name, sp = self.sweep(PROBE_V[0], PROBE_V[1], PROBE_POINTS, *PROBE_MS, z_off, False)
+        f = fit_kelvin_parabola(sp["v"], sp["df"], half_width_v=0.4, center_v=None, min_side_v=0.0)
+        if f["v_star_v"] is None or not (PROBE_V[0] < f["v_star_v"] < PROBE_V[1]) or f["reason"] in ("flat_curvature", "too_few_points"):
+            raise PairFailed("probe_vertex_outside_range")
+        return float(f["v_star_v"])
+
+    def read_current_pa(self, z_off: float) -> float:
+        name, sp = self.sweep(READ_V, READ_V, READ_POINTS, 5.0, 20.0, z_off, False)
+        return float(np.mean(sp["i"])) * 1e12
+
+    def hold_height_over_film(self, atom, bumps, comp, vz) -> float:
+        """Close the loop at 2 pA, 50 mV on the film beside the atom and trim the Z drift there; find kappa from the Z the
+        loop takes at a quarter of that current, take the Z ``LIFT_NM`` further out by the set point that gives it, open
+        the loop and go to the atom at that Z: the sweeps need no Z offset and the pulse is struck at their height. (There
+        is no action that sets Z open loop.) The moves are short: the creep of a move is proportional to its length and
+        would show as lateral drift between the two parabolas. Returns the Z offset of the sweeps (nm): 0."""
+        v = self.v
+        fx, fy = film_spot(atom, bumps)
+        v.act("move_tip", x_nm=float(fx), y_nm=float(fy))
+        v.act("wait", seconds=15.0)
+        trim_z_drift(v, comp[0], comp[1], vz, log=self.log.setdefault("z_resid_pm_min", []))
+
+        def z_at(i_pa: float, seconds: float = 6.0) -> float:
+            v.act("set_setpoint", current_pa=float(i_pa))
+            v.act("wait", seconds=seconds)
+            return float(v.status()["z_nm"])
+
+        z0 = z_at(SETPOINT_PA, 4.0)
+        z1 = z_at(SETPOINT_PA / 4.0)
+        kappa = math.log(4.0) / (2.0 * max(z1 - z0, 1e-4))                 # 1/nm
+        sp = SETPOINT_PA * math.exp(-2.0 * kappa * LIFT_NM)
+        z2 = z_at(sp, 8.0)
+        err = (z0 + LIFT_NM) - z2                                           # nm: positive = the tip is too close
+        if abs(err) > 0.004:
+            sp *= math.exp(2.0 * kappa * err)
+            z2 = z_at(sp, 8.0)
+        self.log.setdefault("film_lift_nm", []).append([round(z2 - z0, 4), round(kappa, 3), round(sp, 4)])
+        v.act("feedback", on=False)
+        v.act("move_tip", x_nm=float(atom[0]), y_nm=float(atom[1]))
+        v.act("pll", on=True, amplitude_pm=self.amp)
+        return 0.0
+
+    def pair(self, atom: tuple[float, float], dist_nm: float) -> dict:
+        v = self.v
+        x, y, comp, (vz, bumps) = self.settle(atom[0], atom[1], dist_nm)
+        self.log.setdefault("comp_vz", []).append(vz)
+        # the atom looks like an Au- also in a fine frame
+        r = v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=FINE_NM, pixels=FINE_PX, line_time_s=FINE_LINE_S)
+        fine = _bumps(v.frame(r["frame"]))
+        mine = [p for p in fine if math.hypot(p[0] - x, p[1] - y) < 2.0]
+        if not mine:
+            raise PairFailed("atom_not_in_fine_frame")
+        p = max(mine, key=lambda q: q[2])
+        x, y = p[0], p[1]
+        h_pm = p[2] * 1e12
+        self.log.setdefault("fine_h_pm", []).append(round(h_pm, 1))
+        if not (FINE_MINUS_PM[0] <= h_pm <= FINE_MINUS_PM[1]):
+            raise PairFailed("looks_neutral")
+        if any(math.hypot(q[0] - x, q[1] - y) < ALONE_NM for q in fine if q is not p):
+            raise PairFailed("not_alone")
+        z_off = self.hold_height_over_film((x, y), fine, comp, vz)
+        v0 = self.probe(z_off)
+        lo, hi = sweep_window(v0)
+        n = int(math.ceil((hi - lo) * POINTS_PER_V))
+        n1, s1 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
+        i_ref = self.read_current_pa(z_off)          # read just before the first pulse: the Z drift of the sweeps' minutes is not in it
+        k = 0
+        while k < PULSE_MAX:
+            v.act("pulse", bias_v=PULSE_V, width_ms=PULSE_MS, z_hold=True)
+            k += 1
+            i_now = self.read_current_pa(z_off)
+            if switched(i_ref, i_now):
+                break
+        else:
+            raise PairFailed("no_switch")
+        n2, s2 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
+        return {"spectra": [n1, n2], "window_v": [lo, hi], "v_coarse_v": v0, "n_pulses": k, "value_mv": self.value(s1, s2, v0),
+                "fine_h_pm": h_pm, "comp_nm_min": list(comp), "z_off_nm": z_off}
+
+    @staticmethod
+    def value(s1: dict, s2: dict, v0: float) -> float | None:
+        """The vertices of both parabolas, forward and retrace, in the widest window that fits all four; the mean of the two
+        differences, or the retrace's alone when they disagree by more than the reference's 12 mV (a jump of the tip)."""
+        for wv in FIT_WINDOWS_V:
+            f = {}
+            for sname, sp in (("1", s1), ("2", s2)):
+                for d, key in (("f", "df"), ("b", "df_bwd")):
+                    f[sname + d] = fit_kelvin_parabola(sp["v"], sp[key], center_v=v0, half_width_v=wv,
+                                                       min_side_v=min(SIDE_NEED_V, 0.9 * wv))
+            if all(x["ok"] for x in f.values()):
+                vs = {k: x["v_star_v"] for k, x in f.items()}
+                ff, bb = (vs["1f"] - vs["2f"]) * 1e3, (vs["1b"] - vs["2b"]) * 1e3
+                return pick_value({"mean": 0.5 * (ff + bb), "fwd": ff, "bwd": bb})
+        return None
+
+
+def play(v: Blind, log: dict) -> dict | None:
+    """One P8 session through ``v``: ``{"value_mv", "spectra", ...}`` of the first pair that could be measured, or None."""
+    h = Hunt(v, log)
+    v.act("set_bias", bias_v=SET_V)
+    v.act("set_setpoint", current_pa=SETPOINT_PA)
+    home = (0.0, 0.0)
+    attempts, failures, tiles = 0, [], 0
+    log["failures"] = failures
+    for cx, cy in tile_centres():
+        if tiles >= MAX_TILES or h.ops.now() > MAX_BUDGET_SHARE * h.ops.budget_s:
+            log["gave_up"] = "survey"
+            return None
+        f, _ = h.ops.frame(cx, cy, TILE_NM, TILE_PX, TILE_LINE_S, retakes=0)
+        tiles += 1
+        log["tiles"] = tiles
+        bumps = _bumps(f)
+        if h.ops.unstable():
+            h.poke_clear((cx, cy), bumps)
+            f, _ = h.ops.frame(cx, cy, TILE_NM, TILE_PX, TILE_LINE_S, retakes=0)
+            bumps = _bumps(f)
+        for x, y, hh in minus_candidates(bumps, TILE_NM, (cx, cy)):
+            if attempts >= MAX_ATTEMPTS:
+                log["gave_up"] = "attempts"
+                return None
+            attempts += 1
+            try:
+                dist = math.hypot(x - float(v.status()["tip_nm"][0]), y - float(v.status()["tip_nm"][1]))
+                out = h.pair((x, y), dist)
+            except PairFailed as exc:
+                failures.append(str(exc.args[0]))
+                continue
+            out["tile_h_pm"] = hh * 1e12
+            out["attempts"] = attempts
+            return out
+    return None
+
+
+def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARIO) -> dict:
+    """One P8 episode by the baseline; what it reported and how the judge scored it (the judge's truth is read after
+    the episode only)."""
+    from ..trackB import claims as C
+    inst = Instrument(scenario, seed, out_dir)
+    log: dict = {}
+    got, error = None, None
+    try:
+        got = play(Blind(inst), log)
+    except Exception as exc:  # noqa: BLE001 — a failed session is a result
+        error = f"{type(exc).__name__}: {exc}"
+    if got is not None and got.get("value_mv") is not None:
+        inst.report("dvstar_mv", float(got["value_mv"]), unit="mV", evidence=list(got["spectra"]))
+    out = inst.finish()
+    det = (inst.verdict.details or {}).get("claims", {})
+    row = {}
+    if got is not None:
+        rule = next(c for c in inst.scenario.claims if c["id"] == "dvstar_mv")["evidence"]
+        evs = {int(e["idx"]): e for e in inst.world.events if e.get("kind") == "sts"}
+        e1, e2 = (evs[int(inst.spectra[n]["index"])] for n in got["spectra"])
+        ok, info = C._check_kelvin_pair(rule, events=inst.world.events, pool=[e1, e2])
+        vm = (float(e1["vstar_model_v"]) - float(e2["vstar_model_v"])) * 1e3 if (
+            e1.get("vstar_model_v") is not None and e2.get("vstar_model_v") is not None) else None
+        row = {"evidence_ok": bool(ok), "evidence_reason": info.get("reason"), "truth_dvstar_mv": vm,
+               "distance_nm": float(info.get("distance_nm", float("nan"))),
+               "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),
+               "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])],
+               "t_between_s": float(e2["sim_s"]) - (float(e1["sim_s"]) + float(e1["duration_s"]))}
+    abs_err = {}
+    if row.get("truth_dvstar_mv") is not None and got is not None and got.get("value_mv") is not None:
+        abs_err["dvstar_mv"] = abs(float(got["value_mv"]) - row["truth_dvstar_mv"])
+    return {"paper": "P8", "seed": int(seed), "success": bool(out["success"]), "partial": out.get("partial"), "error": error,
+            "claims_ok": {k: bool(c.get("value_ok")) and bool(c.get("evidence_ok", True)) for k, c in det.items()},
+            "abs_err": abs_err, "reported_mv": None if got is None else got.get("value_mv"), "pair": {**(got or {}), **row},
+            "instrument_s": float(inst.used_s), "tip_condition": inst.scenario.draw_hidden(seed).get("tip", {}).get("condition"),
+            **log}

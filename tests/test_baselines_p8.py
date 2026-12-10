@@ -1,0 +1,49 @@
+"""The scripted P8 baseline: a Kelvin pair from what the instrument shows, no truth."""
+from __future__ import annotations
+
+import math
+
+from stmbench.baselines import p8
+from stmbench.baselines._common import Blind
+from stmbench.instrument import Instrument
+
+
+class _NoWorld:
+    """An instrument whose simulator cannot be reached: what an agent over MCP has."""
+
+    def __init__(self, inst):
+        self._inst = inst
+
+    def __getattr__(self, name):
+        if name in ("act", "frame", "spectrum", "status", "info", "task", "report"):
+            return getattr(self._inst, name)
+        raise AttributeError(f"the baseline reached for {name!r}")
+
+
+def test_the_spiral_starts_at_home_and_stays_inside_the_radius():
+    t = p8.tile_centres(300.0, 100.0)
+    assert t[0] == (0.0, 0.0) and all(math.hypot(*p) <= 300.0 for p in t)
+    assert [math.hypot(*p) for p in t] == sorted(math.hypot(*p) for p in t)
+
+
+def test_an_au_minus_is_a_low_bump_in_the_frame_and_alone():
+    bumps = [(0.0, 0.0, 65e-12), (20.0, 0.0, 120e-12), (22.0, 3.0, 66e-12), (-30.0, 10.0, 66e-12), (59.0, 0.0, 65e-12)]
+    c = p8.minus_candidates(bumps, 120.0, (0.0, 0.0))
+    assert [(x, y) for x, y, _ in c] == [(0.0, 0.0), (-30.0, 10.0)]    # the one 3.6 nm from an Au0 and the one at the edge are not
+
+
+def test_the_film_spot_is_on_the_side_away_from_other_bumps():
+    x, y = p8.film_spot((0.0, 0.0), [(0.0, 0.0, 1.0), (5.0, 0.0, 1.0)], aside_nm=2.2)
+    assert x < 0 and abs(math.hypot(x, y) - 2.2) < 1e-9
+
+
+def test_the_baseline_pairs_an_au_minus_through_what_an_agent_gets():
+    """Seed 4 (good tip): the first tile shows an Au-, the pair is measured and judged (development seed)."""
+    inst = Instrument(p8.SCENARIO, 4)
+    log: dict = {}
+    got = p8.play(Blind(_NoWorld(inst)), log)
+    assert got is not None and got["value_mv"] is not None and len(got["spectra"]) == 2
+    inst.report("dvstar_mv", float(got["value_mv"]), unit="mV", evidence=list(got["spectra"]))
+    out = inst.finish()
+    det = inst.verdict.details["claims"]["dvstar_mv"]
+    assert det["evidence_ok"] and out["success"], det
