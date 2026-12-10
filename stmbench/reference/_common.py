@@ -152,6 +152,28 @@ def compensate_z_drift(inst, vx: float, vy: float) -> float:
     return best[1]
 
 
+def trim_z_drift(inst, vx: float, vy: float, vz: float, *, rounds: int = 3, seconds: float = 45.0, ok_pm_min: float = 4.0,
+                 log: list | None = None) -> float:
+    """The Z drift left under the compensation, read from the loop (feedback on) and taken out. The compensation changes the loop's
+    rate by its own value; the first correction is tried with the sign that lowers the rate and kept only if it does. A drift of
+    50 pm/min left over (seed 36) moves the film's height under an open-loop tip by 0.05 nm between two parabolas."""
+    sign, prev = -1.0, None
+    for _ in range(rounds):
+        z0 = float(inst.status()["z_nm"])
+        inst.act("wait", seconds=seconds)
+        r = (float(inst.status()["z_nm"]) - z0) * 1e3 / (seconds / 60.0)
+        if log is not None:
+            log.append(round(r, 2))
+        if prev is not None and abs(r) > abs(prev[0]) * 1.1:
+            sign, vz, r = -sign, prev[1], prev[0]          # the other direction: undo and go the other way
+        if abs(r) < ok_pm_min:
+            break
+        prev = (r, vz)
+        vz = vz + sign * r
+        inst.act("drift_comp", on=True, vx_nm_per_min=vx, vy_nm_per_min=vy, vz_pm_per_min=vz)
+    return vz
+
+
 def claims_ok(inst) -> dict:
     """Per claim: reported value within tolerance and its evidence found."""
     claims = (inst.verdict.details or {}).get("claims", {})

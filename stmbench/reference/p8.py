@@ -42,7 +42,7 @@ import numpy as np
 
 from ..analysis.kelvin import fit_kelvin_parabola
 from ..trackB import claims as C
-from ._common import Session, claims_ok, compensate_z_drift, lateral_drift, tip_needs_poke
+from ._common import Session, claims_ok, compensate_z_drift, lateral_drift, tip_needs_poke, trim_z_drift
 
 SCENARIO = "P8_gross2009_charge_nacl"
 DZ_REF_A, AMPLITUDE_PM = 5.8, 60.0
@@ -56,6 +56,8 @@ PULSE_V, PULSE_MS, PULSE_MAX = -1.0, 5000.0, 4
 READ_V, READ_POINTS = -0.5, 8
 FIT_WINDOWS_V = (0.5, 0.3, 0.2)
 ATOM_CLEAR_NM, EDGE_NM, PAIR_APART_NM, BARE_CU_NM = 8.0, 10.0, 10.0, 40.0
+#: no Cu step within this window around the atom (a step under the film is 0.1-0.2 nm of apparent height)
+STEP_FREE_NM = 8.0
 CREEP_WAIT_S = 300.0
 #: the second drift measurement (the residual) uses frames this far apart: the error of a velocity falls with the baseline
 RESIDUAL_GAP_S = 60.0
@@ -77,6 +79,8 @@ def atom_candidates(w, *, clear_nm: float = ATOM_CLEAR_NM, edge_nm: float = EDGE
         ring = w.surface.island_chi(x + edge_nm * 1e-9 * np.cos(ang), y + edge_nm * 1e-9 * np.sin(ang))
         if float(np.min(ring)) < 0.9:
             continue
+        if not w.surface.step_free_window(x, y, STEP_FREE_NM * 1e-9):
+            continue        # a Cu step under the island: the lateral drift between two parabolas moves the film's height under the tip
         near = [i for i in reg.near(x, y, clear_nm * 1e-9) if i != j]
         if near:
             continue
@@ -98,6 +102,18 @@ def switched(i_ref_pa: float, i_now_pa: float, factor: float = 1.6) -> bool:
         return True
     r = abs(i_now_pa / i_ref_pa)
     return r > factor or r < 1.0 / factor
+
+
+#: forward and retrace differences disagree by more than this: a jump of the tip in the forward sweep (it moves the forward vertex and
+#: leaves the retrace's, which is the same sweep shifted by a constant). The clean pairs of seeds 0-69 differ by 3.3 mV (sd, 3 sigma 10),
+#: the jumps by 15 mV and more
+JUMP_MV = 12.0
+
+
+def pick_value(m: dict) -> float:
+    """The reported Delta V*: the mean of the forward and the retrace difference (the PLL lag cancels); the retrace's alone when the two
+    disagree by more than ``JUMP_MV`` (read from the data, not from the ledger's jump flag)."""
+    return float(m["mean"] if abs(m["fwd"] - m["bwd"]) <= JUMP_MV else m["bwd"])
 
 
 def accident_probability(p, v, i, dt_s: float, *, minus: bool, share: float = 1.0) -> float:
@@ -218,6 +234,7 @@ class _Ref:
         vx, vy = self._v
         self.log.setdefault("lateral_nm_min", []).append([round(vx, 3), round(vy, 3), round(rx, 3), round(ry, 3), k + 1])
         self._vz = compensate_z_drift(inst, vx, vy)
+        self._vz = trim_z_drift(inst, vx, vy, self._vz, log=self.log.setdefault("z_resid_pm_min", []))
         self.log.setdefault("z_comp_pm_min", []).append(self._vz)
         self.set_height_by_setpoint()
         self.trim_drift()
@@ -323,9 +340,14 @@ class _Ref:
                             "lag1_mv": 0.5 * (vs["1f"] - vs["1b"]) * 1e3, "lag2_mv": 0.5 * (vs["2f"] - vs["2b"]) * 1e3,
                             "sigma_mv": 1e3 * math.sqrt(sum(x["v_star_sigma_v"] ** 2 for x in f.values())) / 2.0}
         row["dvstar_mv"] = out
-        main = out.get("0.5")
-        row["value_mv"] = None if main is None else main["mean"]
-        row["abs_err_mv"] = None if (main is None or vm is None) else main["mean"] - vm
+        row["value_mv"] = None
+        for wv in FIT_WINDOWS_V:                     # the widest window that fits; a narrower one only when the wider cannot
+            m = out.get(str(wv))
+            if m is not None:
+                row["value_mv"], row["value_window_v"] = pick_value(m), wv
+                row["value_from"] = "mean" if abs(m["fwd"] - m["bwd"]) <= JUMP_MV else "retrace"
+                break
+        row["abs_err_mv"] = None if (row["value_mv"] is None or vm is None) else row["value_mv"] - vm
         return row
 
 
@@ -374,8 +396,8 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
                 except Exception as exc:  # noqa: BLE001 — a failed pair is a result
                     failures.append(f"{type(exc).__name__}: {exc}")
                 else:
-                    if not row["evidence_ok"] and pair_i == 0:
-                        failures.append("evidence:" + str(row["evidence_reason"]))
+                    if pair_i == 0 and (not row["evidence_ok"] or row["value_mv"] is None):
+                        failures.append("evidence:" + str(row["evidence_reason"]) if not row["evidence_ok"] else "no_fit")
                         rows.append({**row, "discarded": True})
                         row = None
             if row is None:

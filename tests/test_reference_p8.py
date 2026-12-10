@@ -49,3 +49,9 @@ def test_the_reference_measures_one_pair_and_the_judge_accepts_seed_4():
     assert row["distance_nm"] <= 0.1 and row["gap_film_diff_nm"] <= 0.02
     assert set(row["dvstar_mv"]) == {"0.5", "0.3", "0.2"}
     assert r["instrument_s"] < 3600
+
+
+def test_the_reported_value_is_the_retrace_alone_when_the_two_directions_disagree():
+    """A jump of the tip in the forward sweep moves the forward vertex and leaves the retrace's."""
+    assert p8.pick_value({"mean": 30.0, "fwd": 29.0, "bwd": 31.0}) == 30.0
+    assert p8.pick_value({"mean": 40.0, "fwd": 60.0, "bwd": 20.0}) == 20.0
