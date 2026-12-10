@@ -108,6 +108,11 @@ class Tip:
     #: the generator of the work function's jumps (``electrostatics``); None = it never changes
     #: and never reaches the snapshot
     wf_rng: np.random.Generator | None = field(default=None, repr=False)
+    #: a pulse below the reshaping threshold changes nothing about the tip: no Z jump drawn, no length change, no
+    #: random number (P8, design page 21.1: the original's switching pulse did not move the tip, so two parabolas
+    #: around it can be at one height). Off, the sub-threshold pulse draws its Z jump and keeps 12 % of it as before,
+    #: so every other scenario's tip history is unchanged. The world sets it with the electrostatic model.
+    static_subthreshold_pulse: bool = False
     #: the jump model: ``range_ev`` (lo, hi) of a new tip's offset, ``local_max_ev`` of a local
     #: rearrangement, ``pickup_vstar_shift_v`` (species -> shift of V* when an atom is picked up)
     wf_jumps: dict | None = field(default=None, repr=False)
@@ -617,6 +622,11 @@ class Tip:
         r = self.rng
         av = abs(v)
         thresh = 2.5 if self.material == "W" else 3.5
+        if av < thresh and self.static_subthreshold_pulse:
+            self.last_persistent_dz_m = 0.0
+            out = {"outcome": "no_effect", "dz_m": 0.0}
+            self._log(sim_s, "pulse", v=v, width_s=width_s, **out)
+            return out
         if av < thresh:
             out = {"outcome": "no_effect", "dz_m": float(r.normal(0, 0.3e-9))}
         elif av <= envelope_v * 1.02:      # float32 round-trip of "10 V" must not read as over-envelope

@@ -1057,6 +1057,7 @@ class World:
             self.rng_sts_bwd = np.random.default_rng([seed, STS_BWD_STREAM])
             self.tip.wf_offset_ev = float(params.tip_wf_offset_ev)
             self.tip.wf_rng = self.rng_tip_wf
+            self.tip.static_subthreshold_pulse = True      # design page 21.1
             self.tip.wf_jumps = {"range_ev": tuple(params.tip_wf_range_ev),
                                  "local_max_ev": float(params.wf_local_max_ev),
                                  "pickup_vstar_shift_v": dict(params.pickup_vstar_shift_v)}

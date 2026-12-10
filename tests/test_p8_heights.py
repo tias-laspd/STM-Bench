@@ -141,3 +141,25 @@ def test_example_dvstar_is_finite_restores_the_world_and_matches_the_sweeps_own_
     assert vals[True]["dz_ref_A"] == pytest.approx(5.8, abs=0.03) and vals[False]["dz_ref_A"] == pytest.approx(5.8, abs=0.03)
     d = (vals[True]["vstar_model_v"] - vals[False]["vstar_model_v"]) * 1e3
     assert d == pytest.approx(ex, abs=0.5)                                    # drift in the real height between the sweeps
+
+
+def test_a_switching_pulse_does_not_move_the_tip_between_two_parabolas(tmp_path):
+    """Design page 21.1: the sub-threshold pulse draws no Z jump here. Before it, one pulse moved the tip's length by
+    about 31 pm (sd), so the second parabola's gap_film_m differed from the first's by more than the judge's 0.02 nm
+    in half the pairs."""
+    inst = _inst(tmp_path)
+    w = inst.world
+    _quiet(w)
+    reg, k = _over(inst, True)
+    _place(w, reg, k)
+    inst.act("pll", on=True, amplitude_pm=60.0)
+    inst.act("feedback", on=False)
+    gaps, lengths = [], []
+    for _ in range(3):
+        r = inst.act("sts", v_start=-0.3, v_end=0.3, points=40, settle_ms=5.0, integration_ms=5.0, z_offset_nm=0.0, backward=False)
+        ev = next(e for e in reversed(w.events) if e.get("kind") == "sts" and e.get("idx") == inst.spectrum(r["spectrum"])["index"])
+        gaps.append(ev["gap_film_m"])
+        lengths.append(w.tip.length_m)
+        inst.act("pulse", bias_v=-1.0, width_ms=500.0, z_hold=True)
+    assert lengths[0] == lengths[1] == lengths[2]
+    assert max(gaps) - min(gaps) < 2e-11                    # the sample's Z drift (up to 8 pm/s here) between them, not the pulse (sd 31 pm each before)
