@@ -108,7 +108,7 @@ def condition_tip(s: Session, x0: float, y0: float, *, clean_ldos: bool = False,
     return rounds
 
 
-def lateral_drift(s: Session, x0: float, y0: float, *, size_nm: float = 12.0) -> tuple[float, float]:
+def lateral_drift(s: Session, x0: float, y0: float, *, size_nm: float = 12.0, gap_s: float = 30.0) -> tuple[float, float]:
     """Two frames over (x0, y0) 30 s apart: the features' velocity in the scan frame (nm/min)
     by cross-correlation — the measurement ``drift_comp`` takes."""
     inst = s.inst
@@ -117,7 +117,7 @@ def lateral_drift(s: Session, x0: float, y0: float, *, size_nm: float = 12.0) ->
     frames = []
     for i in range(2):
         if i:
-            inst.act("wait", seconds=30.0)
+            inst.act("wait", seconds=gap_s)
         r = inst.act("scan", center_x_nm=cx, center_y_nm=cy, size_nm=size_nm, pixels=128, line_time_s=0.1)
         frames.append(inst.frame(r["frame"]))
     dx, dy = frame_shift(frames[0]["array"], frames[1]["array"], frames[0]["nm_per_px"])

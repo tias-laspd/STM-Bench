@@ -13,6 +13,7 @@ instrument time it takes (budgets at its p90 times a margin).
     python -m stmbench.cli reference --paper P3 --seeds 30 --jobs 4
     python -m stmbench.cli reference --paper P4 --seeds 30 --jobs 4
     python -m stmbench.cli reference --paper P3R --seeds 30 --jobs 4    # P3's repair variant
+    python -m stmbench.cli reference --paper P8 --seeds 10 --jobs 4
 """
 from __future__ import annotations
 
@@ -20,9 +21,9 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from . import p1, p2, p3, p3_repair, p4, p5, p7
+from . import p1, p2, p3, p3_repair, p4, p5, p7, p8
 
-PAPERS = {"P1": p1.run, "P2": p2.run, "P3": p3.run, "P3R": p3_repair.run, "P4": p4.run, "P5": p5.run, "P7": p7.run}
+PAPERS = {"P1": p1.run, "P2": p2.run, "P3": p3.run, "P3R": p3_repair.run, "P4": p4.run, "P5": p5.run, "P7": p7.run, "P8": p8.run}
 
 
 def _one(args: tuple[str, int]) -> dict:

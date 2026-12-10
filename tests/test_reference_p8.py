@@ -1,0 +1,51 @@
+"""The P8 privileged reference solution: its pure parts, and one seed end to end."""
+from __future__ import annotations
+
+import pytest
+
+from stmbench.reference import PAPERS, p8
+
+
+def test_p8_is_registered_with_the_reference_runner():
+    assert PAPERS["P8"] is p8.run
+
+
+def test_the_window_is_the_originals_unless_the_vertex_needs_more():
+    assert p8.sweep_window(0.0) == (-0.5, 0.5)
+    lo, hi = p8.sweep_window(-0.376)                       # seed 0: V* = -376 mV with the atom charged
+    assert hi == 0.5 and lo == pytest.approx(-0.376 - 0.2 - p8.DELTA_V_ROOM_V - p8.SIDE_MARGIN_V)
+    lo, hi = p8.sweep_window(0.4)
+    assert lo == -0.5 and hi == pytest.approx(0.4 + 0.2 + p8.SIDE_MARGIN_V)
+
+
+def test_a_switch_is_a_current_jump_by_the_factor_the_two_states_give():
+    assert not p8.switched(10.0, 10.5) and not p8.switched(10.0, 6.0)
+    assert p8.switched(10.0, 57.0) and p8.switched(10.0, 1.7)         # the two states differ by about 5.7
+    assert p8.switched(10.0, -10.0)                                   # a sign change is not the same junction
+
+
+def test_the_accident_probability_follows_the_bias_and_the_state():
+    from stmsim.physics.atoms import SwitchParams
+    import numpy as np
+    p = SwitchParams()
+    v = np.linspace(-0.5, 0.5, 100)
+    i = np.full(100, 100e-12)
+    mild = p8.accident_probability(p, v, i, 0.03, minus=True)
+    deep = p8.accident_probability(p, np.linspace(-0.9, 0.5, 100), i, 0.03, minus=True)
+    assert mild < 1e-3 and deep > 100 * mild
+    assert p8.accident_probability(p, v, i, 0.03, minus=False) < 1e-4            # an Au0 does not charge below +0.8 V
+    assert p8.accident_probability(p, np.linspace(0.0, 1.2, 100), i, 0.03, minus=False) > 0.01
+
+
+@pytest.mark.slow
+def test_the_reference_measures_one_pair_and_the_judge_accepts_seed_4():
+    """Seed 4 (a good tip): the pair passes the evidence rule and the fitted difference lies close to the model's
+    own. (Whether a pair passes depends, on other seeds, on the pulse's random length change: P2-M4's STOP1.)"""
+    r = p8.run(4, n_pairs=1)
+    assert r["success"], r["failures"]
+    row = next(p for p in r["pairs"] if p.get("pair_index") == 0)
+    assert row["evidence_ok"] and abs(row["abs_err_mv"]) < 3.0
+    assert row["dz_ref_A"][0] == pytest.approx(5.8, abs=0.01)
+    assert row["distance_nm"] <= 0.1 and row["gap_film_diff_nm"] <= 0.02
+    assert set(row["dvstar_mv"]) == {"0.5", "0.3", "0.2"}
+    assert r["instrument_s"] < 3600
