@@ -55,3 +55,15 @@ def test_the_reported_value_is_the_retrace_alone_when_the_two_directions_disagre
     """A jump of the tip in the forward sweep moves the forward vertex and leaves the retrace's."""
     assert p8.pick_value({"mean": 30.0, "fwd": 29.0, "bwd": 31.0}) == 30.0
     assert p8.pick_value({"mean": 40.0, "fwd": 60.0, "bwd": 20.0}) == 20.0
+
+
+def test_the_estimated_chance_of_discharge_follows_the_current_and_the_window():
+    import numpy as np
+    v = np.linspace(-0.7, 0.8, 80)
+    i = 1e-11 * np.exp(6.0 * (-v))                           # a current that rises towards negative bias
+    t = 0.03
+    p_hi = p8.estimate_accident(v, i, -0.99, 0.5, 1100, t)
+    p_lo_current = p8.estimate_accident(v, i * 1e-3, -0.99, 0.5, 1100, t)
+    p_narrow = p8.estimate_accident(v, i, -0.5, 0.5, 740, t)
+    assert p_hi > 0.1 and p_lo_current < 0.05 and p_narrow < 0.01
+    assert p8.estimate_accident(v[:3], i[:3], -0.99, 0.5, 1100, t) == 1.0      # too few points to say: the worst

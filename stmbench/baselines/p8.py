@@ -34,7 +34,7 @@ from ..analysis.kelvin import fit_kelvin_parabola
 from ..instrument import Instrument
 from ..reference._common import compensate_z_drift, trim_z_drift
 # pure measurement settings and helpers of the reference; none of them reads the world
-from ..reference.p8 import (AMPLITUDE_PM, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, PROBE_MS, PROBE_POINTS, PROBE_V,
+from ..reference.p8 import (AMPLITUDE_PM, DETOUR_MARGIN, DZ_MAX_A, P_DETOUR, estimate_accident, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, PROBE_MS, PROBE_POINTS, PROBE_V,
                             PULSE_MAX, PULSE_MS, PULSE_V, READ_POINTS, READ_V, SETPOINT_PA, SET_V, SETTLE_MS,
                             SIDE_NEED_V, pick_value, switched, sweep_window)
 from ._common import Blind, Ops
@@ -154,6 +154,7 @@ class Hunt:
         self.ops = Ops(v, log)
         self.amp = AMPLITUDE_PM
         self.tip_changes = 0
+        self.kappa_nm = 10.5
 
     # ── the tip ──
     def poke_clear(self, near: tuple[float, float], bumps) -> None:
@@ -241,12 +242,12 @@ class Hunt:
                        z_offset_nm=z_off_nm, backward=backward)
         return r["spectrum"], self.v.spectrum(r["spectrum"])
 
-    def probe(self, z_off: float) -> float:
+    def probe(self, z_off: float):
         name, sp = self.sweep(PROBE_V[0], PROBE_V[1], PROBE_POINTS, *PROBE_MS, z_off, False)
         f = fit_kelvin_parabola(sp["v"], sp["df"], half_width_v=0.4, center_v=None, min_side_v=0.0)
         if f["v_star_v"] is None or not (PROBE_V[0] < f["v_star_v"] < PROBE_V[1]) or f["reason"] in ("flat_curvature", "too_few_points"):
             raise PairFailed("probe_vertex_outside_range")
-        return float(f["v_star_v"])
+        return float(f["v_star_v"]), np.asarray(sp["v"], float), np.asarray(sp["i"], float)
 
     def read_current_pa(self, z_off: float) -> float:
         name, sp = self.sweep(READ_V, READ_V, READ_POINTS, 5.0, 20.0, z_off, False)
@@ -278,6 +279,7 @@ class Hunt:
         if abs(err) > 0.004:
             sp *= math.exp(2.0 * kappa * err)
             z2 = z_at(sp, 8.0)
+        self.kappa_nm = kappa
         self.log.setdefault("film_lift_nm", []).append([round(z2 - z0, 4), round(kappa, 3), round(sp, 4)])
         v.act("feedback", on=False)
         v.act("move_tip", x_nm=float(atom[0]), y_nm=float(atom[1]))
@@ -306,24 +308,40 @@ class Hunt:
         if any(math.hypot(q[0] - x, q[1] - y) < ALONE_NM and not (GHOST_RATIO[0] * p[2] <= q[2] <= GHOST_RATIO[1] * p[2])
                for q in fine if q is not p):
             raise PairFailed("not_alone")
-        z_off = self.hold_height_over_film((x, y), fine, comp, vz)
-        v0 = self.probe(z_off)
-        lo, hi = sweep_window(v0)
-        n = int(math.ceil((hi - lo) * POINTS_PER_V))
+        self.hold_height_over_film((x, y), fine, comp, vz)
+        z_off = 0.0                                    # the sweeps' Z offset: the pulse is at the held Z, the sweeps may be further out
+        t_pt = (SETTLE_MS + INTEG_MS) * 1e-3
+        z_max = (DZ_MAX_A - 5.8) * 0.1                 # nm out from the held Z (5.8 A) to the evidence rule's 10 A with a margin
+        detours = 0
+        while True:
+            try:
+                v0, pv, pi = self.probe(z_off)
+            except PairFailed:                         # the vertex is below the probe's -0.70 V: further out (the current falls 8-fold per A)
+                if z_off >= z_max - 1e-9 or detours >= 4:
+                    raise
+                z_off, detours = min(z_max, z_off + 0.1), detours + 1
+                continue
+            lo, hi = sweep_window(v0)
+            n = int(math.ceil((hi - lo) * POINTS_PER_V))
+            p_est = estimate_accident(pv, pi, lo, hi, n, t_pt)
+            if p_est <= P_DETOUR or z_off >= z_max - 1e-9 or detours >= 3:
+                break
+            z_off, detours = min(z_max, z_off + DETOUR_MARGIN * math.log(p_est / P_DETOUR) / (2.0 * self.kappa_nm)), detours + 1
+        self.log.setdefault("p_accident_est", []).append(round(p_est, 5))
         n1, s1 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
-        i_ref = self.read_current_pa(z_off)          # read just before the first pulse: the Z drift of the sweeps' minutes is not in it
+        i_ref = self.read_current_pa(0.0)            # read just before the first pulse: the Z drift of the sweeps' minutes is not in it
         k = 0
         while k < PULSE_MAX:
             v.act("pulse", bias_v=PULSE_V, width_ms=PULSE_MS, z_hold=True)
             k += 1
-            i_now = self.read_current_pa(z_off)
+            i_now = self.read_current_pa(0.0)
             if switched(i_ref, i_now):
                 break
         else:
             raise PairFailed("no_switch")
         n2, s2 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
         return {"spectra": [n1, n2], "window_v": [lo, hi], "v_coarse_v": v0, "n_pulses": k, "value_mv": self.value(s1, s2, v0),
-                "fine_h_pm": h_pm, "comp_nm_min": list(comp), "z_off_nm": z_off}
+                "fine_h_pm": h_pm, "comp_nm_min": list(comp), "z_off_nm": z_off, "p_accident_est": p_est}
 
     @staticmethod
     def value(s1: dict, s2: dict, v0: float) -> float | None:

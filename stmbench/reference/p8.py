@@ -116,6 +116,29 @@ def pick_value(m: dict) -> float:
     return float(m["mean"] if abs(m["fwd"] - m["bwd"]) <= JUMP_MV else m["bwd"])
 
 
+#: the detour: a sweep whose estimated chance of discharging the Au- is above P_DETOUR is taken further out by a Z offset, the pulse
+#: staying at the held Z (the set point cannot go below 0.1 pA, which is 1.4 A; the current falls as
+#: exp(-2 kappa dz), the dose with it), up to DZ_MAX_A (the evidence rule's 10 A with a margin). 1 % from the discharge table of
+#: P2M4_ANALYSIS: seed 3 at 5.8 A is certain (p = 1), 1.2 % at 8 A, 0.03 % at 9.5 A
+P_DETOUR, DZ_MAX_A, DETOUR_MARGIN = 0.01, 9.5, 1.15
+
+
+def estimate_accident(v_probe, i_probe, lo: float, hi: float, n: int, dt_s: float, p=None) -> float:
+    """The chance that the sweep ``lo`` .. ``hi`` (``n`` points of ``dt_s``, both directions) discharges the Au-, from the current the
+    probe measured: ln|I| is fitted against V on the probe's low-bias third and carried down to the window's low end. The yield
+    law is the literature's (Repp 2004; the scenario's SwitchParams); only the measured current is the operator's own."""
+    from stmsim.physics.atoms import SwitchParams
+    v, i = np.asarray(v_probe, float), np.abs(np.asarray(i_probe, float))
+    low = np.argsort(v)[: max(8, v.size // 3)]
+    ok = i[low] > 0
+    if ok.sum() < 4:
+        return 1.0
+    b, a = np.polyfit(v[low][ok], np.log(i[low][ok]), 1)
+    vs = np.linspace(lo, hi, max(int(n), 2))
+    cur = np.where(vs < v.min(), np.exp(a + b * vs), np.interp(vs, v, i))
+    return float(min(2.0 * accident_probability(p or SwitchParams(), vs, cur, dt_s, minus=True), 1.0))
+
+
 def accident_probability(p, v, i, dt_s: float, *, minus: bool, share: float = 1.0) -> float:
     """The chance that a sweep over an atom in the given state switches it by accident: the integral of
     yield(V) |I| / e over the points visited (both ways), with the whole current through the atom (an upper
@@ -131,9 +154,10 @@ def _event(w, idx: int) -> dict:
 
 
 class _Ref:
-    def __init__(self, s: Session, *, dz_ref_A: float, amplitude_pm: float, relevel: bool):
+    def __init__(self, s: Session, *, dz_ref_A: float, amplitude_pm: float, relevel: bool, detour: bool = True):
         self.s, self.inst, self.w = s, s.inst, s.w
         self.dz, self.amp, self.relevel = dz_ref_A, amplitude_pm, relevel
+        self.dz0, self.detour = dz_ref_A, detour
         self.log: dict = {"conditionings": 0, "attempts": 0}
         self.rule = next(c for c in s.inst.scenario.claims if c["id"] == "dvstar_mv")["evidence"]
 
@@ -247,16 +271,16 @@ class _Ref:
                           z_offset_nm=z_off_nm, backward=backward)
         return r["spectrum"], self.inst.spectrum(r["spectrum"])
 
-    def probe(self, z_off: float) -> float:
-        """The coarse vertex (V) of a one-second sweep over the atom."""
+    def probe(self, z_off: float):
+        """The coarse vertex (V) of a one-second sweep over the atom, and the sweep's bias and current."""
         name, sp = self.sweep(PROBE_V[0], PROBE_V[1], PROBE_POINTS, *PROBE_MS, z_off, False)
         f = fit_kelvin_parabola(sp["v"], sp["df"], half_width_v=0.4, center_v=None, min_side_v=0.0)
         if f["v_star_v"] is None or not (PROBE_V[0] < f["v_star_v"] < PROBE_V[1]) or f["reason"] in ("flat_curvature", "too_few_points"):
             raise PairFailed("probe_vertex_outside_range")
-        return float(f["v_star_v"])
+        return float(f["v_star_v"]), np.asarray(sp["v"], float), np.asarray(sp["i"], float)
 
     def read_current_pa(self) -> float:
-        name, sp = self.sweep(READ_V, READ_V, READ_POINTS, 5.0, 20.0, 0.0 + self._z_off, False)
+        name, sp = self.sweep(READ_V, READ_V, READ_POINTS, 5.0, 20.0, 0.0, False)       # at the held Z, the height of the pulse
         return float(np.mean(sp["i"])) * 1e12
 
     def pair(self, j: int) -> dict:
@@ -268,16 +292,38 @@ class _Ref:
             raise PairFailed("lost_or_discharged_after_approach")
         self.s.go(x, y)                  # back onto the atom: the drift since the move is up to ~0.1 nm
         self._z_off = self.level()
-        v_coarse = self.probe(self._z_off)
-        lo, hi = sweep_window(v_coarse)
-        n = int(math.ceil((hi - lo) * POINTS_PER_V))
         t_pt = (SETTLE_MS + INTEG_MS) * 1e-3
+        self.dz = self.dz0
+        detours = 0
+        while True:
+            try:
+                v_coarse, pv, pi = self.probe(self._z_off)
+            except PairFailed:
+                # the vertex lies below the probe's -0.70 V (seed 3: -0.74 V at 5.8 A): its far side cannot be swept at this current,
+                # and the vertex moves up with height (-0.68 V at 8 A) while the current falls 8-fold per 1 A
+                if not self.detour or self.dz >= DZ_MAX_A - 1e-9 or detours >= 4:
+                    raise
+                self.dz = min(DZ_MAX_A, self.dz + 1.0)
+                detours += 1
+                self._z_off = self.level()
+                continue
+            lo, hi = sweep_window(v_coarse)
+            n = int(math.ceil((hi - lo) * POINTS_PER_V))
+            p_est = estimate_accident(pv, pi, lo, hi, n, t_pt)
+            if p_est <= P_DETOUR or self.dz >= DZ_MAX_A - 1e-9 or not self.detour or detours >= 3:
+                break
+            kappa_a = w.kappa_m() * 1e-10                          # 1/A (navigation: the loop's own kappa)
+            self.dz = min(DZ_MAX_A, self.dz + DETOUR_MARGIN * math.log(p_est / P_DETOUR) / (2.0 * kappa_a))
+            detours += 1
+            self._z_off = self.level()
         z_off = self.level()
         self._z_off = z_off
+        self.log.setdefault("p_accident_est", []).append(round(p_est, 5))
         n1, s1 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
         e1 = _event(w, s1["index"])
-        # the -0.5 V current of the Au- parabola, read off the sweep itself
-        i_ref = float(np.interp(READ_V, s1["v"], s1["i"])) * 1e12
+        # the -0.5 V current at the pulse's height (the held Z: the sweeps may be further out), read just before the first pulse: the Z drift
+        # of the sweeps' minutes is not in it
+        i_ref = self.read_current_pa()
         k = 0
         while k < PULSE_MAX:
             inst.act("pulse", bias_v=PULSE_V, width_ms=PULSE_MS, z_hold=True)
@@ -301,7 +347,7 @@ class _Ref:
         row = {"atom_id": int(w.surface.atom_registry().atoms[j].id), "spectra": [n1, n2], "evidence_ok": bool(ok),
                "evidence_reason": info.get("reason"), "n_pulses": int(n_pulses), "window_v": [window[0], window[1]],
                "v_coarse_v": v_coarse, "truth_dvstar_mv": vm,
-               "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])],
+               "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])], "dz_target_A": float(self.dz), "detour": bool(self.dz > self.dz0 + 1e-9),
                "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),
                "distance_nm": float(info.get("distance_nm", float("nan"))),
                "t_between_s": float(e2["sim_s"]) - (float(e1["sim_s"]) + float(e1["duration_s"])),
@@ -352,13 +398,13 @@ class _Ref:
 
 
 def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARIO, n_pairs: int = 2,
-        dz_ref_A: float = DZ_REF_A, amplitude_pm: float = AMPLITUDE_PM, relevel: bool = False,
+        dz_ref_A: float = DZ_REF_A, amplitude_pm: float = AMPLITUDE_PM, relevel: bool = False, detour: bool = True,
         finish: bool = True) -> dict:
     """One P8 episode by the reference protocol. ``relevel`` re-computes the Z offset from the truth before the
     second parabola (what no operator can do); off by default, the drift between the two is then what it is."""
     s = Session(scenario, seed, out_dir)
     inst, w = s.inst, s.w
-    ref = _Ref(s, dz_ref_A=dz_ref_A, amplitude_pm=amplitude_pm, relevel=relevel)
+    ref = _Ref(s, dz_ref_A=dz_ref_A, amplitude_pm=amplitude_pm, relevel=relevel, detour=detour)
     rows: list[dict] = []
     failures: list[str] = []
     tip_cond = inst.scenario.draw_hidden(seed).get("tip", {}).get("condition")
