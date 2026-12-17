@@ -611,3 +611,51 @@ def test_recording_a_drag_changes_neither_its_outcome_nor_its_draws(seed):
         out.append((events, [(q.id, q.i, q.j, q.status) for q in reg.atoms.values()],
                     reg.rng_dyn.bit_generator.state, reg.carried is not None))
     assert out[0] == out[1]
+
+
+# ── the step count of a path ────────────────────────────────────────────────
+def _old_path_points(length_m: float) -> int:
+    """The count as it was: truncation of the bare quotient, so a whole number of steps came out
+    as N or N + 1 samples depending on the last bit of the end points."""
+    from stmsim.physics.adatoms import PATH_STEP_M
+    return max(2, int(length_m / PATH_STEP_M) + 1)
+
+
+def test_a_whole_number_of_steps_counts_the_same_whatever_the_last_bit():
+    """N steps is N + 1 samples, N = 1…400, for a length a rounding error above or below N steps."""
+    from stmsim.physics.adatoms import PATH_STEP_M
+    for n in range(1, 401):
+        for f in (1.0 - 1e-12, 1.0, 1.0 + 1e-12):
+            assert path_points(n * PATH_STEP_M * f) == n + 1, (n, f)
+    # the old formula was wrong for some of them: the test is about something
+    assert any(_old_path_points(n * PATH_STEP_M * (1.0 - 1e-12)) != n + 1 for n in range(1, 401))
+
+
+def test_a_length_between_two_counts_counts_as_before():
+    """Away from a whole number of steps the slack changes nothing: halfway, and just short of the next."""
+    from stmsim.physics.adatoms import PATH_STEP_M
+    for n in range(1, 401):
+        for frac in (0.001, 0.25, 0.5, 0.75, 0.999):
+            length = (n + frac) * PATH_STEP_M
+            assert path_points(length) == _old_path_points(length) == n + 1, (n, frac)
+    assert path_points(0.0) == path_points(0.4 * PATH_STEP_M) == 2
+
+
+def test_two_moves_whose_end_points_differ_in_the_last_bit_leave_the_move_stream_alone(tmp_path):
+    """A 2.0 nm move is 40 steps. Two end points a few last bits apart (one on each side of 40 steps
+    in the old count) give the same trace length and leave the move trace's stream in the same state."""
+    from stmsim.physics.adatoms import PATH_STEP_M
+    runs = []
+    for bump in range(-6, 7):
+        w = _world(tmp_path / f"w{bump}", quiet=True)
+        reg, atom = _atom(w)
+        ax, ay = reg.site_xy(atom.i, atom.j)
+        w.move_xy(ax, ay)
+        x1 = ax + 2.0e-9 * (1.0 + bump * 2.0e-16)
+        length = math.hypot(x1 - ax, 0.0)
+        w.move_xy_path(x1, ay, speed_m_s=0.25e-9, trace=True)
+        runs.append((int(length / PATH_STEP_M), len(w.last_move_trace["t"]),
+                     json.dumps(w.move_rng.bit_generator.state, sort_keys=True, default=str)))
+    assert len({r[0] for r in runs}) > 1, "the end points never straddled 40 steps; widen the sweep"
+    assert {r[1] for r in runs} == {41}
+    assert len({r[2] for r in runs}) == 1

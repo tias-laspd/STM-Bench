@@ -32,7 +32,6 @@ import numpy as np
 from scipy import ndimage, signal
 
 from .feedback import Loop
-from .junction import current_metal
 
 # controller global signal indices used for the scan buffer (reference-stm layout)
 SIG_CURRENT = 0
@@ -330,6 +329,7 @@ class Renderer:
         dt_px_f = st.line_time_fwd_s / nx
         dt_px_b = st.line_time_bwd_s / nx
         gap = w.equilibrium_gap()
+        osc = w.osc_factor()               # the cycle average the loop holds, once per frame
         i_set = w.zctrl.setpoint_a
         sigma_m = w.tip.sigma_eff_m(w.phi_junction())
         # The tip's own size blurs the surface in both directions; the loop/ADC bandwidth and
@@ -472,8 +472,8 @@ class Renderer:
             z_bwd[k] = w.z_ctrl_from_tip(z_line_tip_b) + w.noise.z_series(nx)
             gf = np.clip(z_line_tip - h_f, 0.05e-9, None)
             gb = np.clip(z_line_tip_b - h_b, 0.05e-9, None)
-            i_f = current_metal(gf, w.bias_v, phi_rows[k])
-            i_b = current_metal(gb, w.bias_v, phi_rows[k])
+            i_f = w.junction_current(gf, phi_ev=phi_rows[k], osc=osc)
+            i_b = w.junction_current(gb, phi_ev=phi_rows[k], osc=osc)
             i_fwd[k] = w.preamp.clamp(w.noise.current_series(i_f, t_row + dt_px_f * cols))
             i_bwd[k] = w.preamp.clamp(w.noise.current_series(i_b, t_row + st.line_time_fwd_s + dt_px_b * cols))
         data = {SIG_Z: (z_fwd, z_bwd), SIG_CURRENT: (i_fwd, i_bwd),

@@ -9,7 +9,11 @@ Conventions (SI unless noted):
   chosen so that 100 pA at 1 V sits near a 0.57 nm gap for phi = 4 eV;
 * I(V) with structure: ``I(V) = G ∫₀^V rho_s(E) rho_t(E-V) T(E, V, gap) dE`` on a grid;
   ``rho_s`` is a material template (Shockley surface-state step for the noble (111)s),
-  ``rho_t`` flat for a spectroscopically clean tip.
+  ``rho_t`` flat for a spectroscopically clean tip. This curve is a *shape*: its scale is
+  not absolute (the densities of states multiply ``G`` by about 1.6 near the Fermi energy on
+  Cu(111) and Au(111)), so the world fixes it so that the curve carries the loop's current at
+  the bias the loop holds (``World.spectrum_current``); ``World.junction_current`` is the one
+  place that decides the current at a height.
 * preamp: gain range → full scale; readings clamp at ``full_scale * 1.0004`` (10.004 nA
   for the calibrated 10 nA range); de-saturation is exponential with ``desat_tau``.
 """
@@ -25,7 +29,10 @@ from pathlib import Path
 import numpy as np
 
 KAPPA_PER_NM_PER_SQRT_EV = 5.123
-G_CONTACT_A_PER_V = 10e-6   # ≈ 0.13 G0; sets the absolute gap scale
+#: conductance of the whole junction at the bias the loop holds, densities of states included
+#: (≈ 0.13 G0); sets the absolute gap scale. ``iv_curve`` multiplies it by the integral of the
+#: densities of states, so its own scale differs from this one and the world rescales it.
+G_CONTACT_A_PER_V = 10e-6
 
 
 def kappa_per_m(phi_ev: float) -> float:
