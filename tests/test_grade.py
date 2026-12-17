@@ -417,9 +417,9 @@ def test_a_wrong_pairing_or_version_is_an_error_not_a_score(tmp_path):
     # not an export at all
     empty = tmp_path / "empty"
     empty.mkdir()
-    with pytest.raises(ExportDamaged, match="missing or cannot be read"):
+    with pytest.raises(ExportDamaged, match="an export file is missing"):
         grade_export(empty, P4, 0)
-    with pytest.raises(ExportDamaged, match="missing or cannot be read"):
+    with pytest.raises(ExportDamaged, match="an export file is missing"):
         grade_export(tmp_path / "missing", P4, 0)
     for junk in ("not json", "[]", '"x"'):
         p = tmp_path / ("junk%d" % len(junk))
@@ -677,6 +677,9 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
     export = tmp_path / "export"
     export.mkdir()
     (export / "actions.jsonl").write_text("", encoding="utf-8")
+    if sys.platform != "win32":                   # a readable export is mounted as it is (pytest's tmp dirs are 0700)
+        export.chmod(0o755)
+        (export / "actions.jsonl").chmod(0o644)
     calls = []
 
     def fake_run(cmd, **kw):
@@ -686,7 +689,7 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
     assert mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path, seed=7)) == (0.5, "half")
     cmd, kw = calls[0]
     name = cmd[cmd.index("--name") + 1]
-    assert cmd == ["docker", "run", "--rm", "--name", name, "--network", "none",
+    assert cmd == ["docker", "run", "--rm", "--pull", "never", "--name", name, "--network", "none",
                    "-v", f"{export.resolve()}:/export:ro", "stmbench-grader:test",
                    "grade", "/export", "--scenario", P5, "--seed", "7"]
     assert kw["timeout"] == 30 * 60
@@ -713,6 +716,98 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
     monkeypatch.setattr(mod.subprocess, "run", no_docker)
     assert _pending(mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))).startswith(
         "grader fault: the grader could not be started")
+
+
+def _closed_export(tmp_path: Path) -> Path:
+    """An export written under ``umask 077``: only its owner can read the directory and its files."""
+    export = tmp_path / "closed"
+    _wait_export(export)
+    for n in ("session.json", "actions.jsonl", "digests.jsonl", "report.json"):
+        (export / n).chmod(0o600)
+    export.chmod(0o700)
+    return export
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_a_closed_export_is_mounted_as_an_open_copy_that_is_removed_afterwards(tmp_path, monkeypatch):
+    mod = _adapter()
+    monkeypatch.delenv(mod.CMD_ENV, raising=False)
+    export = _closed_export(tmp_path)
+    want = {n: (export / n).read_bytes() for n in ("session.json", "actions.jsonl", "digests.jsonl", "report.json")}
+    seen = []
+
+    def fake_run(cmd, **kw):
+        mount = Path(cmd[cmd.index("-v") + 1].split(":/export")[0])
+        seen.append(mount)
+        assert mount != export.resolve() and (mount.stat().st_mode & 0o777) == 0o755
+        assert sorted(p.name for p in mount.iterdir()) == sorted(want)
+        for n, data in want.items():
+            assert (mount / n).read_bytes() == data and ((mount / n).stat().st_mode & 0o777) == 0o644
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"score": 1.0, "note": "ok"}), stderr="")
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    assert mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path)) == (1.0, "ok")
+    assert not seen[0].exists()
+    assert (export.stat().st_mode & 0o777) == 0o700 and ((export / "actions.jsonl").stat().st_mode & 0o777) == 0o600
+
+    def failing(cmd, **kw):                                   # also when the grader fails
+        seen.append(Path(cmd[cmd.index("-v") + 1].split(":/export")[0]))
+        raise RuntimeError("boom")
+    monkeypatch.setattr(mod.subprocess, "run", failing)
+    assert _pending(mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))).startswith("grader fault:")
+    assert not seen[1].exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_an_export_that_others_can_read_is_mounted_as_it_is(tmp_path, monkeypatch):
+    mod = _adapter()
+    monkeypatch.delenv(mod.CMD_ENV, raising=False)
+    export = _closed_export(tmp_path)
+    export.chmod(0o755)
+    for n in ("session.json", "actions.jsonl", "digests.jsonl", "report.json"):
+        (export / n).chmod(0o644)
+    mounts = []
+
+    def fake_run(cmd, **kw):
+        mounts.append(cmd[cmd.index("-v") + 1])
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"score": 1.0, "note": "ok"}), stderr="")
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))
+    assert mounts == [f"{export.resolve()}:/export:ro"]
+    (export / "digests.jsonl").chmod(0o640)                   # one file closed: the copy
+    mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))
+    assert mounts[1] != mounts[0]
+
+
+def test_a_file_this_account_cannot_read_is_a_grader_fault_not_a_zero(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "export"
+    _wait_export(path)
+    real = Path.read_text
+
+    def read_text(self, *a, **kw):
+        if self.name == "digests.jsonl":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *a, **kw)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert cli_main(["grade", str(path), "--scenario", P4, "--seed", "0"]) == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and "digests.jsonl" in cap.err and "PermissionError" in cap.err and str(tmp_path) not in cap.err
+    # through the adapter: pending, with that text
+    mod = _adapter()
+    monkeypatch.setenv(mod.CMD_ENV, "stmbench-in-process")
+
+    def in_process(cmd, **kw):
+        code = cli_main(cmd[1:])
+        out = capsys.readouterr()
+        return subprocess.CompletedProcess(cmd, code, out.out, out.err)
+    monkeypatch.setattr(mod.subprocess, "run", in_process)
+    got = _pending(mod.grade_episode(str(path / "actions.jsonl"), _oracle(tmp_path, scenario=P4)))
+    assert got.startswith("grader fault: exit 2: grade: digests.jsonl")
+    # a missing file is still damage: score 0, exit 0
+    monkeypatch.setattr(Path, "read_text", real)
+    (path / "digests.jsonl").unlink()
+    (path / "actions.jsonl").unlink()
+    assert cli_main(["grade", str(path), "--scenario", P4, "--seed", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["score"] == 0.0
 
 
 def test_a_grader_that_times_out_is_pending_and_its_container_is_killed(tmp_path, monkeypatch):

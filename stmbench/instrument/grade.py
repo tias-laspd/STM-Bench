@@ -21,6 +21,7 @@ is repeated.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from stmsim.scenario import Scenario
@@ -61,12 +62,19 @@ def _load_scenario(scenario: Scenario | str | Path) -> Scenario:
 
 def _read(export_dir: str | Path) -> dict:
     """:func:`read_export`, with everything that makes a directory not an export an :class:`ExportDamaged`
-    (its ``reason`` names the damage without the path or the OS's text)."""
+    (its ``reason`` names the damage without the path or the OS's text). A file that is there but that
+    this account cannot read (permissions, an I/O error) is not damage: it says nothing about the
+    submission, so it is a plain :class:`ValueError` (the grader's or the deployment's problem)."""
     d = Path(export_dir)
     try:
         return read_export(d)
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+        raise ExportDamaged("an export file is missing", d) from None
     except OSError as exc:
-        raise ExportDamaged("an export file is missing or cannot be read", d) from None
+        # the file's name only: the directory is the host's business
+        name = Path(os.fsdecode(exc.filename)).name if exc.filename else "an export file"
+        raise ValueError(f"{_clip(name)} could not be read ({type(exc).__name__}): this account cannot read it, "
+                         f"so the export cannot be graded here") from None
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise ExportDamaged("an export file is not JSON in UTF-8", d) from None
     except (AttributeError, TypeError) as exc:                  # JSON, but not the shape an export has
@@ -190,11 +198,13 @@ def grade_export(export_dir: str | Path, scenario: Scenario | str | Path, seed: 
     saw, and they stay out of the result as unknown, not zero. Without it the replay's own grade
     stands and the divergence is reported beside it.
 
-    Two kinds of input that cannot be graded. A **damaged submission** (a file missing, not JSON,
+    Three kinds of input that cannot be graded. A **damaged submission** (a file missing, not JSON,
     not the shape of an export, a record missing or out of order, a log shorter than ``session.json``
     counts) raises :class:`~stmbench.instrument.export.ExportDamaged`, a :class:`ValueError` subclass:
     an export that cannot be verified is not a reproduction, so the grade command scores it 0
-    (:func:`damaged_result`, exit 0). A **mismatch of setup** raises a plain :class:`ValueError`
+    (:func:`damaged_result`, exit 0). A file that exists but that this account cannot read
+    (``PermissionError``, an I/O error) is not damage: a plain :class:`ValueError` (exit 2), like a
+    mismatch of setup. A **mismatch of setup** raises a plain :class:`ValueError`
     (exit 2, the grader's or the deployment's problem, which the OSWorld adapter reports as pending):
     the directory is an export of another scenario, or of another rules, API or export version. An
     export of another API version is a :class:`~stmbench.instrument.core.VersionError`, whose message

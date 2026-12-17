@@ -16,10 +16,20 @@ command prefix (``<python> -m stmbench.cli``, split like a shell would). Standar
 Two kinds of outcome. A grade that was made returns ``(score, note)``; an inconsistent replay or
 a failed claim is a real ``0.0``, and so is a damaged submission (the grader scores it 0 and exits 0: an
 export that cannot be verified is not a reproduction). A fault on the grading side (no Docker, no image, a timeout, a
-crash, a grader exit status other than 0, output that is not a result, no readable ``gt.json``)
+crash, a grader exit status other than 0 - an export file the grader's account cannot read is one - output that
+is not a result, no readable ``gt.json``)
 says nothing about the submission, so it returns ``{"score": 0.0, "pending": <reason>, "note":
 ...}``: the runner's scoring turns a ``pending`` detail into "no score, no verdict" rather than a
 zero. The adapter never raises.
+
+File modes. The container's user is not the host's: a host that wrote the export under ``umask 077``
+leaves files only its own account can read, and the grader would fail on them. In Docker mode an export
+whose directory lacks the "others" read and search bits (``0o005``) or one of whose four files
+(``session.json``, ``actions.jsonl``, ``digests.jsonl``, ``report.json``) lacks the "others" read bit
+(``0o004``) is therefore mounted as a temporary copy of those four files (directory 0755, files 0644),
+removed afterwards whatever happens; a readable export is mounted as it is, and the original's modes are
+never changed. With ``STMBENCH_GRADER_CMD`` the grader is the same account and nothing is copied. The
+image is never pulled (``--pull never``): a missing image is reported at once as a grader fault.
 
 The seed is on the host's command line while the grader runs (``--seed N``, also inside ``docker
 run``): anyone who can read the host's process list can see it, and only there. It is replaced by
@@ -32,7 +42,10 @@ import math
 import os
 import re
 import shlex
+import shutil
+import stat
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -54,6 +67,20 @@ def _scrub(text, seed: str | None) -> str:
 def _clip(x, seed: str | None = None) -> str:
     s = " ".join(_scrub(x, seed).split())
     return s if len(s) <= _CLIP else s[:_CLIP - 3] + "..."
+
+
+#: the files of an export the grader reads
+_EXPORT_FILES = ("session.json", "actions.jsonl", "digests.jsonl", "report.json")
+
+
+def _others_cannot_read(export_dir: Path) -> bool:
+    """Whether the export's directory or one of its files is closed to the container's user (POSIX modes)."""
+    if os.name != "posix":
+        return False                        # no mode bits to go by (and Docker Desktop mounts as it is)
+    if stat.S_IMODE(export_dir.stat().st_mode) & 0o005 != 0o005:
+        return True
+    return any(stat.S_IMODE((export_dir / n).stat().st_mode) & 0o004 == 0
+               for n in _EXPORT_FILES if (export_dir / n).exists())
 
 
 class _Fault(Exception):
@@ -92,13 +119,34 @@ def _grade(result_path: Path, gt: dict, seed: str) -> tuple[float, str]:
     scenario = str(gt["scenario"])
     prefix = os.environ.get(CMD_ENV, "").strip()
     container = None
-    if prefix:
-        cmd = [*shlex.split(prefix), "grade", str(export_dir), "--scenario", scenario, "--seed", seed]
-    else:
-        container = f"stmbench-grade-{uuid.uuid4().hex[:12]}"
-        cmd = ["docker", "run", "--rm", "--name", container, "--network", "none",
-               "-v", f"{export_dir}:/export:ro", str(gt["grader_image"]),
-               "grade", "/export", "--scenario", scenario, "--seed", seed]
+    scratch = None
+    try:
+        if prefix:
+            cmd = [*shlex.split(prefix), "grade", str(export_dir), "--scenario", scenario, "--seed", seed]
+        else:
+            container = f"stmbench-grade-{uuid.uuid4().hex[:12]}"
+            mount = export_dir
+            if _others_cannot_read(export_dir):
+                try:
+                    scratch = Path(tempfile.mkdtemp(prefix="stmbench-export-"))
+                    os.chmod(scratch, 0o755)
+                    for n in _EXPORT_FILES:
+                        if (export_dir / n).exists():
+                            shutil.copyfile(export_dir / n, scratch / n)
+                            os.chmod(scratch / n, 0o644)
+                except OSError as exc:      # this account cannot read it either: nothing to grade here
+                    raise _Fault(f"the export could not be copied for the grader: {_clip(exc, seed)}") from None
+                mount = scratch
+            cmd = ["docker", "run", "--rm", "--pull", "never", "--name", container, "--network", "none",
+                   "-v", f"{mount}:/export:ro", str(gt["grader_image"]),
+                   "grade", "/export", "--scenario", scenario, "--seed", seed]
+        return _run(cmd, container, seed)
+    finally:
+        if scratch is not None:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
+def _run(cmd: list[str], container: str | None, seed: str) -> tuple[float, str]:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=TIMEOUT_S)

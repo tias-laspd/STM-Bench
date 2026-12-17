@@ -41,11 +41,12 @@ READABLE_VERSIONS = (1, 2)
 
 
 class ExportDamaged(ValueError):
-    """The submission itself is damaged: a file missing or unreadable, not JSON, not the shape of an
+    """The submission itself is damaged: a file missing, not JSON, not the shape of an
     export, a record missing or out of order, a log shorter than ``session.json`` counts. An export
     that cannot be verified is not a reproduction, so the grade command scores it 0 (exit 0), unlike
-    a mismatch of setup (another scenario, rules, API or export version), which is a plain
-    :class:`ValueError` (exit 2: the grader's or the deployment's problem, not the agent's).
+    a mismatch of setup (another scenario, rules, API or export version) or a file that is there but
+    that the grader's account cannot read, which are errors (plain :class:`ValueError`, exit 2: the
+    grader's or the deployment's problem, not the agent's).
     ``reason`` is the text without the directory, safe to repeat in a result."""
 
     def __init__(self, reason: str, where=None):
@@ -157,8 +158,9 @@ def read_export(export_dir: str | Path) -> dict:
     """An export directory as a grader reads it: ``session``, ``records`` (the instrument's log,
     in order), ``digests``, and ``torn`` - True when the log's last line was cut off mid-write
     (it is left out). :class:`ExportDamaged` for anything else that is not a complete export (a
-    missing or unreadable file raises the underlying :class:`OSError` or :class:`json.JSONDecodeError`,
-    which the grader turns into :class:`ExportDamaged`); a plain :class:`ValueError` for an export
+    missing file raises the underlying :class:`OSError`, a file that is not JSON a :class:`json.JSONDecodeError`;
+    the grader turns the first into :class:`ExportDamaged`, or a plain :class:`ValueError` when the file is there
+    but unreadable by its account); a plain :class:`ValueError` for an export
     of a version this code does not read, which is a mismatch of setup."""
     d = Path(export_dir)
     session = json.loads((d / "session.json").read_text(encoding="utf-8"))
