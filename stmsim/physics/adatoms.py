@@ -56,11 +56,19 @@ CROWD_NEAR_M, CROWD_FACTOR = 0.6e-9, 0.8
 GONE_SHIFT_NM = 99.0
 
 
+#: relative slack on the quotient length / PATH_STEP_M before it is truncated. A move of a whole
+#: number of steps (2.0 nm = 40) would come out as 40 or 41 samples depending on the last bit of
+#: its end points (int(39.99999999999999) = 39, int(40.00000000000001) = 40); the sample count sizes
+#: the move trace's random draws, so one bit moved every later draw of the stream. 1e-6 of a
+#: step (0.05 fm) is far below anything an end point means and far above rounding error.
+PATH_STEP_TOL = 1e-6
+
+
 def path_points(length_m: float) -> int:
     """Samples of a drag path of ``length_m``: one per :data:`PATH_STEP_M`, and both ends. The
     move trace (:mod:`stmsim.physics.trace`) is drawn on this grid, so the sample a hop was
     decided at is the sample it shows at."""
-    return max(2, int(length_m / PATH_STEP_M) + 1)
+    return max(2, int(length_m / PATH_STEP_M + PATH_STEP_TOL) + 1)
 
 
 @dataclass(frozen=True)
