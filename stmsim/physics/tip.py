@@ -46,6 +46,12 @@ import numpy as np
 
 from .junction import FLAT, LDOSTemplate, kappa_per_m
 
+#: no apex is blunter than the wire it is cut or etched from. 0.25 mm is the diameter of the wire
+#: tips are commonly made of, so 125 µm is the radius of the whole wire's end. A bound, not a fit:
+#: crashes and deep pokes multiply the radius without limit, and a radius of millimetres asked the
+#: scan blur for a kernel of 124 GB. Below it every radius is what it always was.
+MAX_RADIUS_M = 125e-6
+
 
 @dataclass
 class Apex:
@@ -629,12 +635,12 @@ class Tip:
                     Apex(float(r.normal(0, 2e-9)), float(r.normal(0, 2e-9)),
                          float(-r.integers(0, 2)) * 0.2354e-9, float(r.uniform(0.3, 0.9)))
                     for _ in range(n - 1)]
-                self.radius_m = float(self.radius_m * r.uniform(0.8, 1.5))
+                self.radius_m = float(min(MAX_RADIUS_M, self.radius_m * r.uniform(0.8, 1.5)))
                 out = {"outcome": "reshaped_multi"}
                 self.anisotropise("reshaped_multi")
             else:
                 self.apexes = [Apex(0.0, 0.0, 0.0, 1.0)]
-                self.radius_m = float(self.radius_m * r.uniform(1.5, 3.0))
+                self.radius_m = float(min(MAX_RADIUS_M, self.radius_m * r.uniform(1.5, 3.0)))
                 out = {"outcome": "reshaped_blunt"}
                 self.anisotropise("reshaped_blunt")
             self.metastable = True
@@ -643,7 +649,7 @@ class Tip:
             self.flicker_rate_hz = 0.0
             out["dz_m"] = float(r.choice([-1, 1], p=[0.3, 0.7]) * r.uniform(20e-9, 50e-9))
         else:
-            self.radius_m = float(self.radius_m * r.uniform(2.0, 5.0))
+            self.radius_m = float(min(MAX_RADIUS_M, self.radius_m * r.uniform(2.0, 5.0)))
             self.apexes = [Apex(0.0, 0.0, 0.0, 1.0), Apex(float(r.normal(0, 3e-9)), float(r.normal(0, 3e-9)), -0.2354e-9, 0.7)]
             self.flicker_dz_m = float(r.uniform(*self.CRASH_FLICKER_DZ_M))   # over-envelope: a crash-like apex
             self.flicker_rate_hz = float(r.uniform(*self.CRASH_FLICKER_RATE_HZ))
@@ -668,7 +674,7 @@ class Tip:
         d = abs(depth_m)
         out: dict = {"depth_m": d}
         if self.is_qplus and abs(bias_v) > 0.05 and r.random() < 0.8:
-            self.radius_m = float(self.radius_m * r.uniform(1.5, 3.0))
+            self.radius_m = float(min(MAX_RADIUS_M, self.radius_m * r.uniform(1.5, 3.0)))
             self.apexes = [Apex(0.0, 0.0, 0.0, 1.0)] + [
                 Apex(float(r.normal(0, 2.5e-9)), float(r.normal(0, 2.5e-9)), -step_m, float(r.uniform(0.4, 0.9)))
                 for _ in range(int(r.integers(1, 3)))]
@@ -716,7 +722,7 @@ class Tip:
                     self.axis_ratio = float(min(1.0, self.axis_ratio + 0.2))
             else:
                 if r.random() < 0.35 * min(depth_nm / 2.0, 1.5):
-                    self.radius_m = float(self.radius_m * r.uniform(1.3, 2.5))
+                    self.radius_m = float(min(MAX_RADIUS_M, self.radius_m * r.uniform(1.3, 2.5)))
                 if r.random() < 0.25 * min(depth_nm / 2.0, 1.5) and self.n_apex < 4:
                     self.apexes.append(Apex(float(r.normal(0, 2e-9)), float(r.normal(0, 2e-9)), -step_m, float(r.uniform(0.3, 0.8))))
                 self.metastable = False
@@ -741,7 +747,7 @@ class Tip:
         separates a crashed tip's verify frame from a merely blunt one under a
         trace/retrace detector. The extra apexes' dz is quantised to whole steps."""
         r = self.rng
-        self.radius_m = float(self.radius_m * r.uniform(2.0, 6.0) * severity)
+        self.radius_m = float(min(MAX_RADIUS_M, self.radius_m * r.uniform(2.0, 6.0) * severity))
         self._refresh_apex(r)
         k = int(r.integers(1, 4))
         extra = []

@@ -41,6 +41,7 @@ from typing import Any
 
 import numpy as np
 from scipy import special
+from scipy.interpolate import CubicSpline
 
 from .junction import LDOSTemplate
 
@@ -75,6 +76,13 @@ def _struve0(z):
     if np.any(still):
         h[still] = special.struve(0, zb[still] - STRUVE_NUDGE)
     return h
+
+
+def _hankel0(z):
+    """``H0(1)(z)`` for real ``z > 0`` as ``J0 + i·Y0``: 3 times faster than ``special.hankel1``
+    (which goes through the complex-argument routine) and equal to it within 4e-15."""
+    return special.j0(z) + 1j * special.y0(z)
+
 
 # literature defaults; a scenario's ``hidden`` block draws around them per seed
 SURFACE_STATE_DEFAULTS: dict[str, dict[str, float]] = {
@@ -148,6 +156,9 @@ class SurfaceState:
     def __init__(self, params: SurfaceStateParams):
         self.p = params
         self._ss_fraction_cache: dict[int, float] = {}
+        # fine tables of the closed-form radial functions, for one bias at a time (see _radial)
+        self._tables: dict[tuple, CubicSpline] = {}
+        self._tables_bias: float | None = None
 
     # ── dispersion & lifetime ──
     def k_of_e(self, e_ev):
@@ -226,44 +237,39 @@ class SurfaceState:
         energies = np.atleast_1d(np.asarray(e_ev, float))
         pts = np.column_stack([np.asarray(x, float).ravel() * 1e9,
                                np.asarray(y, float).ravel() * 1e9])
-        rij = np.hypot(pos[:, None, 0] - pos[None, :, 0], pos[:, None, 1] - pos[None, :, 1])
-        np.fill_diagonal(rij, 0.0)
+        n_pts = len(points)
+        iu = np.triu_indices(n_pts, 1)
+        rij = np.hypot(pos[iu[0], 0] - pos[iu[1], 0], pos[iu[0], 1] - pos[iu[1], 1])   # the pairs once
         rho = np.hypot(pts[:, None, 0] - pos[None, :, 0], pts[:, None, 1] - pos[None, :, 1])
         rho = np.maximum(rho, self.p.r_min_m * 1e9)
         out = np.zeros((energies.size, pts.shape[0]))
-        eye = np.eye(len(points))
-        off = ~eye.astype(bool)
         big = pts.shape[0] >= self.TABLE_THRESHOLD
         for n, e in enumerate(energies):
             k = float(self.k_of_e(e))
             if k <= 0:
                 continue
             lphi = float(np.maximum(self.l_phi_nm(e), 1e-6))
-            H = np.zeros_like(rij, dtype=complex)
-            zz = k * rij[off]
-            H[off] = special.hankel1(0, zz) * np.exp(-rij[off] / lphi)
-            J = np.eye(len(points), dtype=complex)
-            J[off] = special.j0(k * rij[off]) * np.exp(-rij[off] / lphi)
-            M = np.eye(len(points), dtype=complex) - (cs[:, None] / 2.0) * H
+            H = np.zeros((n_pts, n_pts), dtype=complex)
+            H[iu] = _hankel0(k * rij) * np.exp(-rij / lphi)
+            H = H + H.T                                          # symmetric, zero on the diagonal
+            J = np.eye(n_pts) + H.real                            # J0(k r)·damp is the real part of H
+            M = np.eye(n_pts, dtype=complex) - (cs[:, None] / 2.0) * H
             if big:
                 # a frame is millions of (point, scatterer) pairs but each term depends only on
                 # the distance, so one table per scatterer replaces the Hankel calls entirely
                 h = np.empty(rho.shape, dtype=complex)
-                j = np.empty(rho.shape)
                 for c in range(rho.shape[1]):
                     col = rho[:, c]
                     grid = np.linspace(float(col.min()), float(col.max()), self.TABLE_POINTS)
-                    damp_g = np.exp(-grid / lphi)
-                    hg = special.hankel1(0, k * grid) * damp_g
+                    hg = _hankel0(k * grid) * np.exp(-grid / lphi)
                     h[:, c] = np.interp(col, grid, hg.real) + 1j * np.interp(col, grid, hg.imag)
-                    j[:, c] = np.interp(col, grid, special.j0(k * grid) * damp_g)
             else:
-                damp = np.exp(-rho * (1.0 / lphi))
-                h = special.hankel1(0, k * rho) * damp          # (n_pts, N)
-                j = special.j0(k * rho) * damp
+                h = _hankel0(k * rho) * np.exp(-rho * (1.0 / lphi))          # (n_pts, N)
+            j = h.real
             v = (cs[None, :] / 2.0) * np.linalg.solve(M.T, h.T).T
-            out[n] = 2.0 * np.real(np.einsum("pi,pi->p", v, j)) \
-                + np.real(np.einsum("pi,ij,pj->p", np.conj(v), J, v))
+            # Re(v* J v) for the real symmetric J, by matrix products (the three-operand einsum
+            # does not use BLAS)
+            out[n] = 2.0 * np.sum(v.real * j, axis=1) + np.sum((v.real @ J) * v.real + (v.imag @ J) * v.imag, axis=1)
         shape = np.shape(x)
         if energies.size == 1:
             return out[0].reshape(shape)
@@ -279,9 +285,25 @@ class SurfaceState:
     TABLE_THRESHOLD = 4000
     TABLE_POINTS = 4096
 
-    def _radial(self, dist, fn):
-        """``fn`` evaluated at every distance — through a 1-D table when there are many."""
+    #: a scan line (a few hundred points) is too short for the coarse table above, and its Struve and
+    #: Bessel calls were the cost of every line the frame's map did not serve (an apex more than 3 nm
+    #: outside the map, every row after an atom moved in mid-frame). From this many points a cubic
+    #: spline on a fine grid, kept between lines, replaces them.
+    FINE_TABLE_MIN = 256
+    FINE_STEP_NM = 0.0025          # the interference wavelength is above 1 nm: the spline is within 2e-11 of the function, relative to its largest value
+    #: the filler distance (1 m) of points with no edge within the cutoff, and anything else this far,
+    #: is evaluated directly: no table may stretch to it
+    FINE_TABLE_LIMIT_NM = 500.0
+
+    def _radial(self, dist, fn, key=None, lo_nm=0.0, bias_v=None):
+        """``fn`` evaluated at every distance — through a 1-D table when there are many.
+
+        With ``key`` (the function's own parameters; ``bias_v`` is the rest of what it depends on) a
+        batch of ``FINE_TABLE_MIN`` to ``TABLE_THRESHOLD`` distances goes through a fine spline
+        table that later calls reuse. ``lo_nm`` is the smallest distance the caller can ask for."""
         dist = np.asarray(dist, float)
+        if key is not None and self.FINE_TABLE_MIN <= dist.size < self.TABLE_THRESHOLD:
+            return self._fine(dist, fn, key, lo_nm, bias_v)
         if dist.size < self.TABLE_THRESHOLD:
             return fn(dist)
         lo, hi = float(np.min(dist)), float(np.max(dist))
@@ -289,6 +311,29 @@ class SurfaceState:
             return fn(dist)
         grid = np.linspace(lo, hi, self.TABLE_POINTS)
         return np.interp(dist, grid, fn(grid))
+
+    def _fine(self, dist, fn, key, lo_nm, bias_v):
+        near = (dist >= lo_nm) & (dist <= self.FINE_TABLE_LIMIT_NM)    # NaN is not near: it goes direct
+        if not np.any(near):
+            return fn(dist)
+        if bias_v != self._tables_bias:                  # each table is over a megabyte: one bias only
+            self._tables.clear()
+            self._tables_bias = bias_v
+        top = float(np.max(dist[near]))
+        table = self._tables.get(key)
+        if table is None or top > table.x[-1]:
+            hi = min(max(1.25 * top, self.p.cutoff_m * 1e9), self.FINE_TABLE_LIMIT_NM)
+            grid = np.linspace(lo_nm, hi, int(math.ceil((hi - lo_nm) / self.FINE_STEP_NM)) + 1)
+            values = fn(grid)
+            if not np.all(np.isfinite(values)):
+                return fn(dist)
+            table = self._tables[key] = CubicSpline(grid, values)
+        if np.all(near):
+            return table(dist)
+        out = np.empty(dist.shape)
+        out[near] = table(dist[near])
+        out[~near] = fn(dist[~near])
+        return out
 
     def line_modulation_integrated(self, d_m, bias_v: float, r: float, phi: float):
         k1, k2 = self._k_window(bias_v)
@@ -306,7 +351,7 @@ class SurfaceState:
                             + math.sin(phi) * special.struve(1, z)) / (2 * dd)
             return r * (F(k2) - F(k1)) / norm * np.exp(-2 * dd / lphi)
 
-        return self._radial(d_nm, whole)
+        return self._radial(d_nm, whole, ("line", r, phi), 1e-3, bias_v)
 
     def point_modulation_integrated(self, x, y, bias_v: float, points):
         k1, k2 = self._k_window(bias_v)
@@ -337,7 +382,7 @@ class SurfaceState:
                             + (abs(c) ** 2 / 4.0) * k2h * (j0 ** 2 + j1 ** 2 + y0 ** 2 + y1 ** 2))
                 return (F(k2) - F(k1)) / norm * np.exp(-2 * rr / lphi)
 
-            out = out + self._radial(r_nm, whole)
+            out = out + self._radial(r_nm, whole, ("point", s.delta, s.alpha), self.p.r_min_m * 1e9, bias_v)
         return out
 
     def ss_fraction(self, bias_v: float) -> float:

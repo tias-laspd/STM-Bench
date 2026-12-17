@@ -350,3 +350,144 @@ def test_scenarios_without_a_surface_state_never_reach_the_step_stretch(monkeypa
         inst.act("lockin", on=True, amplitude_mv=10.0)
         inst.act("scan", center_x_nm=0.0, center_y_nm=0.0, size_nm=20.0, pixels=48, line_time_s=0.1)
         inst.act("sts", v_start=-0.5, v_end=0.1, points=41, backward=False)
+
+
+# ── the corral's multiple scattering and the fine tables (speed, same numbers) ──
+
+def _old_multiple_scattering(ss, x, y, e_ev, points):
+    """A copy of the formula before it was sped up: ``hankel1`` on the full pair matrix, ``j0``
+    separately, a three-operand einsum."""
+    pos = np.array([[s.x, s.y] for s in points], float) * 1e9
+    cs = np.array([ss._c_of(s.delta, s.alpha) for s in points], complex)
+    energies = np.atleast_1d(np.asarray(e_ev, float))
+    pts = np.column_stack([np.asarray(x, float).ravel() * 1e9, np.asarray(y, float).ravel() * 1e9])
+    rij = np.hypot(pos[:, None, 0] - pos[None, :, 0], pos[:, None, 1] - pos[None, :, 1])
+    np.fill_diagonal(rij, 0.0)
+    rho = np.maximum(np.hypot(pts[:, None, 0] - pos[None, :, 0], pts[:, None, 1] - pos[None, :, 1]),
+                     ss.p.r_min_m * 1e9)
+    out = np.zeros((energies.size, pts.shape[0]))
+    off = ~np.eye(len(points), dtype=bool)
+    big = pts.shape[0] >= ss.TABLE_THRESHOLD
+    for n, e in enumerate(energies):
+        k = float(ss.k_of_e(e))
+        if k <= 0:
+            continue
+        lphi = float(np.maximum(ss.l_phi_nm(e), 1e-6))
+        H = np.zeros_like(rij, dtype=complex)
+        H[off] = special.hankel1(0, k * rij[off]) * np.exp(-rij[off] / lphi)
+        J = np.eye(len(points), dtype=complex)
+        J[off] = special.j0(k * rij[off]) * np.exp(-rij[off] / lphi)
+        M = np.eye(len(points), dtype=complex) - (cs[:, None] / 2.0) * H
+        if big:
+            h = np.empty(rho.shape, dtype=complex)
+            j = np.empty(rho.shape)
+            for c in range(rho.shape[1]):
+                col = rho[:, c]
+                grid = np.linspace(float(col.min()), float(col.max()), ss.TABLE_POINTS)
+                damp_g = np.exp(-grid / lphi)
+                hg = special.hankel1(0, k * grid) * damp_g
+                h[:, c] = np.interp(col, grid, hg.real) + 1j * np.interp(col, grid, hg.imag)
+                j[:, c] = np.interp(col, grid, special.j0(k * grid) * damp_g)
+        else:
+            damp = np.exp(-rho * (1.0 / lphi))
+            h = special.hankel1(0, k * rho) * damp
+            j = special.j0(k * rho) * damp
+        v = (cs[None, :] / 2.0) * np.linalg.solve(M.T, h.T).T
+        out[n] = 2.0 * np.real(np.einsum("pi,pi->p", v, j)) + np.real(np.einsum("pi,ij,pj->p", np.conj(v), J, v))
+    shape = np.shape(x)
+    return out[0].reshape(shape) if energies.size == 1 else out.reshape((energies.size,) + tuple(shape))
+
+
+def _ring(n=14, radius_nm=3.0):
+    ang = np.linspace(0.0, 2 * np.pi, n, endpoint=False)
+    return [PointScatterer(radius_nm * 1e-9 * math.cos(a), radius_nm * 1e-9 * math.sin(a), delta=1.2, alpha=0.4) for a in ang]
+
+
+@pytest.mark.parametrize("shape, energies", [((1,), np.linspace(-0.45, 0.4, 120)),     # one point, many energies
+                                              ((128,), np.array([-0.2, 0.0, 0.2])),     # a scan row
+                                              ((70, 70), np.array([0.05, 0.3]))])       # above TABLE_THRESHOLD: the tabulated branch
+def test_the_faster_multiple_scattering_is_the_old_one_to_rounding(shape, energies):
+    ss, pts = SurfaceState(CU), _ring()
+    x = np.linspace(-4e-9, 4e-9, int(np.prod(shape))).reshape(shape)
+    y = np.linspace(3e-9, -3.5e-9, int(np.prod(shape))).reshape(shape)
+    assert (x.size >= ss.TABLE_THRESHOLD) == (shape == (70, 70))
+    want = _old_multiple_scattering(ss, x, y, energies, pts)
+    got = ss._multiple_scattering(x, y, energies, pts)
+    assert got.shape == want.shape
+    assert np.max(np.abs(got - want)) <= 1e-10 * np.max(np.abs(want))
+
+
+def _direct_state():
+    """A state with the fine tables off: every row goes through the functions themselves."""
+    ss = SurfaceState(CU)
+    ss.FINE_TABLE_MIN = 10 ** 9
+    return ss
+
+
+@pytest.mark.parametrize("bias", [0.5, 0.05, -0.3])
+def test_rows_through_the_fine_table_match_the_direct_evaluation_with_far_fillers(bias):
+    rng = np.random.default_rng(4)
+    d = np.concatenate([rng.uniform(0.0, 12e-9, 260), np.full(40, 1.0), [0.0, 5e-12]])   # 1 m fillers and a hit on the edge
+    rng.shuffle(d)
+    pts = [PointScatterer(1e-9, 0.0, delta=1.2, alpha=0.45), PointScatterer(-2e-9, 1e-9, delta=0.7, alpha=0.2)]
+    x = rng.uniform(-6e-9, 6e-9, 300)
+    y = np.where(rng.random(300) < 0.2, 1.0, rng.uniform(-6e-9, 6e-9, 300))             # some filler distances too
+    fine, direct = SurfaceState(CU), _direct_state()
+    for _ in range(2):                                                                   # the second call reuses the tables
+        for r, phi in ((0.5, math.pi), (0.4, 2.6)):
+            a, b = fine.line_modulation_integrated(d, bias, r, phi), direct.line_modulation_integrated(d, bias, r, phi)
+            assert np.max(np.abs(a - b)) <= 1e-9 * np.max(np.abs(b))
+        a, b = fine.point_modulation_integrated(x, y, bias, pts), direct.point_modulation_integrated(x, y, bias, pts)
+        assert np.max(np.abs(a - b)) <= 1e-9 * np.max(np.abs(b))
+    assert fine._tables and not direct._tables
+    assert max(t.x[-1] for t in fine._tables.values()) <= SurfaceState.FINE_TABLE_LIMIT_NM    # none stretches to the filler
+
+
+def test_the_fine_tables_are_kept_for_one_bias_only_and_grow_when_a_line_reaches_further():
+    ss = SurfaceState(CU)
+    near, far = np.linspace(1e-9, 5e-9, 300), np.linspace(1e-9, 90e-9, 300)
+    ss.line_modulation_integrated(near, 0.3, 0.5, math.pi)
+    first = ss._tables[("line", 0.5, math.pi)]
+    assert first.x[-1] >= CU.cutoff_m * 1e9 and first.x[0] == 1e-3                       # at least the cutoff, from the smallest distance
+    ss.line_modulation_integrated(near, 0.3, 0.5, math.pi)
+    assert ss._tables[("line", 0.5, math.pi)] is first                                    # reused
+    ss.line_modulation_integrated(far, 0.3, 0.5, math.pi)
+    assert ss._tables[("line", 0.5, math.pi)].x[-1] >= 90.0                               # rebuilt longer
+    ss.line_modulation_integrated(near, 0.3, 0.4, math.pi)
+    ss.line_modulation_integrated(near, -0.2, 0.4, math.pi)                               # another bias: the others go
+    assert list(ss._tables) == [("line", 0.4, math.pi)] and ss._tables_bias == -0.2
+
+
+def test_short_rows_and_big_grids_never_touch_the_fine_tables():
+    ss = SurfaceState(CU)
+    ss.line_modulation_integrated(np.linspace(1e-9, 5e-9, 255), 0.3, 0.5, math.pi)
+    ss.line_modulation_integrated(np.linspace(1e-9, 5e-9, SurfaceState.TABLE_THRESHOLD), 0.3, 0.5, math.pi)
+    assert not ss._tables
+
+
+def test_a_frame_under_a_far_second_apex_is_the_same_frame_with_far_fewer_struve_points(monkeypatch):
+    from stmbench.instrument import core
+    from stmsim.physics.tip import Apex
+    calls = [0]
+    real = special.struve
+
+    def counting(v, z):
+        calls[0] += int(np.size(z))
+        return real(v, z)
+
+    def frame(fine):
+        monkeypatch.setattr(SurfaceState, "FINE_TABLE_MIN", 256 if fine else 10 ** 9)
+        inst = core.Instrument("P2_standing_waves_cu111", 21)
+        inst.world.tip.apexes = [Apex(0.0, 0.0, 0.0, 1.0), Apex(3.9e-9, 0.0, -0.04e-9, 0.8)]
+        calls[0] = 0
+        monkeypatch.setattr(special, "struve", counting)
+        r = inst.act("scan", center_x_nm=0.0, center_y_nm=0.0, size_nm=30.0, pixels=256, line_time_s=0.2)
+        monkeypatch.setattr(special, "struve", real)
+        return inst.frame_fingerprint(r["frame"]), calls[0]
+
+    want, n_direct = frame(False)
+    got, n_fine = frame(True)
+    assert set(want) == set(got)
+    for key in want:
+        assert core.compare_fingerprints(want[key], got[key])[0] == "rounding", key
+    assert n_fine * 5 <= n_direct, (n_fine, n_direct)
