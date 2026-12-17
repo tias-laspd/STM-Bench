@@ -404,7 +404,6 @@ def test_the_instruments_facts_are_an_observation_that_costs_no_time(tmp_path):
     info = sess.info()
     assert info["piezo_xy_range_nm"][0] > 0 and info["bias_range_v"] == [-10.0, 10.0] and info["material"] == "Cu(111)"
     assert "qplus" not in info and sess.status()["instrument_time_s"] == t0
-    sess.act("wait", {"seconds": 1.0})              # looks reach the export with the next action, not on their own
     recs = read_export(tmp_path / "run_export")["records"]
     assert [r["what"] for r in recs if r["kind"] == "observe"] == ["status", "info", "status"]
     qp = GuiSession("P5_sader_jarvis_qplus", 0, run_dir=tmp_path / "p5", export_dir=tmp_path / "p5_export").info()["qplus"]

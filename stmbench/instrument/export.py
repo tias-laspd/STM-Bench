@@ -10,9 +10,10 @@ nothing the agent may not see: no seed (the grader holds it), no truth, no verdi
 
 What is kept when. Every record that changes the instrument (an action, a refusal, a fault, a report,
 ``finish``) is fsynced as it is written. A look (``observe``: a status, a picture, a spectrum on screen)
-changes nothing and grading skips it, so it never waits for the disk: it is written, in order, with the
-next record of another kind. An episode that is stopped therefore loses at most the looks after its last
-action. A write that fails part-way is redone from the length each file had after the last complete
+changes nothing and grading skips it, so it is appended at once but never waits for the disk: the next
+record of another kind makes it durable, and only then does ``session.json`` count it. A machine that
+dies in between loses at most the looks after the last action, and never leaves a count above what the
+log holds. A write that fails part-way is redone from the length each file had after the last complete
 sync, so the retry repeats nothing.
 
 Version 2 adds ``"fp"`` to every digests line: per array, a coarse fingerprint
@@ -75,17 +76,19 @@ def _replace(path: Path, obj) -> None:
     os.replace(tmp, path)
 
 
-def _write_from(path: Path, offset: int, objs: list[dict]) -> int:
+def _write_from(path: Path, offset: int, objs: list[dict], durable: bool = True) -> int:
     """Write JSON lines to ``path`` from byte ``offset`` on (whatever a failed earlier attempt left past
-    it is cut off first), push them to the disk, and return the file's new length: a record written
-    is a record kept, and one written twice is not. Bytes, so that a newline is a newline on every OS."""
+    it is cut off first), wait until they are on the disk if ``durable``, and return the file's new
+    length: a record written is a record kept, and one written twice is not. Bytes, so that a newline is
+    a newline on every OS."""
     data = b"".join(json.dumps(o, default=_json_default, ensure_ascii=False).encode("utf-8") + b"\n" for o in objs)
     with path.open("r+b") as fh:
         fh.seek(offset)
         fh.truncate()
         fh.write(data)
         fh.flush()
-        os.fsync(fh.fileno())
+        if durable:
+            os.fsync(fh.fileno())
     return offset + len(data)
 
 
@@ -105,7 +108,7 @@ class ExportWriter:
             p = self.dir / name
             p.touch()
             _chmod(p, 0o644)
-        self._n = 0                       # records written, all of them, when the last sync completed
+        self._n = 0                       # records written when the last sync completed
         self._len = {"actions.jsonl": 0, "digests.jsonl": 0}      # and the length of each file then
         _replace(self.dir / "report.json", inst.sink.folded())
         self._write_session()
@@ -113,16 +116,21 @@ class ExportWriter:
     def sync(self) -> int:
         """Write what the instrument logged since the last call; returns how many records.
 
-        A look (``observe`` records only) writes nothing and returns 0: the disk is not waited for
-        on every picture. Those records go out, in order, with the next record of another kind.
+        Looks (``observe`` records only) are there for a reader at once, but the disk is not waited for
+        on every picture, and ``session.json`` counts them with the next record of another kind.
 
         A sync that fails part-way (a full disk, a read-only file system) is redone from the lengths
         the files had when the last sync completed, so a retry never repeats a record; the lengths
         and the count are committed together, after everything is written."""
         inst = self.inst
         new = inst.log[self._n:]
-        if all(r.get("kind") == "observe" for r in new):
+        if not new:
             return 0
+        lengths = dict(self._len)
+        if all(r.get("kind") == "observe" for r in new):
+            lengths["actions.jsonl"] = _write_from(self.dir / "actions.jsonl", lengths["actions.jsonl"], new, durable=False)
+            self._len, self._n = lengths, self._n + len(new)
+            return len(new)
         digests = []
         for rec in new:
             if rec.get("kind") != "act":
@@ -140,7 +148,6 @@ class ExportWriter:
                 digests.append({"i": rec["i"], "spectrum": res["trace"],
                                 "digest": inst.spectrum_digest(res["trace"]),
                                 "fp": inst.spectrum_fingerprint(res["trace"])})
-        lengths = dict(self._len)
         lengths["actions.jsonl"] = _write_from(self.dir / "actions.jsonl", lengths["actions.jsonl"], new)
         if digests:
             lengths["digests.jsonl"] = _write_from(self.dir / "digests.jsonl", lengths["digests.jsonl"], digests)

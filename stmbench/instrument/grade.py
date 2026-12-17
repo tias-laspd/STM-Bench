@@ -235,7 +235,8 @@ def grade_export(export_dir: str | Path, scenario: Scenario | str | Path, seed: 
     digests = export["digests"]
     left_out = 0
     if _is_int(counted) and counted < len(records):
-        left_out = len(records) - counted
+        # the looks after the last action are never counted (export.py) and say nothing to grade: not a word on them
+        left_out = sum(not (isinstance(r, dict) and r.get("kind") == "observe") for r in records[counted:])
         records = records[:counted]
         digests = [d for d in digests if not (isinstance(d, dict) and _is_int(d.get("i")) and d["i"] >= counted)]
 

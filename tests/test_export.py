@@ -149,7 +149,7 @@ def _bytes(path):
     return {n: (path / n).read_bytes() for n in FILES}
 
 
-def test_a_look_never_waits_for_the_disk_and_goes_out_with_the_next_record(tmp_path, monkeypatch):
+def test_a_look_is_written_at_once_without_waiting_for_the_disk(tmp_path, monkeypatch):
     inst = Instrument(P4, SEED)
     exp = ExportWriter(inst, tmp_path / "export")
     calls = _count_fsync(monkeypatch)
@@ -162,25 +162,35 @@ def test_a_look_never_waits_for_the_disk_and_goes_out_with_the_next_record(tmp_p
     inst.status()
     inst.frame(frame)
     inst.spectrum(spectrum)
-    assert exp.sync() == 0 and calls == [] and _bytes(tmp_path / "export") == before
+    assert exp.sync() == 3 and calls == [] and exp.sync() == 0
+    after = _bytes(tmp_path / "export")
+    assert {n for n in FILES if after[n] != before[n]} == {"actions.jsonl"}       # session.json does not count them yet
+    assert [r["kind"] for r in read_export(tmp_path / "export")["records"]][-3:] == ["observe"] * 3
     inst.act("wait", seconds=5.0)
-    assert exp.sync() == 4 and len(calls) == 1                    # the three looks, in order, and the wait
+    assert exp.sync() == 1 and len(calls) == 1
     got = read_export(tmp_path / "export")
     assert [r["kind"] for r in got["records"]][-4:] == ["observe", "observe", "observe", "act"]
     assert got["session"]["records"] == len(inst.log) and [r["i"] for r in got["records"]] == list(range(len(inst.log)))
 
 
-def test_looks_after_the_last_action_are_lost_when_the_episode_stops_and_grading_does_not_miss_them(tmp_path):
+def test_looks_after_the_last_action_are_in_the_log_and_change_nothing_in_the_grade(tmp_path):
+    """The count stays behind them, so a machine that loses them never leaves a count above the log (damage)."""
     from stmbench.instrument.grade import grade_export
     inst = Instrument(P4, SEED)
     exp = ExportWriter(inst, tmp_path / "export")
     inst.act("wait", seconds=5.0)
     exp.sync()
+    want = grade_export(tmp_path / "export", P4, SEED)
+    kept = (tmp_path / "export" / "actions.jsonl").read_bytes()
+    inst.status()
+    exp.sync()
     inst.status()
     exp.sync()
     got = read_export(tmp_path / "export")
-    assert [r["kind"] for r in got["records"]] == ["act"] and got["session"]["records"] == 1
-    assert grade_export(tmp_path / "export", P4, SEED)["replay"]["consistent"] is True
+    assert [r["kind"] for r in got["records"]] == ["act", "observe", "observe"] and got["session"]["records"] == 1
+    assert want["replay"]["consistent"] is True and grade_export(tmp_path / "export", P4, SEED) == want
+    (tmp_path / "export" / "actions.jsonl").write_bytes(kept)     # the machine died before they were on the disk
+    assert grade_export(tmp_path / "export", P4, SEED) == want
 
 
 def test_a_failed_write_is_redone_not_repeated(tmp_path, monkeypatch):
