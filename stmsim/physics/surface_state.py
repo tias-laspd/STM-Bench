@@ -231,7 +231,16 @@ class SurfaceState:
         return out
 
     def _multiple_scattering(self, x, y, e_ev, points):
-        """Angle-averaged ⟨|ψ|²⟩ − 1 for N scatterers, one N×N solve per energy."""
+        """Angle-averaged ⟨|ψ|²⟩ − 1 for N scatterers, one N×N solve per energy.
+
+        Defects at the very same point are one scatterer. A pulse above 6 V leaves its crater and the
+        material it moved at one point; the pair matrix has no value for a pair at distance 0, and every
+        spectrum and dI/dV map within the cutoff of such a pulse came back empty (NaN), or the solve
+        failed on a singular matrix."""
+        one_each: dict[tuple[float, float], PointScatterer] = {}
+        for s in points:
+            one_each.setdefault((s.x, s.y), s)
+        points = list(one_each.values())
         pos = np.array([[s.x, s.y] for s in points], float) * 1e9        # nm
         cs = np.array([self._c_of(s.delta, s.alpha) for s in points], complex)
         energies = np.atleast_1d(np.asarray(e_ev, float))

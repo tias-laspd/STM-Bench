@@ -417,6 +417,33 @@ def test_the_faster_multiple_scattering_is_the_old_one_to_rounding(shape, energi
     assert np.max(np.abs(got - want)) <= 1e-10 * np.max(np.abs(want))
 
 
+def test_two_defects_at_one_point_scatter_as_one():
+    """One pulse leaves two features at one point. The pair has no distance, so the pair matrix was NaN and the
+    whole modulation with it."""
+    ss, ring = SurfaceState(CU), _ring()
+    crater = PointScatterer(9e-9, 1e-9, math.pi / 2, 0.30, kind="crater")
+    x, y, e = np.linspace(-2e-9, 2e-9, 7), np.zeros(7), np.linspace(-0.4, 0.4, 5)
+    want = ss.point_modulation(x, y, e, [*ring, crater], multiple=True)
+    got = ss.point_modulation(x, y, e, [*ring, crater, crater], multiple=True)
+    assert np.all(np.isfinite(want)) and np.array_equal(got, want)
+
+
+@pytest.mark.parametrize("scenario", ["P3_corral_cu111", "P3_corral_repair_cu111"])
+def test_a_spectrum_and_a_map_after_strong_pulses_nearby_are_not_empty(scenario):
+    from stmbench.instrument import core
+    inst = core.Instrument(scenario, 3)
+    for _ in range(3):                       # one pulse emptied every spectrum; three could end it in a singular matrix
+        inst.act("pulse", bias_v=8.0, width_ms=100.0, z_hold=True)
+    features = [(f.x, f.y) for f in inst.world.surface.site.features]
+    assert len(set(features)) < len(features)                                             # the case this is about
+    spec = inst.spectra[inst.act("sts", v_start=-0.4, v_end=0.4, points=32)["spectrum"]]
+    assert np.all(np.isfinite(spec["i"])) and np.all(np.isfinite(spec["didv"]))
+    inst.act("set_bias", bias_v=0.05)
+    inst.act("lockin", on=True, amplitude_mv=10.0)
+    r = inst.act("scan", center_x_nm=0.0, center_y_nm=0.0, size_nm=10.0, pixels=24, line_time_s=0.1)
+    assert np.all(np.isfinite(inst.frames[r["frame"]].didv_fwd))
+
+
 def _direct_state():
     """A state with the fine tables off: every row goes through the functions themselves."""
     ss = SurfaceState(CU)
