@@ -94,7 +94,8 @@ def cmd_verify(a) -> int:
 def cmd_grade(a) -> int:
     """Grade an exported episode by replaying it with the scenario and seed this host holds
     (stmbench.instrument.grade): 0 when graded, 2 when the setup does not match (another scenario,
-    rules, API or export version). A damaged export is graded too: it scores 0, exit 0."""
+    rules, API or export version) or an export file that this account cannot read. A damaged export
+    (a file missing, not JSON, not an export) is graded too: it scores 0, exit 0."""
     from .instrument.export import ExportDamaged
     from .instrument.grade import damaged_result, grade_export
 

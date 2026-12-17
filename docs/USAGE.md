@@ -733,9 +733,11 @@ per-claim detail. The exit status is 0 when graded and 2 when the setup does not
 scenario, or another rules, API or export version (the reason is on stderr, and an export of another API
 version is told that it needs the code of its own version): a wrong pairing is an error, never a score.
 A **damaged submission** is graded too, and scores 0 with exit 0: `session.json` counting more records than
-the log holds, a record missing or out of order, a missing or unreadable file, a file that is not JSON, a
+the log holds, a record missing or out of order, a missing file, a file that is not JSON, a
 directory that is not an export. The result then has `replay.consistent` false, `replay.damaged` naming the
 damage (no path), the describing numbers `null` and the note `the export is damaged: <why>; scored 0`.
+A file that exists but that the grader's account cannot read (permissions, an I/O error) is not damage:
+exit 2, with the file's name and the error class on stderr.
 
 `deploy/osworld/` holds the adapter OSWorld-Science's `module_metric` calls on the host, the
 grader's Docker image and the notes on wiring them up (`deploy/osworld/README.md`).

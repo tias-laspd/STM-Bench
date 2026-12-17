@@ -92,13 +92,13 @@ def driver_from_actions(actions: list[dict], episode: dict | None) -> dict:
             sim0 = t0 + float(rec.get("t0_s") or 0.0)
             sim1 = t0 + float(rec.get("t1_s") or rec.get("t0_s") or 0.0)
             ok = True
-        elif kind in ("report", "diagnosis", "refused", "finish"):
+        elif kind in ("report", "diagnosis", "refused", "fault", "finish"):
             name = {"report": "report_result", "diagnosis": "report_tip_state",
                     "finish": "finish"}.get(kind, str(rec.get("name") or ""))
-            params = dict(rec.get("args") or {})
+            params = dict(rec.get("args") or rec.get("params") or {})
             sim0 = sim1 = t0 + float(rec.get("t_s") or 0.0)
             preview = str(rec.get("error") or "")
-            ok = kind != "refused"
+            ok = kind not in ("refused", "fault")             # a fault: the instrument itself died in the call
         else:
             continue
         cid = f"a{rec.get('i')}"

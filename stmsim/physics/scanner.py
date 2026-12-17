@@ -47,6 +47,48 @@ LOCKIN_STREAM = 0x11D1D1
 MIN_BLUR_SIGMA_PX = 0.3
 
 
+#: the widest blur kernel (half-width, px) built at full resolution. A crashed or blunted tip can ask
+#: for a blur thousands of pixels wide, whose kernel and padded image would need gigabytes (a
+#: 124 GB request was seen); beyond this a coarse-cell version is used. Below it nothing changes.
+MAX_BLUR_RADIUS_PX = 1024
+
+#: the coarse blur's kernel has this many cells on each side of its centre
+BLUR_CELLS = 128
+
+
+def _cell_means(a: np.ndarray, f: int, lo: int, k: int) -> np.ndarray:
+    """Means along axis 0 of ``a``, its edge rows repeated for ever, over ``k`` cells of ``f`` rows
+    starting at row ``lo``. Closed form through cumulative sums, so the padding is never built."""
+    n = a.shape[0]
+    t = lo + f * np.arange(k + 1)
+    c = np.vstack([np.zeros((1, a.shape[1])), np.cumsum(a, axis=0)])
+    total = c[np.clip(t, 0, n)] + np.minimum(t, 0)[:, None] * a[0] + np.maximum(t - n, 0)[:, None] * a[-1]
+    return np.diff(total, axis=0) / f
+
+
+def _blur_in_cells(a: np.ndarray, lam: np.ndarray, vec: np.ndarray, truncate: float) -> np.ndarray:
+    """The same Gaussian on cells of ``f × f`` pixels (``f`` so that the kernel spans
+    :data:`BLUR_CELLS` cells), linearly interpolated back to the pixel centres. Such a blur is
+    smooth over many pixels, so the coarse grid costs about 0.02 pm on 100-200 pm of relief
+    (tests/test_tip_physics.py) and the cost no longer grows with the width."""
+    f = int(math.ceil(truncate * math.sqrt(float(lam[-1])) / BLUR_CELLS))
+    inv = (vec / np.maximum(lam / f ** 2, MIN_BLUR_SIGMA_PX ** 2)) @ vec.T
+    rr, cc = np.mgrid[-BLUR_CELLS:BLUR_CELLS + 1, -BLUR_CELLS:BLUR_CELLS + 1]
+    kernel = np.exp(-0.5 * (inv[0, 0] * rr * rr + 2.0 * inv[0, 1] * rr * cc + inv[1, 1] * cc * cc))
+    kernel /= kernel.sum()
+    lo = -(BLUR_CELLS + 1) * f
+    kr, kc = (math.ceil(n / f) + 2 * BLUR_CELLS + 2 for n in a.shape)
+    ref = float(a.mean())                       # cumulative sums of a small remainder keep their digits
+    cells = _cell_means(_cell_means(a - ref, f, lo, kr).T, f, lo, kc).T
+    b = signal.fftconvolve(cells, kernel, mode="valid")
+    # pixel centres in cell units; the first kept cell lies before the frame
+    at = lambda n, m: ((np.arange(n) + 0.5) / f + 0.5, np.arange(m))
+    r, ir = at(a.shape[0], b.shape[0])
+    c, ic = at(a.shape[1], b.shape[1])
+    b = np.stack([np.interp(r, ir, b[:, j]) for j in range(b.shape[1])], axis=1)
+    return ref + np.stack([np.interp(c, ic, row) for row in b])
+
+
 def gaussian_blur_cov(a: np.ndarray, cov: np.ndarray, truncate: float = 4.0) -> np.ndarray:
     """Blur ``a`` (rows × columns) with a Gaussian of covariance ``cov`` (2×2, in px², ordered
     row, column), edges replicated as :func:`scipy.ndimage.gaussian_filter` does in its
@@ -61,6 +103,8 @@ def gaussian_blur_cov(a: np.ndarray, cov: np.ndarray, truncate: float = 4.0) -> 
         return a
     lam = np.maximum(lam, MIN_BLUR_SIGMA_PX ** 2)
     radius = int(math.ceil(truncate * math.sqrt(float(lam[-1]))))
+    if radius > MAX_BLUR_RADIUS_PX:
+        return _blur_in_cells(a, lam, vec, truncate)
     inv = (vec / lam) @ vec.T                                    # Σ⁻¹
     rr, cc = np.mgrid[-radius:radius + 1, -radius:radius + 1]
     kernel = np.exp(-0.5 * (inv[0, 0] * rr * rr + 2.0 * inv[0, 1] * rr * cc + inv[1, 1] * cc * cc))
@@ -396,7 +440,13 @@ class Renderer:
             s_b_rows = gaussian_blur_cov(s_b_rows, cov)
         else:
             sig = (sigma_tip_y_px if sigma_tip_y_px > 0.3 else 0.0, sigma_fast_px if sigma_fast_px > 0.3 else 0.0)
-            if sig[0] > 0.0 or sig[1] > 0.0:
+            if 4.0 * max(sig) > MAX_BLUR_RADIUS_PX:
+                # a blur this wide through gaussian_filter costs time and memory without bound;
+                # the same Gaussian as a diagonal covariance (row, column) takes the bounded path
+                round_cov = np.diag([max(s, MIN_BLUR_SIGMA_PX) ** 2 for s in sig])
+                s_f_rows = gaussian_blur_cov(s_f_rows, round_cov)
+                s_b_rows = gaussian_blur_cov(s_b_rows, round_cov)
+            elif sig[0] > 0.0 or sig[1] > 0.0:
                 s_f_rows = ndimage.gaussian_filter(s_f_rows, sig, mode="nearest")
                 s_b_rows = ndimage.gaussian_filter(s_b_rows, sig, mode="nearest")
         # Pass 2 — the feedback loop follows each line in acquisition order; channels and noise

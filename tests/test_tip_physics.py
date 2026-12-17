@@ -10,16 +10,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 import yaml
-from scipy import ndimage
+from scipy import ndimage, signal
 
 from stmbench.instrument import Instrument
+from stmsim.physics import scanner
 from stmsim.physics.adatoms import AdatomParams
 from stmsim.physics.clock import VirtualClock
 from stmsim.physics.junction import gap_for_current
 from stmsim.physics.rig import RigProfile
 from stmsim.physics.scanner import SIG_Z, gaussian_blur_cov
 from stmsim.physics.switches import PhysicsSwitches
-from stmsim.physics.tip import Apex, Tip
+from stmsim.physics.tip import MAX_RADIUS_M, Apex, Tip
 from stmsim.physics.world import World
 from stmsim.scenario import Scenario, resolve_hidden
 
@@ -528,6 +529,62 @@ def test_the_blur_with_a_diagonal_covariance_is_the_separable_one():
     assert gaussian_blur_cov(a, np.diag([0.05, 0.05])) is a              # no width the grid can show
 
 
+def _step_relief(n=96):
+    yy, xx = np.mgrid[0:n, 0:n]
+    return 1e-9 + 235e-12 * (xx + 0.4 * yy > 70) + 40e-12 * np.exp(-((xx - 30) ** 2 + (yy - 60) ** 2) / 80.0)
+
+
+def _old_blur(a, cov, truncate=4.0):
+    """A copy of the formula before the kernel was bounded (the full kernel and the padded image)."""
+    lam, vec = np.linalg.eigh(0.5 * (cov + cov.T))
+    lam = np.maximum(lam, scanner.MIN_BLUR_SIGMA_PX ** 2)
+    radius = int(math.ceil(truncate * math.sqrt(float(lam[-1]))))
+    inv = (vec / lam) @ vec.T
+    rr, cc = np.mgrid[-radius:radius + 1, -radius:radius + 1]
+    kernel = np.exp(-0.5 * (inv[0, 0] * rr * rr + 2.0 * inv[0, 1] * rr * cc + inv[1, 1] * cc * cc))
+    kernel /= kernel.sum()
+    return signal.fftconvolve(np.pad(a, radius, mode="edge"), kernel, mode="valid")
+
+
+def _cov(sigma, ratio, angle):
+    c, s = math.cos(angle), math.sin(angle)
+    rot = np.array([[c, -s], [s, c]])
+    return rot @ np.diag([sigma ** 2, (ratio * sigma) ** 2]) @ rot.T
+
+
+@pytest.mark.parametrize("sigma, ratio, angle", [(40.0, 0.5, 0.6), (40.0, 1.0, 0.0), (60.0, 0.3, 1.1), (35.0, 0.7, 2.6)])
+def test_the_coarse_cell_blur_follows_the_full_kernel_and_agrees_at_the_limit(monkeypatch, sigma, ratio, angle):
+    a, cov = _step_relief(), _cov(sigma, ratio, angle)
+    want = _old_blur(a, cov)
+    monkeypatch.setattr(scanner, "MAX_BLUR_RADIUS_PX", 40)               # so that the full kernel stays cheap
+    monkeypatch.setattr(scanner, "BLUR_CELLS", 64)
+    got = gaussian_blur_cov(a, cov)
+    assert got.shape == a.shape and np.all(np.isfinite(got))
+    assert np.max(np.abs(got - want)) < 1e-3 * np.ptp(a)
+    monkeypatch.setattr(scanner, "MAX_BLUR_RADIUS_PX", math.ceil(4.0 * sigma))   # the same width at the limit: the full kernel
+    assert np.array_equal(gaussian_blur_cov(a, cov), want)
+
+
+def test_below_the_limit_the_blur_is_the_old_one_bit_for_bit():
+    a = _step_relief()
+    for cov in (_cov(6.0, 0.5, 0.6), np.diag([4.0, 25.0])):
+        assert np.array_equal(gaussian_blur_cov(a, cov), _old_blur(a, cov))
+
+
+def test_a_blur_thousands_of_pixels_wide_stays_in_memory_and_in_range():
+    import tracemalloc
+    a = _step_relief(128)
+    tracemalloc.start()
+    try:
+        got = gaussian_blur_cov(a, _cov(7000.0, 0.7, 0.3))
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 64e6
+    assert got.shape == a.shape and np.all(np.isfinite(got))
+    assert a.min() - 1e-15 <= got.min() and got.max() <= a.max() + 1e-15     # an average of the relief
+
+
 def test_a_round_tip_is_untouched_by_the_switch_and_an_elliptical_one_by_its_absence(tmp_path):
     def frame_of(name, ratio, **switches):
         w, (x, y) = _atom_world(tmp_path / name, **switches)         # a fresh world each: the noise is its own
@@ -896,3 +953,59 @@ def test_the_world_selects_the_range_by_its_panel_index_as_before(tmp_path, na, 
     assert inst.world.preamp.gain_index == idx
     assert inst.world.preamp.full_scale_a == 10.0 / (10.0 ** (6 + idx))
     assert inst.status()["current_full_scale_na"] == pytest.approx(na)
+
+
+# ── the radius is bounded by the wire ────────────────────────────────────────
+
+def test_a_tip_crashed_again_and_again_stays_within_its_wire():
+    t = Tip(rng=np.random.default_rng(3))
+    for i in range(20):
+        t.crash(float(i), 1.0)
+        assert t.radius_m <= MAX_RADIUS_M
+    assert t.radius_m == MAX_RADIUS_M                          # and it did get there: 4^20 is far above the bound
+
+
+def test_below_the_bound_the_radius_is_the_old_product_bit_for_bit():
+    t = Tip(rng=np.random.default_rng(7))
+    want = float(t.radius_m * np.random.default_rng(7).uniform(2.0, 6.0) * 1.5)
+    t.crash(0.0, 1.5)
+    assert t.radius_m == want
+
+
+@pytest.mark.parametrize("call", ["pulse_multi", "pulse_blunt", "pulse_destroyed", "ring_up", "deep_poke"])
+def test_every_route_that_enlarges_the_radius_is_bounded(call):
+    reached = False
+    for seed in range(60):
+        t = Tip(rng=np.random.default_rng(seed), form="qplus" if call == "ring_up" else "etched")
+        t.radius_m = MAX_RADIUS_M * 0.99
+        if call == "ring_up":
+            t.poke(0.0, 0.1e-9, 0.1)
+        elif call == "deep_poke":
+            t.poke(0.0, 6e-9, 0.1)
+        else:
+            t.pulse(0.0, 12.0 if call == "pulse_destroyed" else 5.0, 0.05)
+        assert t.radius_m <= MAX_RADIUS_M
+        reached |= t.radius_m == MAX_RADIUS_M
+    assert reached                                             # the route does enlarge it, and the bound held it
+
+
+def test_a_wrecked_tip_scans_a_small_frame_in_bounded_memory_and_through_the_coarse_blur(tmp_path, monkeypatch):
+    import tracemalloc
+    inst = _inst(tmp_path, scenario="P3_corral_cu111")
+    for i in range(20):
+        inst.world.tip.crash(float(i), 1.0)
+    assert inst.world.tip.radius_m == MAX_RADIUS_M
+    calls = []
+    real = scanner.gaussian_blur_cov
+    monkeypatch.setattr(scanner, "gaussian_blur_cov", lambda *a, **k: calls.append(1) or real(*a, **k))
+    tracemalloc.start()
+    try:
+        r = inst.act("scan", center_x_nm=0.0, center_y_nm=0.0, size_nm=0.5, pixels=64, line_time_s=0.05)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    f = inst.frames[r["frame"]]
+    assert calls                                               # its blur is wider than the full kernel allows
+    assert peak < 300e6
+    for arr in (f.z_fwd, f.z_bwd, f.i_fwd, f.i_bwd):
+        assert np.all(np.isfinite(arr))

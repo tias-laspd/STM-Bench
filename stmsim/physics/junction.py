@@ -231,6 +231,8 @@ def iv_curve(vs: np.ndarray, gap_m: float, phi_ev: float, rho_s: LDOSTemplate = 
     k = kappa_per_m(phi_ev)
     out = np.empty_like(vs)
     t0 = math.exp(-2.0 * k * gap_m)
+    if t0 == 0.0:                            # beyond about 34 nm: no current (0 ** a negative power below is not a number)
+        return np.zeros_like(vs)
     for i, v in enumerate(vs):
         if abs(v) < 1e-6:
             out[i] = 0.0

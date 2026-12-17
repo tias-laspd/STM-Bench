@@ -12,7 +12,7 @@ virtual machine                                   host
 console (its own account) writes the export       runner: result = 4 x vm_file  ->  <submission>/export/
   session.json   actions.jsonl                    evaluator module_metric
   digests.jsonl  report.json                        -> stm_metric.grade_episode(<submission>/export/actions.jsonl, rules)
-                                                    -> docker run --rm --network none -v <export>:/export:ro \
+                                                    -> docker run --rm --pull never --network none -v <export>:/export:ro \
                                                          stmbench-grader:<tag> grade /export --scenario <id> --seed <n>
                                                     <- JSON: score, note, ...        returns (score, note)
 ```
@@ -53,9 +53,21 @@ Private tree, `data/<domain>/private/reference_private/<task_id>/` (never enters
   requires only Python 3.11 and brings its own dependencies, while STM-Bench needs Python 3.13
   and numpy 2. It never raises. A grade that was made is `(score, note)` (an inconsistent replay is a real
   `0.0`, and so is a damaged submission: the grader scores it 0 and exits 0). A fault on the grading side (no Docker or image, a start failure, a timeout of 30 minutes with
-  `docker kill`, a grader exit status other than 0, output that is not a result, no readable `gt.json`) says
+  `docker kill`, a grader exit status other than 0, output that is not a result, no readable `gt.json`, an
+  export file the grader's account cannot read) says
   nothing about the submission and returns `{"score": 0.0, "pending": <reason>, "note": <reason>}`: the runner's
   scoring (`evaluators/score.py`) turns a `pending` detail into no score and no verdict instead of a zero.
+  `docker run` has `--pull never`: a grader image that is not on the host is reported at once as pending
+  instead of Docker trying a registry until the timeout. The container's user is not the host's, so an export
+  written under `umask 077` is not readable in it. When the export's directory lacks the "others" read and search
+  bits, or one of its four files (`session.json`, `actions.jsonl`, `digests.jsonl`, `report.json`) the "others"
+  read bit, the adapter mounts a temporary copy of those files (directory 0755, files 0644) instead, made beside the
+  export, and removes it
+  afterwards whatever happens; a readable export is mounted as it is and the original's modes are never changed.
+  A grader that calls an export file missing while the host has them all (a Docker daemon that does not see the host's
+  files mounts an empty directory) is a fault on the grading side too; graders built before 2026-12-17 say the
+  same of a file they cannot read, so a new adapter beside an old image reports that as pending as well.
+  With `STMBENCH_GRADER_CMD` the grader runs as the same account and nothing is copied.
 - The seed is visible on the host's command line while the grader runs (`--seed N`, also inside `docker run`),
   and only there: the adapter replaces it by `<seed>` in everything it returns. A way to keep it off the command
   line, not built: mount `gt.json` read-only into the container and give `grade` a `--gt` option that reads the
@@ -110,7 +122,11 @@ P5). A wrong scenario, or another rules, API or export version, is a mismatch of
 2), not a score, which the adapter reports as pending. A damaged export (a file missing, not JSON, a record
 missing or out of order, `session.json` counting more records than the log holds) is the submission's
 fault: `grade` prints a result with score 0, `replay.consistent` false and `replay.damaged` naming the damage,
-and exits 0. Rule: damaged submission -> 0; mismatch of setup or grader fault -> pending. The result carries no seed, truth or per-claim detail.
+and exits 0. A file that is there but that the grader's account cannot read (permissions, an I/O error) is
+not damage: exit 2, pending, with the file's name and the error class. So is an export that holds a `fault`
+record: the instrument itself failed during a call (a `MemoryError` in the renderer, say), which says nothing
+about the agent, and the episode has to be run again (the record is written with the error's class only; the
+API and export versions stay 2). Rule: damaged submission -> 0; mismatch of setup or grader fault -> pending. The result carries no seed, truth or per-claim detail.
 
 Bit-identity needs the same code and numerics on both sides: the same STM-Bench commit, Python
 3.13, and numpy, scipy and PyYAML at the versions in `grader/requirements.txt` (the machine's

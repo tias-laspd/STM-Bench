@@ -8,6 +8,14 @@ directory's ``actions.jsonl`` holds - appended as they happen, so an episode tha
 hashes and fingerprints of what was measured, so a replay elsewhere can show that it measured the same. It holds
 nothing the agent may not see: no seed (the grader holds it), no truth, no verdict.
 
+What is kept when. Every record that changes the instrument (an action, a refusal, a fault, a report,
+``finish``) is fsynced as it is written. A look (``observe``: a status, a picture, a spectrum on screen)
+changes nothing and grading skips it, so it is appended at once but never waits for the disk: the next
+record of another kind makes it durable, and only then does ``session.json`` count it. A machine that
+dies in between loses at most the looks after the last action, and never leaves a count above what the
+log holds. A write that fails part-way is redone from the length each file had after the last complete
+sync, so the retry repeats nothing.
+
 Version 2 adds ``"fp"`` to every digests line: per array, a coarse fingerprint
 (:func:`~stmbench.instrument.core.array_fingerprint`: shape, non-finite mask, min, max, mean, std
 and block means). Equal hashes remain the first, exact test; when they differ, the grader compares
@@ -41,11 +49,12 @@ READABLE_VERSIONS = (1, 2)
 
 
 class ExportDamaged(ValueError):
-    """The submission itself is damaged: a file missing or unreadable, not JSON, not the shape of an
+    """The submission itself is damaged: a file missing, not JSON, not the shape of an
     export, a record missing or out of order, a log shorter than ``session.json`` counts. An export
     that cannot be verified is not a reproduction, so the grade command scores it 0 (exit 0), unlike
-    a mismatch of setup (another scenario, rules, API or export version), which is a plain
-    :class:`ValueError` (exit 2: the grader's or the deployment's problem, not the agent's).
+    a mismatch of setup (another scenario, rules, API or export version) or a file that is there but
+    that the grader's account cannot read, which are errors (plain :class:`ValueError`, exit 2: the
+    grader's or the deployment's problem, not the agent's).
     ``reason`` is the text without the directory, safe to repeat in a result."""
 
     def __init__(self, reason: str, where=None):
@@ -67,15 +76,20 @@ def _replace(path: Path, obj) -> None:
     os.replace(tmp, path)
 
 
-def _append(path: Path, objs: list[dict]) -> None:
-    """Append JSON lines and push them to the disk: a record written is a record kept."""
-    if not objs:
-        return
-    with path.open("a", encoding="utf-8") as fh:
-        for o in objs:
-            fh.write(json.dumps(o, default=_json_default, ensure_ascii=False) + "\n")
+def _write_from(path: Path, offset: int, objs: list[dict], durable: bool = True) -> int:
+    """Write JSON lines to ``path`` from byte ``offset`` on (whatever a failed earlier attempt left past
+    it is cut off first), wait until they are on the disk if ``durable``, and return the file's new
+    length: a record written is a record kept, and one written twice is not. Bytes, so that a newline is
+    a newline on every OS."""
+    data = b"".join(json.dumps(o, default=_json_default, ensure_ascii=False).encode("utf-8") + b"\n" for o in objs)
+    with path.open("r+b") as fh:
+        fh.seek(offset)
+        fh.truncate()
+        fh.write(data)
         fh.flush()
-        os.fsync(fh.fileno())
+        if durable:
+            os.fsync(fh.fileno())
+    return offset + len(data)
 
 
 class ExportWriter:
@@ -94,14 +108,29 @@ class ExportWriter:
             p = self.dir / name
             p.touch()
             _chmod(p, 0o644)
-        self._n = 0
+        self._n = 0                       # records written when the last sync completed
+        self._len = {"actions.jsonl": 0, "digests.jsonl": 0}      # and the length of each file then
         _replace(self.dir / "report.json", inst.sink.folded())
         self._write_session()
 
     def sync(self) -> int:
-        """Write what the instrument logged since the last call; returns how many records."""
+        """Write what the instrument logged since the last call; returns how many records.
+
+        Looks (``observe`` records only) are there for a reader at once, but the disk is not waited for
+        on every picture, and ``session.json`` counts them with the next record of another kind.
+
+        A sync that fails part-way (a full disk, a read-only file system) is redone from the lengths
+        the files had when the last sync completed, so a retry never repeats a record; the lengths
+        and the count are committed together, after everything is written."""
         inst = self.inst
         new = inst.log[self._n:]
+        if not new:
+            return 0
+        lengths = dict(self._len)
+        if all(r.get("kind") == "observe" for r in new):
+            lengths["actions.jsonl"] = _write_from(self.dir / "actions.jsonl", lengths["actions.jsonl"], new, durable=False)
+            self._len, self._n = lengths, self._n + len(new)
+            return len(new)
         digests = []
         for rec in new:
             if rec.get("kind") != "act":
@@ -119,21 +148,21 @@ class ExportWriter:
                 digests.append({"i": rec["i"], "spectrum": res["trace"],
                                 "digest": inst.spectrum_digest(res["trace"]),
                                 "fp": inst.spectrum_fingerprint(res["trace"])})
-        _append(self.dir / "actions.jsonl", new)
-        _append(self.dir / "digests.jsonl", digests)
+        lengths["actions.jsonl"] = _write_from(self.dir / "actions.jsonl", lengths["actions.jsonl"], new)
+        if digests:
+            lengths["digests.jsonl"] = _write_from(self.dir / "digests.jsonl", lengths["digests.jsonl"], digests)
         if any(r.get("kind") == "report" for r in new):
             _replace(self.dir / "report.json", inst.sink.folded())
-        self._n += len(new)
-        if new:
-            self._write_session()
+        self._write_session(self._n + len(new))
+        self._len, self._n = lengths, self._n + len(new)
         return len(new)
 
-    def _write_session(self) -> None:
+    def _write_session(self, records: int | None = None) -> None:
         inst = self.inst
         _replace(self.dir / "session.json", {
             "format": EXPORT_FORMAT, "version": EXPORT_VERSION, "api_version": API_VERSION,
             "rules_version": RULES_VERSION, "scenario_id": inst.scenario.id,
-            "finished": bool(inst.finished), "records": self._n})
+            "finished": bool(inst.finished), "records": self._n if records is None else records})
 
 
 def _read_jsonl(path: Path) -> tuple[list[dict], bool]:
@@ -157,8 +186,9 @@ def read_export(export_dir: str | Path) -> dict:
     """An export directory as a grader reads it: ``session``, ``records`` (the instrument's log,
     in order), ``digests``, and ``torn`` - True when the log's last line was cut off mid-write
     (it is left out). :class:`ExportDamaged` for anything else that is not a complete export (a
-    missing or unreadable file raises the underlying :class:`OSError` or :class:`json.JSONDecodeError`,
-    which the grader turns into :class:`ExportDamaged`); a plain :class:`ValueError` for an export
+    missing file raises the underlying :class:`OSError`, a file that is not JSON a :class:`json.JSONDecodeError`;
+    the grader turns the first into :class:`ExportDamaged`, or a plain :class:`ValueError` when the file is there
+    but unreadable by its account); a plain :class:`ValueError` for an export
     of a version this code does not read, which is a mismatch of setup."""
     d = Path(export_dir)
     session = json.loads((d / "session.json").read_text(encoding="utf-8"))
