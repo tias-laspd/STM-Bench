@@ -27,9 +27,13 @@ leaves files only its own account can read, and the grader would fail on them. I
 whose directory lacks the "others" read and search bits (``0o005``) or one of whose four files
 (``session.json``, ``actions.jsonl``, ``digests.jsonl``, ``report.json``) lacks the "others" read bit
 (``0o004``) is therefore mounted as a temporary copy of those four files (directory 0755, files 0644),
-removed afterwards whatever happens; a readable export is mounted as it is, and the original's modes are
+made beside the export (some Docker installations do not see the host's ``/tmp``) and removed afterwards
+whatever happens; a readable export is mounted as it is, and the original's modes are
 never changed. With ``STMBENCH_GRADER_CMD`` the grader is the same account and nothing is copied. The
 image is never pulled (``--pull never``): a missing image is reported at once as a grader fault.
+A grader that calls an export file missing while this host has them all was given an empty or a closed
+directory (a Docker daemon on another machine or in another file-system view): a grader fault too, not a 0.
+Graders built before 2026-12-17 say the same of a file they cannot read, so this holds for them as well.
 
 The seed is on the host's command line while the grader runs (``--seed N``, also inside ``docker
 run``): anyone who can read the host's process list can see it, and only there. It is replaced by
@@ -69,8 +73,10 @@ def _clip(x, seed: str | None = None) -> str:
     return s if len(s) <= _CLIP else s[:_CLIP - 3] + "..."
 
 
-#: the files of an export the grader reads
+#: the files of an export; the grader reads the first three
 _EXPORT_FILES = ("session.json", "actions.jsonl", "digests.jsonl", "report.json")
+#: how the grader's ``replay.damaged`` starts when it did not find a file (older graders: or could not read one)
+_MISSING = "an export file is missing"
 
 
 def _others_cannot_read(export_dir: Path) -> bool:
@@ -128,7 +134,7 @@ def _grade(result_path: Path, gt: dict, seed: str) -> tuple[float, str]:
             mount = export_dir
             if _others_cannot_read(export_dir):
                 try:
-                    scratch = Path(tempfile.mkdtemp(prefix="stmbench-export-"))
+                    scratch = _beside(export_dir)
                     os.chmod(scratch, 0o755)
                     for n in _EXPORT_FILES:
                         if (export_dir / n).exists():
@@ -140,13 +146,22 @@ def _grade(result_path: Path, gt: dict, seed: str) -> tuple[float, str]:
             cmd = ["docker", "run", "--rm", "--pull", "never", "--name", container, "--network", "none",
                    "-v", f"{mount}:/export:ro", str(gt["grader_image"]),
                    "grade", "/export", "--scenario", scenario, "--seed", seed]
-        return _run(cmd, container, seed)
+        return _run(cmd, container, seed, export_dir)
     finally:
         if scratch is not None:
             shutil.rmtree(scratch, ignore_errors=True)
 
 
-def _run(cmd: list[str], container: str | None, seed: str) -> tuple[float, str]:
+def _beside(export_dir: Path) -> Path:
+    """A new directory beside the export, which Docker can mount when it can mount the export; the system's temporary
+    directory only when that place is not writable."""
+    try:
+        return Path(tempfile.mkdtemp(prefix=".stmbench-export-", dir=export_dir.parent))
+    except OSError:
+        return Path(tempfile.mkdtemp(prefix="stmbench-export-"))
+
+
+def _run(cmd: list[str], container: str | None, seed: str, export_dir: Path) -> tuple[float, str]:
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=TIMEOUT_S)
@@ -170,4 +185,8 @@ def _run(cmd: list[str], container: str | None, seed: str) -> tuple[float, str]:
         raise _Fault("the grader's output is not a result") from None
     if not math.isfinite(score) or not 0.0 <= score <= 1.0:
         raise _Fault("the grader returned a score outside the unit interval")
+    replay = res.get("replay")
+    damaged = replay.get("damaged") if isinstance(replay, dict) else None
+    if str(damaged).startswith(_MISSING) and all((export_dir / n).is_file() for n in _EXPORT_FILES[:3]):
+        raise _Fault("the grader could not find or read an export file that this host has")
     return score, _scrub(note, seed)

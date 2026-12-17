@@ -22,7 +22,7 @@ from stmbench.cli import main as cli_main
 from stmbench.instrument import API_VERSION, ActionError, Instrument, replay
 from stmbench.instrument.core import replay_records
 from stmbench.instrument.export import EXPORT_VERSION, ExportDamaged, ExportWriter, read_export
-from stmbench.instrument.grade import _digest_mismatches, grade_export
+from stmbench.instrument.grade import _digest_mismatches, damaged_result, grade_export
 from stmbench.trackB.rules import RULES_VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -740,6 +740,7 @@ def test_a_closed_export_is_mounted_as_an_open_copy_that_is_removed_afterwards(t
         mount = Path(cmd[cmd.index("-v") + 1].split(":/export")[0])
         seen.append(mount)
         assert mount != export.resolve() and (mount.stat().st_mode & 0o777) == 0o755
+        assert mount.parent == export.resolve().parent        # where Docker can mount the export, it can mount this
         assert sorted(p.name for p in mount.iterdir()) == sorted(want)
         for n, data in want.items():
             assert (mount / n).read_bytes() == data and ((mount / n).stat().st_mode & 0o777) == 0o644
@@ -776,6 +777,37 @@ def test_an_export_that_others_can_read_is_mounted_as_it_is(tmp_path, monkeypatc
     (export / "digests.jsonl").chmod(0o640)                   # one file closed: the copy
     mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))
     assert mounts[1] != mounts[0]
+
+
+def test_the_copy_falls_back_to_the_temporary_directory(tmp_path, monkeypatch):
+    mod = _adapter()
+    real = mod.tempfile.mkdtemp
+
+    def mkdtemp(prefix="", dir=None):
+        if dir is not None:
+            raise PermissionError(13, "Permission denied", str(dir))
+        return real(prefix=prefix, dir=tmp_path)
+    monkeypatch.setattr(mod.tempfile, "mkdtemp", mkdtemp)
+    got = mod._beside(tmp_path / "read-only" / "export")
+    assert got.is_dir() and got.parent == tmp_path
+
+
+@pytest.mark.parametrize("reason", ["an export file is missing",
+                                    "an export file is missing or cannot be read"])      # graders before 2026-12-17
+def test_a_file_the_grader_did_not_find_but_this_host_has_is_pending(tmp_path, monkeypatch, reason):
+    """A Docker daemon that does not see the export mounts an empty directory: the grader then calls the submission
+    damaged, and every episode would be a 0."""
+    mod = _adapter()
+    monkeypatch.delenv(mod.CMD_ENV, raising=False)
+    export = tmp_path / "export"
+    _wait_export(export)
+    res = damaged_result(reason, P4)
+    monkeypatch.setattr(mod.subprocess, "run",
+                        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, json.dumps(res), ""))
+    oracle = _oracle(tmp_path, scenario=P4, seed=7)
+    assert "could not find or read" in _pending(mod.grade_episode(str(export / "actions.jsonl"), oracle))
+    (export / "digests.jsonl").unlink()                       # a file this host lacks too is the submission's: 0
+    assert mod.grade_episode(str(export / "actions.jsonl"), oracle) == (0.0, res["note"])
 
 
 def test_a_file_this_account_cannot_read_is_a_grader_fault_not_a_zero(tmp_path, monkeypatch, capsys):

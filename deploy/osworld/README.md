@@ -61,8 +61,12 @@ Private tree, `data/<domain>/private/reference_private/<task_id>/` (never enters
   instead of Docker trying a registry until the timeout. The container's user is not the host's, so an export
   written under `umask 077` is not readable in it. When the export's directory lacks the "others" read and search
   bits, or one of its four files (`session.json`, `actions.jsonl`, `digests.jsonl`, `report.json`) the "others"
-  read bit, the adapter mounts a temporary copy of those files (directory 0755, files 0644) instead, and removes it
+  read bit, the adapter mounts a temporary copy of those files (directory 0755, files 0644) instead, made beside the
+  export, and removes it
   afterwards whatever happens; a readable export is mounted as it is and the original's modes are never changed.
+  A grader that calls an export file missing while the host has them all (a Docker daemon that does not see the host's
+  files mounts an empty directory) is a fault on the grading side too; graders built before 2026-12-17 say the
+  same of a file they cannot read, so a new adapter beside an old image reports that as pending as well.
   With `STMBENCH_GRADER_CMD` the grader runs as the same account and nothing is copied.
 - The seed is visible on the host's command line while the grader runs (`--seed N`, also inside `docker run`),
   and only there: the adapter replaces it by `<seed>` in everything it returns. A way to keep it off the command
