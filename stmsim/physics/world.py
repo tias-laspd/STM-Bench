@@ -274,6 +274,41 @@ class World:
         from .forces import averaged_current_factor
         return averaged_current_factor(self.kappa_m(), amp)
 
+    def junction_current(self, gap_m, *, bias_v: float | None = None, phi_ev: float | None = None,
+                         osc: float | None = None):
+        """What the electrometer reads, before noise and the range's clamp, with the tip's mean
+        position ``gap_m`` above the surface: the metallic junction at the loop's own model
+        (:func:`~stmsim.physics.junction.current_metal`) times the cycle average of an
+        oscillating sensor (:meth:`osc_factor`, exactly 1.0 when it is still).
+
+        This is the one place that decides the current at a height: the status, images,
+        transients, moves, Z spectra and (through :meth:`spectrum_current`) bias spectra all
+        read it, so they say the same at the same height and bias. ``gap_m`` may be an array;
+        callers keep their own clipping of it (the floors differ). ``bias_v`` and ``phi_ev``
+        default to the bias set now and :meth:`phi_junction`; a caller that already holds the
+        sensor's factor (one frame, one move, one Z sweep) passes it as ``osc``."""
+        bias = self.bias_v if bias_v is None else bias_v
+        phi = self.phi_junction() if phi_ev is None else phi_ev
+        factor = self.osc_factor() if osc is None else osc
+        return current_metal(gap_m, bias, phi) * factor
+
+    def spectrum_current(self, vs, gap_m: float, rho_s) -> np.ndarray:
+        """I(V) of a bias sweep with the tip's mean position ``gap_m`` above the surface, before
+        noise: the shape of :func:`~stmsim.physics.junction.iv_curve` (densities of states of
+        sample and tip) scaled by one number so that at the bias set now it carries
+        :meth:`junction_current`. A real instrument gives that: the loop has fixed the current at
+        this bias, whatever the local density of states, so a spectrum taken at the loop's height
+        reads the setpoint where it started. The reference bias is the loop's own convention at
+        0 V (:func:`~stmsim.physics.junction.gap_for_current`: |V| below 1 mV counts as 1 mV)."""
+        vs = np.asarray(vs, float)
+        v_ref = math.copysign(max(abs(self.bias_v), 1e-3), self.bias_v)
+        # one call, the reference bias last: iv_curve treats every bias on its own
+        curve = iv_curve(np.append(vs, v_ref), gap_m, self.phi_junction(), rho_s, self.tip.ldos)
+        shape, ref = curve[:-1], float(curve[-1])
+        if ref == 0.0:                       # beyond about 34 nm there is no current at all
+            return np.zeros_like(shape)
+        return shape * (float(self.junction_current(gap_m, bias_v=v_ref)) / ref)
+
     def equilibrium_gap(self) -> float:
         """Where the loop holds the tip above the surface (m): the gap at which the junction
         carries the setpoint — or, while the setpoint is out of the preamplifier's reach
@@ -562,11 +597,11 @@ class World:
             # loop pinned at a Z limit: too far (no current) or too close (sample drifted in)
             if gap <= 0.02e-9:
                 return float(self.preamp.clamp_a * math.copysign(1.0, self.bias_v or 1.0))
-            return float(current_metal(gap, self.bias_v, self.phi_junction()))
+            return float(self.junction_current(gap))
         gap = self.tip_height_m() - self.surface_height_here()
         if gap <= 0.02e-9:
             return float(self.preamp.clamp_a * math.copysign(1.0, self.bias_v or 1.0))
-        return float(current_metal(gap, self.bias_v, self.phi_junction()))
+        return float(self.junction_current(gap))
 
     # ────────────────────────── verbs ──────────────────────────
     def set_bias(self, v: float) -> None:
@@ -687,7 +722,7 @@ class World:
         t = np.arange(0, duration_s, 1 / fs)
         z = loop.transient(np.full(t.size, z_eq), t, z0)
         h = self.surface_height_here()
-        i = current_metal(np.clip(z - h, 0.02e-9, None), self.bias_v, self.phi_junction())
+        i = self.junction_current(np.clip(z - h, 0.02e-9, None))
         self.transients.append(Transient(self.clock.wall(), t, z, self.preamp.clamp(i), None, label))
 
     def _schedule_ramp_transient(self, label: str, z0: float, z_eq: float, duration_s: float) -> None:
@@ -698,7 +733,7 @@ class World:
         ramp_end = duration_s
         z = np.where(t < ramp_end, z0 + (z_eq - z0) * (t / ramp_end), z_eq)
         h = self.surface_height_here()
-        i = current_metal(np.clip(z - h, 0.02e-9, None), self.bias_v, self.phi_junction())
+        i = self.junction_current(np.clip(z - h, 0.02e-9, None))
         self.transients.append(Transient(self.clock.wall(), t, z, self.preamp.clamp(i), None, label))
 
     # ── the tip's hazards outside scans ──
@@ -1185,8 +1220,7 @@ class World:
             else:
                 df = np.zeros(n)
             factor = averaged_current_factor(self.kappa_m(), amp_free) if amp_free > 0 else 1.0
-            i = current_metal(np.clip(gap_mean, 0.02e-9, None), self.bias_v, self.phi_junction())
-            i = i * factor
+            i = self.junction_current(np.clip(gap_mean, 0.02e-9, None), osc=factor)
             t = np.arange(n) * (settle_s + integ_s)
             i = self.preamp.clamp(self.noise.current_series(i, self.clock.wall() + t))
             sigma = float(self.force.sigma_df_hz) if self.force is not None else 0.1
@@ -1492,7 +1526,7 @@ class World:
             # segments 1-2 see the surface as it was; from the retract on, the surface has changed
             h_of_t = np.where(t < t_settle_end, h_old, h_new)
             gap = z - h_of_t
-            i = current_metal(np.clip(gap, 0.02e-9, None), bias, self.phi_junction())
+            i = self.junction_current(np.clip(gap, 0.02e-9, None), bias_v=bias)
             i = np.where(gap <= 0.02e-9, self.preamp.clamp_a, i)
             i = self._desaturate(i, t)
             self.transients.append(Transient(self.clock.wall(), t, z, self.preamp.clamp(i), t_fb, "tip_shaper"))
@@ -1558,7 +1592,7 @@ class World:
                 tt = t[m_after] - (pre + width_s)
                 target = z_eq_new + dz_transient * np.exp(-tt / 1.2)
                 z[m_after] = loop.transient(target, tt, z0)
-            i = current_metal(np.clip(z - self.surface_height_here(), 0.02e-9, None), self.bias_v, self.phi_junction())
+            i = self.junction_current(np.clip(z - self.surface_height_here(), 0.02e-9, None))
             m_pulse = (t >= pre) & (t < pre + width_s)
             i[m_pulse] = self.preamp.clamp_a * math.copysign(1.0, vv)
             i = self._desaturate(i, t)
@@ -1638,7 +1672,7 @@ class World:
         (noise model, then ``self.rng`` for the jump, then ``self.rng`` for dI/dV); everything
         new draws from its own generator (``rng_sts_df``: Δf, ``rng_sts_bwd``: the retrace)."""
         from .electrostatics import df_parabola, pll_lag
-        from .forces import averaged_current_factor, delta_f
+        from .forces import delta_f
         with self.lock:
             vs = np.linspace(v_start, v_end, n)
             h = self.surface_height_here()
@@ -1648,10 +1682,9 @@ class World:
             rho_s = self.ldos_under_tip(sx, sy)
             amp_free = self.pll.amplitude_now(self.clock.wall()) if (self.pll is not None and self.pll.output_on) else 0.0
             osc = amp_free > 0
-            i_clean = iv_curve(vs, gap, self.phi_junction(), rho_s, self.tip.ldos)
-            if osc:
-                # the loop and the electrometer see the current averaged over the oscillation
-                i_clean = i_clean * averaged_current_factor(self.kappa_m(), amp_free)
+            # the loop and the electrometer see the current averaged over the oscillation:
+            # spectrum_current carries the sensor's factor
+            i_clean = self.spectrum_current(vs, gap, rho_s)
             wall0 = self.clock.wall()
             t_pt = settle_s + integ_s
             t = np.arange(n) * t_pt
@@ -1805,7 +1838,7 @@ class World:
             # (ldos_under_tip; under the centre alone for one apex at zero offset); otherwise the
             # material template, exactly as before
             rho_s = self.ldos_under_tip(sx, sy)
-            i = iv_curve(vs, gap, self.phi_junction(), rho_s, self.tip.ldos)
+            i = self.spectrum_current(vs, gap, rho_s)
             t = np.arange(n) * (settle_s + integ_s)
             i = self.preamp.clamp(self.noise.current_series(i, self.clock.wall() + t))
             # unstable tip: a jump somewhere in the sweep

@@ -74,7 +74,6 @@ from scipy import ndimage, signal
 
 from .adatoms import path_points
 from .feedback import Loop
-from .junction import current_metal
 from .noise import NoiseModel
 from .tip import Apex
 
@@ -509,7 +508,7 @@ def finish(world, start: MoveStart, rng: np.random.Generator) -> dict:
             else:
                 # an oscillating qPlus tip carries the current its cycle averages to, which is what the
                 # loop holds at the setpoint (World.osc_factor; 1 without oscillation)
-                i_dc = current_metal(gap, start.bias_v, start.phi_ev) * start.osc
+                i_dc = world.junction_current(gap, bias_v=start.bias_v, phi_ev=start.phi_ev, osc=start.osc)
     if not (start.withdrawn or float(z_ctrl[0]) in (world.zctrl.limit_high_m, world.zctrl.limit_low_m)):
         # a reading at the rail is exactly the limit; elsewhere it carries the Z noise
         z_ctrl = z_ctrl + _z_noise(world.noise, noise, lam, rng)
