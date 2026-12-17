@@ -125,3 +125,82 @@ def test_a_moves_trace_is_kept_like_a_spectrum_and_has_its_digest_line(tmp_path)
     assert len(lines) == 1 and lines[0]["i"] == 0
     assert lines[0]["digest"] == inst.spectrum_digest(r["trace"]) and set(lines[0]["digest"]) == {"t", "dist", "z_abs", "i"}
     assert {x["spectrum"] for x in got["digests"]} == set(inst.spectra) and len(inst.spectra) == 2
+
+
+# ── what is written when (fsync) and what a failed write leaves ──
+FILES = ("session.json", "actions.jsonl", "digests.jsonl", "report.json")
+
+
+def _count_fsync(monkeypatch, fail_on=()):
+    """Count ``os.fsync`` calls; the n-th call (from 1) listed in ``fail_on`` raises OSError instead."""
+    import stmbench.instrument.export as ex
+    real, calls = ex.os.fsync, []
+
+    def fsync(fd):
+        calls.append(fd)
+        if len(calls) in fail_on:
+            raise OSError(28, "No space left on device")
+        real(fd)
+    monkeypatch.setattr(ex.os, "fsync", fsync)
+    return calls
+
+
+def _bytes(path):
+    return {n: (path / n).read_bytes() for n in FILES}
+
+
+def test_a_look_never_waits_for_the_disk_and_goes_out_with_the_next_record(tmp_path, monkeypatch):
+    inst = Instrument(P4, SEED)
+    exp = ExportWriter(inst, tmp_path / "export")
+    calls = _count_fsync(monkeypatch)
+    frame = inst.act("scan", **SCAN)["frame"]
+    assert exp.sync() == 1 and len(calls) == 2                    # actions.jsonl and digests.jsonl
+    spectrum = inst.act("sts", v_start=-0.1, v_end=0.1, points=16)["spectrum"]
+    exp.sync()
+    del calls[:]
+    before = _bytes(tmp_path / "export")
+    inst.status()
+    inst.frame(frame)
+    inst.spectrum(spectrum)
+    assert exp.sync() == 0 and calls == [] and _bytes(tmp_path / "export") == before
+    inst.act("wait", seconds=5.0)
+    assert exp.sync() == 4 and len(calls) == 1                    # the three looks, in order, and the wait
+    got = read_export(tmp_path / "export")
+    assert [r["kind"] for r in got["records"]][-4:] == ["observe", "observe", "observe", "act"]
+    assert got["session"]["records"] == len(inst.log) and [r["i"] for r in got["records"]] == list(range(len(inst.log)))
+
+
+def test_looks_after_the_last_action_are_lost_when_the_episode_stops_and_grading_does_not_miss_them(tmp_path):
+    from stmbench.instrument.grade import grade_export
+    inst = Instrument(P4, SEED)
+    exp = ExportWriter(inst, tmp_path / "export")
+    inst.act("wait", seconds=5.0)
+    exp.sync()
+    inst.status()
+    exp.sync()
+    got = read_export(tmp_path / "export")
+    assert [r["kind"] for r in got["records"]] == ["act"] and got["session"]["records"] == 1
+    assert grade_export(tmp_path / "export", P4, SEED)["replay"]["consistent"] is True
+
+
+def test_a_failed_write_is_redone_not_repeated(tmp_path, monkeypatch):
+    from stmbench.instrument.grade import grade_export
+    inst = Instrument(P4, SEED)
+    exp = ExportWriter(inst, tmp_path / "export")
+    inst.act("wait", seconds=5.0)
+    exp.sync()
+    calls = _count_fsync(monkeypatch, fail_on=(1,))               # the first fsync, of actions.jsonl
+    inst.act("scan", **SCAN)
+    with pytest.raises(OSError):
+        exp.sync()
+    monkeypatch.undo()
+    calls = _count_fsync(monkeypatch, fail_on=(2,))               # then of digests.jsonl, after actions.jsonl is whole
+    with pytest.raises(OSError):
+        exp.sync()
+    monkeypatch.undo()
+    inst.act("wait", seconds=5.0)
+    exp.sync()
+    got = read_export(tmp_path / "export")
+    assert [r["i"] for r in got["records"]] == [0, 1, 2] == list(range(len(inst.log)))
+    assert got["session"]["records"] == 3 and len(got["digests"]) == 1 and got["digests"][0]["i"] == 1
+    assert grade_export(tmp_path / "export", P4, SEED)["replay"]["consistent"] is True

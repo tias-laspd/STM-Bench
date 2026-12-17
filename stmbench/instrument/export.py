@@ -8,6 +8,13 @@ directory's ``actions.jsonl`` holds - appended as they happen, so an episode tha
 hashes and fingerprints of what was measured, so a replay elsewhere can show that it measured the same. It holds
 nothing the agent may not see: no seed (the grader holds it), no truth, no verdict.
 
+What is kept when. Every record that changes the instrument (an action, a refusal, a fault, a report,
+``finish``) is fsynced as it is written. A look (``observe``: a status, a picture, a spectrum on screen)
+changes nothing and grading skips it, so it never waits for the disk: it is written, in order, with the
+next record of another kind. An episode that is stopped therefore loses at most the looks after its last
+action. A write that fails part-way is redone from the length each file had after the last complete
+sync, so the retry repeats nothing.
+
 Version 2 adds ``"fp"`` to every digests line: per array, a coarse fingerprint
 (:func:`~stmbench.instrument.core.array_fingerprint`: shape, non-finite mask, min, max, mean, std
 and block means). Equal hashes remain the first, exact test; when they differ, the grader compares
@@ -68,15 +75,18 @@ def _replace(path: Path, obj) -> None:
     os.replace(tmp, path)
 
 
-def _append(path: Path, objs: list[dict]) -> None:
-    """Append JSON lines and push them to the disk: a record written is a record kept."""
-    if not objs:
-        return
-    with path.open("a", encoding="utf-8") as fh:
-        for o in objs:
-            fh.write(json.dumps(o, default=_json_default, ensure_ascii=False) + "\n")
+def _write_from(path: Path, offset: int, objs: list[dict]) -> int:
+    """Write JSON lines to ``path`` from byte ``offset`` on (whatever a failed earlier attempt left past
+    it is cut off first), push them to the disk, and return the file's new length: a record written
+    is a record kept, and one written twice is not. Bytes, so that a newline is a newline on every OS."""
+    data = b"".join(json.dumps(o, default=_json_default, ensure_ascii=False).encode("utf-8") + b"\n" for o in objs)
+    with path.open("r+b") as fh:
+        fh.seek(offset)
+        fh.truncate()
+        fh.write(data)
         fh.flush()
         os.fsync(fh.fileno())
+    return offset + len(data)
 
 
 class ExportWriter:
@@ -95,14 +105,24 @@ class ExportWriter:
             p = self.dir / name
             p.touch()
             _chmod(p, 0o644)
-        self._n = 0
+        self._n = 0                       # records written, all of them, when the last sync completed
+        self._len = {"actions.jsonl": 0, "digests.jsonl": 0}      # and the length of each file then
         _replace(self.dir / "report.json", inst.sink.folded())
         self._write_session()
 
     def sync(self) -> int:
-        """Write what the instrument logged since the last call; returns how many records."""
+        """Write what the instrument logged since the last call; returns how many records.
+
+        A look (``observe`` records only) writes nothing and returns 0: the disk is not waited for
+        on every picture. Those records go out, in order, with the next record of another kind.
+
+        A sync that fails part-way (a full disk, a read-only file system) is redone from the lengths
+        the files had when the last sync completed, so a retry never repeats a record; the lengths
+        and the count are committed together, after everything is written."""
         inst = self.inst
         new = inst.log[self._n:]
+        if all(r.get("kind") == "observe" for r in new):
+            return 0
         digests = []
         for rec in new:
             if rec.get("kind") != "act":
@@ -120,21 +140,22 @@ class ExportWriter:
                 digests.append({"i": rec["i"], "spectrum": res["trace"],
                                 "digest": inst.spectrum_digest(res["trace"]),
                                 "fp": inst.spectrum_fingerprint(res["trace"])})
-        _append(self.dir / "actions.jsonl", new)
-        _append(self.dir / "digests.jsonl", digests)
+        lengths = dict(self._len)
+        lengths["actions.jsonl"] = _write_from(self.dir / "actions.jsonl", lengths["actions.jsonl"], new)
+        if digests:
+            lengths["digests.jsonl"] = _write_from(self.dir / "digests.jsonl", lengths["digests.jsonl"], digests)
         if any(r.get("kind") == "report" for r in new):
             _replace(self.dir / "report.json", inst.sink.folded())
-        self._n += len(new)
-        if new:
-            self._write_session()
+        self._write_session(self._n + len(new))
+        self._len, self._n = lengths, self._n + len(new)
         return len(new)
 
-    def _write_session(self) -> None:
+    def _write_session(self, records: int | None = None) -> None:
         inst = self.inst
         _replace(self.dir / "session.json", {
             "format": EXPORT_FORMAT, "version": EXPORT_VERSION, "api_version": API_VERSION,
             "rules_version": RULES_VERSION, "scenario_id": inst.scenario.id,
-            "finished": bool(inst.finished), "records": self._n})
+            "finished": bool(inst.finished), "records": self._n if records is None else records})
 
 
 def _read_jsonl(path: Path) -> tuple[list[dict], bool]:

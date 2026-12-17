@@ -208,3 +208,18 @@ def test_writing_the_copies_leaves_the_export_gradable_and_replay_consistent(cop
     res = grade_export(tmp_path / "export", P5, SEED)
     assert res["replay"]["consistent"] and res["finished_in_episode"] is True
     assert not any(p.parent == tmp_path / "export" for p in out.iterdir())           # the copies are not in the export
+
+
+def test_the_copier_and_a_look_leave_the_export_at_two_fsyncs_for_a_scan(tmp_path, monkeypatch):
+    import stmbench.instrument.export as ex
+    sess = GuiSession(P5, SEED, run_dir=tmp_path / "run", export_dir=tmp_path / "export", lang="en")
+    copier = dc.DataCopier(sess, tmp_path / "data")
+    try:
+        calls, real = [], ex.os.fsync
+        monkeypatch.setattr(ex.os, "fsync", lambda fd: (calls.append(fd), real(fd))[1])
+        reply = sess.act("scan", {"center_x_nm": 0.0, "center_y_nm": 0.0, "size_nm": 8.0, "pixels": 32})
+        copier.save(reply)
+        assert copier.wait()                                      # the copier looks at the frame: observations
+        assert len(calls) == 2
+    finally:
+        copier.close()
