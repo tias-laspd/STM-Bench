@@ -85,9 +85,10 @@ def _hankel0(z):
 
 
 #: damping never falls below this. No digit of 1 + modulation can show it, and without it the products inside
-#: the solve between scatterers far apart are subnormal (below 1e-308), ten times slower to compute: a 336 nm
-#: dI/dV map at 6.4 V, where the surface state dies within a nanometre, took 377 s and takes 102 s. Not 0: the
-#: elimination fills zeros with products of small numbers, subnormal again.
+#: the solve between scatterers far apart are subnormal (below 1e-308), ten times slower on an Intel processor:
+#: a 336 nm dI/dV map at 6.4 V, where the surface state dies within a nanometre, took 377 s there and takes
+#: 102 s (72 s before and after on an AMD EPYC). Not 0: the elimination fills zeros with products of small
+#: numbers, subnormal again.
 DAMP_FLOOR = 1e-60
 
 
