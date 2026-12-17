@@ -141,7 +141,8 @@ def test_only_whitelisted_header_keys_are_written_and_nothing_private_is_in_any_
         dc._header([("row_offsets_nm", "x")], dc.FRAME_KEYS)               # the writer itself refuses a key off the list
 
 
-def test_the_viewers_columns_and_units_are_the_copies(copies):
+def test_the_viewers_columns_and_units_are_the_copies():
+    pytest.importorskip("PySide6")                                         # the viewer; the copies need no Qt
     from stmbench.gui.center import SPECTRUM_COLUMNS
     from stmbench.gui.widgets.frame_view import _DISPLAY
     assert dc.COLUMNS == SPECTRUM_COLUMNS and dc.FRAME_UNITS == _DISPLAY
