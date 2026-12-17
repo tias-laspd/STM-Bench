@@ -258,6 +258,18 @@ def test_fingerprints_tell_rounding_from_a_different_measurement():
     assert events_differ(ev, ev + ev)
 
 
+def test_a_spectrum_without_a_junction_is_a_zero_line_not_an_empty_one():
+    """After an approach that ran out of time the tip is micrometres away: no current but the preamplifier's noise.
+    (The formula took 0 times infinity there, and the curve had no point at all.)"""
+    inst = Instrument(P4, 0)
+    inst.act("withdraw")
+    inst.act("coarse_move", direction="Z+", steps=1000)
+    assert inst.act("approach", timeout_s=1.0)["landed"] is False and inst.status()["current_pa"] == 0.0
+    s = inst.spectra[inst.act("sts", v_start=-0.5, v_end=0.5, points=32)["spectrum"]]
+    assert np.all(np.isfinite(s["i"])) and np.all(np.isfinite(s["didv"]))
+    assert np.max(np.abs(s["i"])) < 1e-9 and np.std(s["i"]) > 0
+
+
 def test_force_spectroscopy_through_the_instrument_reproduces_p5():
     """A privileged reference run: the truth says where the atom is, but every measurement is
     an instrument action, and the report cites the curves those actions saved."""
