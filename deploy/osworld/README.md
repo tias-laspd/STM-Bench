@@ -105,11 +105,11 @@ like one that finished. The replay is *consistent* when
 
 1. each action the replay re-ran replied as recorded: every reply field and both instrument-time
    stamps (`t0_s`, `t1_s`) are equal, and the replay refused none of the recorded calls;
-2. every line of `digests.jsonl` equals the hash of the replay's frame or spectrum of that name (or, in an
-   export of version 2, its fingerprints agree within `RTOL` when the hashes differ), and
+2. every line of `digests.jsonl` equals the hash of the replay's frame or spectrum of that name (or, when
+   the hashes differ, its fingerprints agree within `RTOL`), and
 3. every frame and spectrum the replay saved has such a line.
 
-The hashes are of the raw float64 arrays; where they differ, the fingerprints of a version-2 export
+The hashes are of the raw float64 arrays; where they differ, the fingerprints beside them
 tell a last-bits difference between machines (a rounding difference, listed in
 `replay.rounding_differences`) from a different measurement. If it
 is not, the episode scores 0 and is no success, and the numbers that describe the replay are
@@ -125,8 +125,8 @@ fault: `grade` prints a result with score 0, `replay.consistent` false and `repl
 and exits 0. A file that is there but that the grader's account cannot read (permissions, an I/O error) is
 not damage: exit 2, pending, with the file's name and the error class. So is an export that holds a `fault`
 record: the instrument itself failed during a call (a `MemoryError` in the renderer, say), which says nothing
-about the agent, and the episode has to be run again (the record is written with the error's class only; the
-API and export versions stay 2). Rule: damaged submission -> 0; mismatch of setup or grader fault -> pending. The result carries no seed, truth or per-claim detail.
+about the agent, and the episode has to be run again (the record is written with the error's class
+only). Rule: damaged submission -> 0; mismatch of setup or grader fault -> pending. The result carries no seed, truth or per-claim detail.
 
 Bit-identity needs the same code and numerics on both sides: the same STM-Bench commit, Python
 3.13, and numpy, scipy and PyYAML at the versions in `grader/requirements.txt` (the machine's

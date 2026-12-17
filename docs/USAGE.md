@@ -717,12 +717,13 @@ have its hash line. Otherwise `replay.consistent` is false and, by default (stri
 0, the episode is no success, and the numbers that describe the replay are `null` (it was not the
 episode the agent saw); `--no-strict` keeps the replay's own score and still lists the
 differences. Hashes are bit-exact, so they agree only in the same numerical environment (the
-pinned versions in `deploy/osworld/grader/requirements.txt`). Export version 2 therefore also
+pinned versions in `deploy/osworld/grader/requirements.txt`). An export therefore also
 carries a fingerprint per array (shape, non-finite mask, min, max, mean, std, block means): when
 the hashes differ the grader compares the fingerprints, and values within `RTOL` = 1e-8 of the
 array's scale count as a rounding difference (another libm or BLAS kernel changes the last bits;
 measured Windows vs Linux: at most 4.2e-12), not a mismatch. Shape and non-finite values must be
-exactly equal, and a version-1 export (hashes only) is still graded exactly.
+exactly equal. An export is graded by the release that wrote it: its `version` (now 3) rises whenever the
+same calls measure other numbers, and one of another version is refused, not scored 0.
 
 The result: `score` (0-1: the fraction of claims verified, capped when over budget; 1.0 reproduces
 the paper), `success`, `partial`, `claims_total`, `claims_verified`, `instrument_time_s`, `actions`,

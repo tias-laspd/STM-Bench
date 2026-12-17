@@ -239,7 +239,7 @@ def test_a_wrong_seed_is_not_the_recorded_episode(p5):
 
 
 def _without_fp(text: str) -> str:
-    """A digests.jsonl as a version-1 export wrote it: hashes only."""
+    """A digests.jsonl with the hashes only."""
     out = []
     for line in text.splitlines():
         rec = json.loads(line)
@@ -256,9 +256,9 @@ def _digest_lines(path, edit):
 
 
 def test_a_rounding_difference_is_consistent_and_a_real_one_is_not(p5, tmp_path):
-    """Version 2: equal hashes are the exact test; unequal hashes are decided by the fingerprints."""
+    """Equal hashes are the exact test; unequal hashes are decided by the fingerprints."""
     path, _ = p5
-    assert read_export(path)["session"]["version"] == EXPORT_VERSION == 2
+    assert read_export(path)["session"]["version"] == EXPORT_VERSION
     assert all("fp" in ln for ln in read_export(path)["digests"])
     base = grade_export(path, P5, 0)
     assert base["replay"]["hashes_equal"] is True and base["replay"]["rounding_differences"] == []
@@ -296,10 +296,9 @@ def test_a_rounding_difference_is_consistent_and_a_real_one_is_not(p5, tmp_path)
         fp["nonfinite"] += 1
     assert not hash_and(mask, "mask")["replay"]["consistent"]
 
-    # a version-1 export (no fingerprints) with another hash: a mismatch, as before
-    p = tmp_path / "v1"
+    # digest lines without fingerprints: only the exact test is left
+    p = tmp_path / "hashes_only"
     shutil.copytree(path, p)
-    _edit_session(p, version=1)
     (p / "digests.jsonl").write_text(_without_fp((p / "digests.jsonl").read_text(encoding="utf-8")), encoding="utf-8")
     assert grade_export(p, P5, 0)["replay"]["consistent"]
     _digest_lines(p, lambda recs: next(r for r in recs if "frame" in r)["digest"].update(z_fwd="0" * 64))
@@ -317,7 +316,7 @@ def test_a_tampered_missing_or_extra_digest_is_caught(p5, tmp_path):
     def with_(edit):
         out = [json.loads(json.dumps(ln)) for ln in lines]
         for ln in out:
-            ln.pop("fp", None)                   # no fingerprint: unequal hashes are a mismatch, as in version 1
+            ln.pop("fp", None)                   # no fingerprint: unequal hashes are a mismatch
         edit(out)
         return _digest_mismatches(inst, out, records)
 
@@ -404,7 +403,8 @@ def test_a_wrong_pairing_or_version_is_an_error_not_a_score(tmp_path):
         return p
     # a mismatch of setup: a plain ValueError (exit 2), not a damaged export
     for kw, needle in (({"rules_version": 0}, "rules_version"), ({"api_version": API_VERSION - 1}, "api_version"),
-                       ({"version": 3}, "version-1 or 2")):
+                       ({"version": EXPORT_VERSION - 1}, "the release that wrote"),
+                       ({"version": EXPORT_VERSION + 1}, "the release that wrote")):
         with pytest.raises(ValueError, match=needle) as err:
             grade_export(broken(**kw), P4, 0)
         assert not isinstance(err.value, ExportDamaged)
@@ -554,9 +554,11 @@ def test_the_grade_command_exits_2_when_the_input_is_not_a_gradable_export(tmp_p
     _edit_session(base, rules_version=0)
     assert cli_main(["grade", str(base), "--scenario", P4, "--seed", "0"]) == 2
     assert "rules_version" in capsys.readouterr().err
-    _edit_session(base, rules_version=RULES_VERSION, version=3)
-    assert cli_main(["grade", str(base), "--scenario", P4, "--seed", "0"]) == 2          # another export version
-    assert "version-1 or 2" in capsys.readouterr().err
+    # an export of the release before: its numbers are another simulator's, so it is not scored 0
+    _edit_session(base, rules_version=RULES_VERSION, version=EXPORT_VERSION - 1)
+    assert cli_main(["grade", str(base), "--scenario", P4, "--seed", "0"]) == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and f"this code reads version {EXPORT_VERSION}" in cap.err
 
 
 def _damage_cases(tmp_path):
@@ -612,9 +614,9 @@ def test_a_damaged_export_scores_0_through_the_adapter_and_a_mismatch_is_pending
     # a mismatch of setup is still the grader's: pending
     base = tmp_path / "setup"
     _wait_export(base)
-    _edit_session(base, version=3)
+    _edit_session(base, version=EXPORT_VERSION - 1)
     assert _pending(mod.grade_episode(str(base / "actions.jsonl"), _oracle(tmp_path, scenario=P4))).startswith(
-        "grader fault: exit 2: grade: ")
+        "grader fault: exit 2: grade: the export is of export version ")
 
 
 def test_no_strict_keeps_the_replays_score_and_the_difference(tmp_path, capsys):

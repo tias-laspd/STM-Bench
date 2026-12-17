@@ -22,7 +22,11 @@ and block means). Equal hashes remain the first, exact test; when they differ, t
 the fingerprints, so a replay on another machine whose arrays differ in the last bits (another libm
 or BLAS kernel: measured on trial 6, see docs/DESIGN.md) is not mistaken for a different
 measurement. A fingerprint summarises arrays the agent itself measured, so it shows it nothing new.
-Version 1 exports (hashes only) are still read, and graded exactly.
+
+Version 3 holds the same files; the instrument behind them measures other numbers for the same calls
+(2026-12: the standing waves beside a step, the current of a spectrum). An export can only be replayed
+by a simulator that measures what its own did, so one of another version is refused as a wrong pairing:
+replayed here it would differ, and a good episode would score 0.
 
     <export>/
       session.json   format, versions, scenario id, finished, record count      (replaced)
@@ -43,9 +47,9 @@ from ..trackB.rules import RULES_VERSION
 from .core import API_VERSION, Instrument, _json_default
 
 EXPORT_FORMAT = "stmbench-export"
-EXPORT_VERSION = 2
-#: versions :func:`read_export` accepts: 1 has hashes only, 2 adds fingerprints beside them
-READABLE_VERSIONS = (1, 2)
+#: raised when the files change, and whenever the same calls measure other numbers (the golden digests
+#: of the paper scenarios move beyond rounding); :func:`read_export` reads this version only
+EXPORT_VERSION = 3
 
 
 class ExportDamaged(ValueError):
@@ -195,8 +199,9 @@ def read_export(export_dir: str | Path) -> dict:
     version = session.get("version")
     if session.get("format") != EXPORT_FORMAT or not isinstance(version, int) or isinstance(version, bool):
         raise ExportDamaged(f"session.json is not that of a {EXPORT_FORMAT} directory")
-    if version not in READABLE_VERSIONS:
-        raise ValueError(f"{d} is not a version-{' or '.join(map(str, READABLE_VERSIONS))} {EXPORT_FORMAT} directory")
+    if version != EXPORT_VERSION:
+        raise ValueError(f"the export is of export version {version}; this code reads version {EXPORT_VERSION}: "
+                         "only the release that wrote an export can replay it")
     records, torn = _read_jsonl(d / "actions.jsonl")
     for k, rec in enumerate(records):
         if not isinstance(rec, dict) or rec.get("i") != k:
