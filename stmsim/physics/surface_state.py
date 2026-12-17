@@ -313,8 +313,9 @@ class SurfaceState:
     #: spline on a fine grid, kept between lines, replaces them.
     FINE_TABLE_MIN = 256
     FINE_STEP_NM = 0.0025          # the interference wavelength is above 1 nm: the spline is within 2e-11 of the function, relative to its largest value
-    #: the filler distance (1 m) of points with no edge within the cutoff, and anything else this far,
-    #: is evaluated directly: no table may stretch to it
+    #: a distance this far (a caller's own large filler, a point far from every scatterer) is
+    #: evaluated directly: no table may stretch to it. The step code passes the cutoff as its
+    #: filler, so those points stay inside the table.
     FINE_TABLE_LIMIT_NM = 500.0
 
     def _radial(self, dist, fn, key=None, lo_nm=0.0, bias_v=None):

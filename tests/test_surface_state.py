@@ -558,3 +558,92 @@ def test_the_damping_floor_changes_no_bit_at_ordinary_bias(monkeypatch):
         floored, _ = _answers_of_a_map_row(monkeypatch, e, 1e-60)
         assert np.array_equal(plain, floored)
         assert np.ptp(plain) > 1e-3
+
+
+# ── the waves beside a step where some points have no edge within the cutoff ──
+# surface.py gave such a point the filler distance 1 m, and the 4096-point table of a big batch ran
+# up to it: 0.24 mm per cell, so every real point on that side got one constant.
+
+def _edge_reach(surface, x, y):
+    """Which points have a step edge within the cutoff on the right and on the left (as ``_electronic_raw`` sees them)."""
+    site, cut = surface.site, surface.surface_state.p.cutoff_m
+    u, b = surface._staircase_u(x, y, site), site.boundaries
+    g = surface._staircase_stretch(x, y, site)
+    idx = np.searchsorted(b, u)
+    right = np.where(idx < b.size, (b[np.clip(idx, 0, b.size - 1)] - u) / g, np.inf)
+    left = np.where(idx > 0, (u - b[np.clip(idx - 1, 0, b.size - 1)]) / g, np.inf)
+    return right < cut, left < cut
+
+
+def _frame_grid(cx_nm, size_nm, n):
+    g = np.linspace(-size_nm / 2, size_nm / 2, n) * 1e-9
+    return np.meshgrid(g + cx_nm * 1e-9, g, indexing="ij")
+
+
+def _direct_map(surface, x, y, bias):
+    """The same points, 200 at a time: fewer than FINE_TABLE_MIN, so no table is involved."""
+    flat = np.column_stack([x.ravel(), y.ravel()])
+    parts = [surface._electronic_raw(flat[i:i + 200, 0], flat[i:i + 200, 1], bias) for i in range(0, len(flat), 200)]
+    return np.concatenate(parts).reshape(x.shape)
+
+
+def test_a_map_through_the_tables_keeps_the_waves_where_some_points_have_no_edge_in_reach():
+    from stmbench.instrument import core
+    surface = core.Instrument("P2_standing_waves_cu111", 0).world.surface
+    x, y = _frame_grid(0.0, 60.0, 100)                                      # 10000 points: the coarse table
+    fr, fl = _edge_reach(surface, x, y)
+    assert (fr.any() and not fr.all()) or (fl.any() and not fl.all())       # the filler is in the batch
+    table, direct = surface._electronic_raw(x, y, 0.05), _direct_map(surface, x, y, 0.05)
+    assert np.max(np.abs(direct)) > 0.01
+    assert np.max(np.abs(table - direct)) <= 1e-3 * np.max(np.abs(direct))
+
+
+@pytest.mark.parametrize("scenario", ["P3_corral_cu111", "P3_corral_repair_cu111"])
+def test_a_scanned_topograph_has_the_waves_beside_a_step_far_from_the_next_one(monkeypatch, scenario):
+    from stmbench.instrument import core
+    from stmsim.physics.surface import Surface
+
+    def image(direct, waves=True):
+        with monkeypatch.context() as m:
+            if direct:                                                      # every map through the functions themselves
+                m.setattr(SurfaceState, "TABLE_THRESHOLD", 10 ** 9)
+                m.setattr(SurfaceState, "FINE_TABLE_MIN", 10 ** 9)
+            if not waves:
+                m.setattr(Surface, "electronic_height", lambda self, x, *a, **k: np.zeros_like(np.asarray(x, float)))
+            inst = core.Instrument(scenario, 0)                             # one seed: the noise is the same in every run
+            surface = inst.world.surface
+            inst.act("set_bias", bias_v=0.05)
+            r = inst.act("scan", center_x_nm=0.0, center_y_nm=0.0, size_nm=60.0, pixels=64, line_time_s=0.2)
+            return np.asarray(inst.frames[r["frame"]].z_fwd, float), surface
+
+    table, surface = image(False)
+    direct, _ = image(True)
+    bare, _ = image(True, waves=False)
+    x, y = _frame_grid(0.0, 60.0, 64)
+    fr, fl = _edge_reach(surface, x, y)
+    assert (fr.any() and not fr.all()) or (fl.any() and not fl.all())
+    wave = direct - bare                                                    # the waves alone, noise and drift subtracted
+    assert np.max(np.abs(wave)) > 1e-12                                     # at least a picometre of them
+    assert np.max(np.abs(table - direct)) <= 1e-3 * np.max(np.abs(wave))
+
+
+def test_a_frame_with_an_edge_in_reach_on_both_sides_is_what_the_old_filler_gave(monkeypatch):
+    from stmbench.instrument import core
+    surface = core.Instrument("P2_standing_waves_cu111", 0).world.surface
+    ss, cut = surface.surface_state, surface.surface_state.p.cutoff_m
+    real = ss.line_modulation_integrated
+
+    def old_filler(d_m, *args):
+        return real(np.where(np.asarray(d_m, float) == cut, 1.0, d_m), *args)          # the expression it replaced
+
+    x, y = _frame_grid(60.0, 20.0, 70)                                     # 4900 points between two edges
+    fr, fl = _edge_reach(surface, x, y)
+    assert fr.all() and fl.all()
+    new = surface._electronic_raw(x, y, 0.05)
+    monkeypatch.setattr(ss, "line_modulation_integrated", old_filler)
+    assert np.array_equal(new, surface._electronic_raw(x, y, 0.05))
+    x, y = _frame_grid(0.0, 60.0, 100)                                     # a frame that did use the filler differs
+    monkeypatch.undo()
+    new = surface._electronic_raw(x, y, 0.05)
+    monkeypatch.setattr(ss, "line_modulation_integrated", old_filler)
+    assert not np.array_equal(new, surface._electronic_raw(x, y, 0.05))

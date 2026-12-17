@@ -597,14 +597,17 @@ class Surface:
             right = np.where(idx < b.size, (b[np.clip(idx, 0, b.size - 1)] - u) / g, np.inf)
             left = np.where(idx > 0, (u - b[np.clip(idx - 1, 0, b.size - 1)]) / g, np.inf)
             p = ss.p
+            # The value at a point with no edge in reach is discarded below, but its distance still
+            # goes into the batch: one huge filler (it was 1 m) stretches the distance table over
+            # 4096 points, the whole wave falls in one cell and every real point gets a constant.
             fin_r = np.isfinite(right) & (right < p.cutoff_m)
             fin_l = np.isfinite(left) & (left < p.cutoff_m)
             if fin_r.any():
                 acc = acc + np.where(fin_r, ss.line_modulation_integrated(
-                    np.where(fin_r, right, 1.0), bias_v, p.step_r_up, p.step_phi_up_rad), 0.0)
+                    np.where(fin_r, right, p.cutoff_m), bias_v, p.step_r_up, p.step_phi_up_rad), 0.0)
             if fin_l.any():
                 acc = acc + np.where(fin_l, ss.line_modulation_integrated(
-                    np.where(fin_l, left, 1.0), bias_v, p.step_r_down, p.step_phi_down_rad), 0.0)
+                    np.where(fin_l, left, p.cutoff_m), bias_v, p.step_r_down, p.step_phi_down_rad), 0.0)
         cx, cy = float(np.mean(x)), float(np.mean(y))
         span = float(np.ptp(x)) + float(np.ptp(y))
         if self.has_corral():
