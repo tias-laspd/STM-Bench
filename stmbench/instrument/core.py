@@ -48,6 +48,9 @@ from ..trackB.rules import OVERRUN_TOLERANCE, RULES_VERSION, task_text
 #: ``poke.dwell_s`` are required. A ledger or an export of another version is refused by
 #: :func:`replay`, :func:`verify` and the grader (:func:`require_api_version`): its calls and
 #: records are not this version's, so only the code of its own version can re-check it.
+#: The record kinds are ``act``, ``refused``, ``observe``, ``report``, ``finish`` and ``fault``. A
+#: ``fault`` (an action that died inside the instrument, see :meth:`Instrument.act`) was added without
+#: raising the version: no export that holds one could be graded before, and none that could be changes.
 API_VERSION = 2
 SCENARIO_DIR = Path(__file__).resolve().parents[1] / "trackB" / "scenarios"
 MAX_ACTIONS = 3000
@@ -501,6 +504,15 @@ class Instrument:
             # before anything moves: a refusal like the ones above, and on the record as one
             self.log.append({"i": len(self.log), "kind": "refused", "name": name, "args": _jsonable(args),
                              "error": str(exc), "t_s": _r(self.used_s, 6)})
+            raise
+        except Exception as exc:
+            # the instrument itself failed part-way (a MemoryError in the renderer, say). What it did
+            # before dying may have moved the world and its random streams, so a replay of the log
+            # without this record would differ from the episode from here on: it goes on the record,
+            # with the class of the error only (its text can describe the hidden tip). Not counted as
+            # an action; the episode may go on.
+            self.log.append({"i": len(self.log), "kind": "fault", "name": name, "params": _jsonable(params),
+                             "error": type(exc).__name__, "t_s": _r(self.used_s, 6)})
             raise
         self.n_actions += 1
         self.log.append({"i": len(self.log), "kind": "act", "name": name, "params": params,
@@ -987,7 +999,8 @@ def replay_records(scenario: Scenario | str | Path, seed: int, records: list[dic
     """Rebuild an episode from its log records: the same scenario and seed, the same calls in order.
 
     ``act`` records are run again (their ``params``), ``report`` records sent again (their
-    ``args``); ``refused`` and ``observe`` records changed nothing and are skipped. Any other kind
+    ``args``); ``refused`` and ``observe`` records changed nothing and are skipped; a ``fault`` record (the
+    instrument died inside a call) is a mismatch. Any other kind
     (a ``diagnosis`` record, say, which no instrument of this API version writes) is a mismatch.
     The records end at ``finish``, and the instrument is then finished: judged as it stands,
     which is also how an episode that never reached ``finish`` is judged. What the records say
@@ -1019,6 +1032,12 @@ def replay_records(scenario: Scenario | str | Path, seed: int, records: list[dic
             _replay_act(inst, rec, mismatches, raise_refused)
         elif kind == "report":
             _replay_report(inst, rec, mismatches, raise_refused)
+        elif kind == "fault":
+            # the instrument failed during this call: what it moved is not replayable, so the replay
+            # cannot be the recorded episode (the grader refuses such an export before replaying it)
+            mismatches.append({"i": i, "name": rec.get("name") if isinstance(rec.get("name"), str) else "fault",
+                               "error": "the instrument failed during this call (a fault record): "
+                                        "the episode cannot be replayed"})
         elif kind not in ("refused", "observe"):
             mismatches.append({"i": i, "name": str(kind), "error": "unknown record kind"})
     inst.finish()

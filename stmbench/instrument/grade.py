@@ -209,7 +209,10 @@ def grade_export(export_dir: str | Path, scenario: Scenario | str | Path, seed: 
     the directory is an export of another scenario, or of another rules, API or export version. An
     export of another API version is a :class:`~stmbench.instrument.core.VersionError`, whose message
     says that it needs the code of its own version: its calls and records are not this version's, so
-    a replay here would only differ."""
+    a replay here would only differ. An export that holds a ``fault`` record (the instrument itself
+    failed during a call, :meth:`~stmbench.instrument.core.Instrument.act`) is a plain
+    :class:`ValueError` as well (exit 2, pending): the failure is not the agent's, the episode has to
+    be run again."""
     export = _read(export_dir)
     session, records = export["session"], export["records"]
     sc = _load_scenario(scenario)
@@ -236,6 +239,13 @@ def grade_export(export_dir: str | Path, scenario: Scenario | str | Path, seed: 
         records = records[:counted]
         digests = [d for d in digests if not (isinstance(d, dict) and _is_int(d.get("i")) and d["i"] >= counted)]
 
+    for rec in records:
+        if isinstance(rec, dict) and rec.get("kind") == "fault":
+            # the instrument itself died in this call and may have moved the world before it did: the
+            # recorded episode cannot be replayed, and nothing in it is the agent's doing
+            raise ValueError(f"record {_clip(rec.get('i'))}: the instrument failed during {_clip(rec.get('name'))} "
+                             f"({_clip(rec.get('error'))}), so the episode says nothing about the agent "
+                             f"and has to be run again")
     inst, result_mismatches = replay_records(sc, seed, records)
     digest_mismatches, rounded = _digest_check(inst, digests, records)
     consistent = not result_mismatches and not digest_mismatches

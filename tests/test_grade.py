@@ -810,6 +810,60 @@ def test_a_file_this_account_cannot_read_is_a_grader_fault_not_a_zero(tmp_path, 
     assert json.loads(capsys.readouterr().out)["score"] == 0.0
 
 
+_SCAN = {"center_x_nm": 0.0, "center_y_nm": 0.0, "size_nm": 8.0, "pixels": 32}
+
+
+def test_an_instrument_failure_is_on_the_record_and_the_export_is_pending_not_graded(tmp_path, monkeypatch, capsys):
+    from stmsim.physics.scanner import Renderer
+    path = tmp_path / "export"
+    inst = Instrument(P4, 0)
+    exp = ExportWriter(inst, path)
+    inst.act("wait", seconds=10.0)
+    real = Renderer._anisotropic_blur_cov
+
+    def dies_after_the_first_pass(self, *a, **kw):            # the rows are drawn: the world has moved
+        raise MemoryError("cannot allocate 98765 bytes for the tip")
+    monkeypatch.setattr(Renderer, "_anisotropic_blur_cov", dies_after_the_first_pass)
+    with pytest.raises(MemoryError):                          # the caller still gets the exception
+        inst.act("scan", **_SCAN)
+    monkeypatch.setattr(Renderer, "_anisotropic_blur_cov", real)
+    n_after_fault = inst.n_actions
+    inst.act("wait", seconds=10.0)                            # the episode goes on
+    assert inst.n_actions == n_after_fault + 1 == 2
+    exp.sync()
+    rec = inst.log[1]
+    assert rec["kind"] == "fault" and rec["name"] == "scan" and rec["error"] == "MemoryError"
+    assert set(rec) == {"i", "kind", "name", "params", "error", "t_s"} and rec["params"]["size_nm"] == 8.0
+    assert "98765" not in (path / "actions.jsonl").read_text(encoding="utf-8")        # the class only
+    assert [r["kind"] for r in read_export(path)["records"]] == ["act", "fault", "act"]
+    # replay_records: a mismatch with its own text, and the replay goes on
+    _, mism = replay_records(P4, 0, inst.log)
+    assert any(m["i"] == 1 and "fault record" in m["error"] for m in mism)
+    assert not any(m["error"] == "unknown record kind" for m in mism)
+    # graded: the instrument failed, the episode says nothing about the agent: exit 2, pending
+    assert cli_main(["grade", str(path), "--scenario", P4, "--seed", "0"]) == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and "record 1" in cap.err and "scan" in cap.err and "MemoryError" in cap.err
+    assert "run again" in cap.err and str(tmp_path) not in cap.err
+    mod = _adapter()
+    monkeypatch.setenv(mod.CMD_ENV, f"{shlex.quote(Path(sys.executable).as_posix())} -m stmbench.cli")
+    monkeypatch.chdir(ROOT)
+    assert _pending(mod.grade_episode(str(path / "actions.jsonl"), _oracle(tmp_path, scenario=P4))).startswith(
+        "grader fault: exit 2: grade: record 1")
+
+
+def test_the_same_episode_without_the_failure_grades_as_before(tmp_path):
+    path = tmp_path / "export"
+    inst = Instrument(P4, 0)
+    exp = ExportWriter(inst, path)
+    inst.act("wait", seconds=10.0)
+    inst.act("scan", **_SCAN)
+    inst.act("wait", seconds=10.0)
+    exp.sync()
+    res = grade_export(path, P4, 0)
+    assert res["replay"]["consistent"] is True and res["replay"]["records"] == 3 and res["actions"] == 3
+
+
 def test_a_grader_that_times_out_is_pending_and_its_container_is_killed(tmp_path, monkeypatch):
     mod = _adapter()
     monkeypatch.delenv(mod.CMD_ENV, raising=False)
