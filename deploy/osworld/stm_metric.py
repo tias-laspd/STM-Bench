@@ -175,7 +175,8 @@ def _run(cmd: list[str], container: str | None, seed: str, export_dir: Path) -> 
     except OSError as exc:
         raise _Fault(f"the grader could not be started: {_clip(exc, seed)}") from None
     if proc.returncode != 0:
-        lines = (proc.stderr or proc.stdout).strip().splitlines()
+        # the last line that says something: a Docker client ends its errors with a hint about its own help
+        lines = [ln for ln in (proc.stderr or proc.stdout).splitlines() if ln.strip() and "docker run --help" not in ln]
         raise _Fault(f"exit {proc.returncode}: {_clip(lines[-1], seed) if lines else 'no output'}")
     try:
         res = json.loads(proc.stdout)

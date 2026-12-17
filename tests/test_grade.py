@@ -706,10 +706,11 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
             "grader fault: the grader's output is not a result"
 
     def failing(cmd, **kw):
-        return subprocess.CompletedProcess(cmd, 125, stdout="", stderr="docker: Unable to find image\nsecond line")
+        return subprocess.CompletedProcess(cmd, 125, stdout="", stderr="docker: first line\ndocker: Error response from "
+                                           "daemon: No such image: stmbench-grader:x\n\nRun 'docker run --help' for more information\n")
     monkeypatch.setattr(mod.subprocess, "run", failing)
     assert _pending(mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))) == \
-        "grader fault: exit 125: second line"
+        "grader fault: exit 125: docker: Error response from daemon: No such image: stmbench-grader:x"
 
     def no_docker(cmd, **kw):
         raise FileNotFoundError(2, "No such file or directory: 'docker'")
