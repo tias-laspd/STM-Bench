@@ -518,3 +518,43 @@ def test_a_frame_under_a_far_second_apex_is_the_same_frame_with_far_fewer_struve
     for key in want:
         assert core.compare_fingerprints(want[key], got[key])[0] == "rounding", key
     assert n_fine * 5 <= n_direct, (n_fine, n_direct)
+
+
+def _answers_of_a_map_row(monkeypatch, e_ev, floor):
+    """``1 + modulation`` along a 336 nm row through a field of 60 scatterers, and what the solve was given and gave."""
+    from stmsim.physics import surface_state as mod
+    monkeypatch.setattr(mod, "DAMP_FLOOR", floor)
+    real, seen = np.linalg.solve, []
+
+    def spy(a, b):
+        x = real(a, b)
+        seen.extend([a, b, x])
+        return x
+
+    rng = np.random.default_rng(5)
+    pts = [PointScatterer(float(x), float(y), 1.2, 0.45) for x, y in rng.uniform(-60e-9, 60e-9, (60, 2))]
+    ss = SurfaceState(SurfaceStateParams.for_material("Cu(111)"))
+    x = np.linspace(-168e-9, 168e-9, 200)
+    with monkeypatch.context() as m:
+        m.setattr(np.linalg, "solve", spy)
+        out = 1.0 + ss.point_modulation(x, np.full_like(x, 3e-9), e_ev, pts, multiple=True)
+    return out, np.concatenate([np.abs(np.concatenate([z.real.ravel(), z.imag.ravel()])) for z in seen])
+
+
+def test_scatterers_far_apart_are_solved_without_subnormal_products(monkeypatch):
+    """At 6.4 V the surface state dies within a nanometre: the products inside the solve fell below 1e-308, the
+    subnormal numbers a processor multiplies ten times slower."""
+    tiny = np.finfo(float).tiny
+    plain, parts = _answers_of_a_map_row(monkeypatch, 6.4, 0.0)
+    assert parts[parts > 0].min() ** 2 < tiny
+    floored, parts = _answers_of_a_map_row(monkeypatch, 6.4, 1e-60)
+    assert parts[parts > 0].min() ** 2 > 1e50 * tiny
+    assert np.array_equal(plain, floored)
+
+
+def test_the_damping_floor_changes_no_bit_at_ordinary_bias(monkeypatch):
+    for e in (-0.3, 0.01, 0.5):
+        plain, _ = _answers_of_a_map_row(monkeypatch, e, 0.0)
+        floored, _ = _answers_of_a_map_row(monkeypatch, e, 1e-60)
+        assert np.array_equal(plain, floored)
+        assert np.ptp(plain) > 1e-3

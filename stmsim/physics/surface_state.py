@@ -84,6 +84,18 @@ def _hankel0(z):
     return special.j0(z) + 1j * special.y0(z)
 
 
+#: damping never falls below this. No digit of 1 + modulation can show it, and without it the products inside
+#: the solve between scatterers far apart are subnormal (below 1e-308), ten times slower to compute: a 336 nm
+#: dI/dV map at 6.4 V, where the surface state dies within a nanometre, took 377 s and takes 102 s. Not 0: the
+#: elimination fills zeros with products of small numbers, subnormal again.
+DAMP_FLOOR = 1e-60
+
+
+def _damping(exponent):
+    """``exp(exponent)``, at least :data:`DAMP_FLOOR`."""
+    return np.maximum(np.exp(exponent), DAMP_FLOOR)
+
+
 # literature defaults; a scenario's ``hidden`` block draws around them per seed
 SURFACE_STATE_DEFAULTS: dict[str, dict[str, float]] = {
     "Cu(111)": {"e0_ev": -0.44, "m_star": 0.38, "gamma_f_ev": 0.006, "gamma_0_ev": 0.018},
@@ -259,7 +271,7 @@ class SurfaceState:
                 continue
             lphi = float(np.maximum(self.l_phi_nm(e), 1e-6))
             H = np.zeros((n_pts, n_pts), dtype=complex)
-            H[iu] = _hankel0(k * rij) * np.exp(-rij / lphi)
+            H[iu] = _hankel0(k * rij) * _damping(-rij / lphi)
             H = H + H.T                                          # symmetric, zero on the diagonal
             J = np.eye(n_pts) + H.real                            # J0(k r)·damp is the real part of H
             M = np.eye(n_pts, dtype=complex) - (cs[:, None] / 2.0) * H
@@ -270,10 +282,10 @@ class SurfaceState:
                 for c in range(rho.shape[1]):
                     col = rho[:, c]
                     grid = np.linspace(float(col.min()), float(col.max()), self.TABLE_POINTS)
-                    hg = _hankel0(k * grid) * np.exp(-grid / lphi)
+                    hg = _hankel0(k * grid) * _damping(-grid / lphi)
                     h[:, c] = np.interp(col, grid, hg.real) + 1j * np.interp(col, grid, hg.imag)
             else:
-                h = _hankel0(k * rho) * np.exp(-rho * (1.0 / lphi))          # (n_pts, N)
+                h = _hankel0(k * rho) * _damping(-rho * (1.0 / lphi))        # (n_pts, N)
             j = h.real
             v = (cs[None, :] / 2.0) * np.linalg.solve(M.T, h.T).T
             # Re(v* J v) for the real symmetric J, by matrix products (the three-operand einsum
