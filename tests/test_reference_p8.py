@@ -65,5 +65,7 @@ def test_the_estimated_chance_of_discharge_follows_the_current_and_the_window():
     p_hi = p8.estimate_accident(v, i, -0.99, 0.5, 1100, t)
     p_lo_current = p8.estimate_accident(v, i * 1e-3, -0.99, 0.5, 1100, t)
     p_narrow = p8.estimate_accident(v, i, -0.5, 0.5, 740, t)
-    assert p_hi > 0.1 and p_lo_current < 0.05 and p_narrow < 0.01
+    # the synthetic current is scaled by 1e-3; the bound on p_lo_current moved from 0.05 to 0.1 with the y0 refit of 2026-12-23
+    # (0.029 -> 0.060: the yield is 2.1 times higher), the point is still that it is far below p_hi
+    assert p_hi > 0.1 and p_lo_current < 0.1 and p_narrow < 0.01
     assert p8.estimate_accident(v[:3], i[:3], -0.99, 0.5, 1100, t) == 1.0      # too few points to say: the worst
