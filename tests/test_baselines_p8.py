@@ -63,3 +63,20 @@ def test_the_band_of_an_au_minus_follows_the_tip_that_scales_the_heights():
     assert 70 < hi1 < 124 and 35 < hi2 < 60 and lo1 > 30
     assert p8.height_band([60.0, 61.0]) == p8.TILE_MINUS_PM                    # too few bumps: the default
 
+
+
+def _gauss_frame(fwhm_nm, height_m=100e-12, size_nm=24.0, px=240):
+    import numpy as np
+    npx = size_nm / px
+    yy, xx = np.mgrid[0:px, 0:px]
+    r = np.hypot(yy - px / 2, xx - px / 2) * npx
+    sig = fwhm_nm / 2.3548
+    return {"array": height_m * np.exp(-0.5 * (r / sig) ** 2), "nm_per_px": npx, "size_nm": size_nm, "center_nm": (0.0, 0.0)}
+
+
+def test_the_width_of_a_bump_tells_an_atom_from_a_swelling_of_the_film():
+    from stmbench.baselines.p8 import ATOM_FWHM_NM, bump_fwhm_nm
+    for fwhm, is_atom in ((0.56, True), (0.9, True), (1.4, False)):
+        w = bump_fwhm_nm(_gauss_frame(fwhm), 0.0, 0.0)
+        assert w is not None and abs(w - fwhm) < 0.2   # the 2 nm background takes some of a wide bump
+        assert (ATOM_FWHM_NM[0] <= w <= ATOM_FWHM_NM[1]) == is_atom

@@ -54,7 +54,14 @@ TILE_NM, TILE_PX, TILE_LINE_S, TILE_STEP_NM, MAX_RADIUS_NM = 120.0, 400, 0.3, 10
 #: an Au- in a tile (0.3 s per line, 400 nm/s): its height (pm above the island) between these; below, noise; above, an Au0
 TILE_MINUS_PM = (40.0, 98.0)
 #: the same atom in the fine frame (0.1 nm/px, where its centre is sampled) over in its tile: 1.3-1.6 for the atoms measured
-FINE_OVER_TILE = (0.9, 2.4)
+#: the tile's bump against the same bump in the fine frame: below the lower bound it is not the atom of the tile. The upper bound of 2.4 is gone:
+#: it only held back the phantoms of the tile frame (a swelling of the film, 25-50 pm in the fine frame), which ATOM_FWHM_NM now does,
+#: and it also held back four real Au0 atoms of 150 pm (ratios 2.42-2.69; seeds 27, 46, 49)
+FINE_OVER_TILE = (0.9, float("inf"))
+#: FWHM (nm) of an atom in the fine frame, from the azimuthal profile of the bump (``bump_fwhm_nm``). Seeds 0-35 and 46, 49: 29 Au-
+#: 0.550-0.574, 8 Au0 0.841-0.903 (the tip's atoms and the ghosts of a double tip alike), one Au0 under an unstable tip (seed 46) 1.015;
+#: the phantoms of the tile frame (no Au atom within 8 nm) 1.133-1.617. The upper bound is the middle of the last gap
+ATOM_FWHM_NM = (0.45, 1.07)
 EDGE_NM, ALONE_NM = 10.0, 5.0
 #: a bump this fraction of the atom's height, within ALONE_NM of it, is the image of the atom in a second apex of the tip
 GHOST_RATIO = (0.25, 0.95)
@@ -84,6 +91,43 @@ class PairFailed(Exception):
 
 def _bumps(frame: dict) -> list[tuple[float, float, float]]:
     return locate(frame, compact_r_nm=1.0, compact_frac=0.6)
+
+
+def bump_fwhm_nm(frame: dict, x: float, y: float) -> float | None:
+    """Full width at half maximum (nm) of the bump at (x, y) in a frame: the azimuthal mean of the background-subtracted image
+    around the bump's peak falls to half its height at half this radius. An Au atom is about 0.55-0.65 nm wide, a maximum of the
+    atomic lattice about 0.13-0.2 nm (it is only the surface's corrugation, 28-37 pm); None where the peak is not found."""
+    from ..analysis.adatoms import bumps as _bump_image
+    npx = float(frame["nm_per_px"])
+    _, hp = _bump_image(frame["array"], npx, compact_r_nm=1.0, compact_frac=0.6)
+    ny, nx = hp.shape
+    size = float(frame["size_nm"])
+    cx, cy = (float(t) for t in frame["center_nm"])
+    col = ((x - cx) / size + 0.5) * nx - 0.5
+    row = (0.5 - (y - cy) / size) * ny - 0.5
+    r0 = max(1, int(round(0.3 / npx)))
+    k, i = int(round(row)), int(round(col))
+    if not (r0 <= k < ny - r0 and r0 <= i < nx - r0):
+        return None
+    win = hp[k - r0:k + r0 + 1, i - r0:i + r0 + 1]
+    dk, di = np.unravel_index(int(np.argmax(win)), win.shape)
+    k, i = k - r0 + int(dk), i - r0 + int(di)
+    top = float(hp[k, i])
+    if top <= 0:
+        return None
+    yy, xx = np.mgrid[0:ny, 0:nx]
+    rr = np.hypot(yy - k, xx - i)                                           # px
+    sel = rr < 2.0 / npx
+    bins = np.rint(rr[sel]).astype(int)                                     # rings one pixel wide
+    prof = np.bincount(bins, weights=hp[sel]) / np.maximum(np.bincount(bins), 1)
+    below = np.flatnonzero(prof < 0.5 * top)
+    if below.size == 0:
+        return None
+    j = int(below[0])
+    if j == 0:
+        return 0.0
+    f = (prof[j - 1] - 0.5 * top) / max(prof[j - 1] - prof[j], 1e-30)
+    return float(2.0 * (j - 1 + f) * npx)
 
 
 def tile_centres(max_radius_nm: float = MAX_RADIUS_NM, step_nm: float = TILE_STEP_NM) -> list[tuple[float, float]]:
@@ -280,6 +324,8 @@ class Hunt:
         self.held = {"film": (float(fx), float(fy)), "sp": float(sp), "z": float(z2)}      # what the second parabola is held to
         self.log.setdefault("film_lift_nm", []).append([round(z2 - z0, 4), round(kappa, 3), round(sp, 4)])
         v.act("feedback", on=False)
+        self.i_film_pa = self.read_current_pa(0.0)                          # the -0.5 V current over the film at the held Z
+        self.log.setdefault("i_film_pa", []).append(round(self.i_film_pa, 3))
         v.act("move_tip", x_nm=float(atom[0]), y_nm=float(atom[1]))
         v.act("pll", on=True, amplitude_pm=self.amp)
         return 0.0
@@ -338,15 +384,26 @@ class Hunt:
         if not mine:
             raise PairFailed("atom_not_in_fine_frame")
         p = max(mine, key=lambda q: q[2])
+        # the weaker image of a double tip: a brighter spot within ALONE_NM that this one is GHOST_RATIO of is the atom, and the tip goes there
+        bright = [q for q in fine if q is not p and math.hypot(q[0] - p[0], q[1] - p[1]) < ALONE_NM and q[2] > p[2]
+                  and GHOST_RATIO[0] * q[2] <= p[2] <= GHOST_RATIO[1] * q[2]]
+        if bright:
+            p = max(bright, key=lambda q: q[2])
+            self.log.setdefault("ghost_switch", []).append(1)
         x, y = p[0], p[1]
         h_pm = p[2] * 1e12
         self.log.setdefault("fine_h_pm", []).append(round(h_pm, 1))
-        if not (FINE_OVER_TILE[0] <= h_pm / tile_h_pm <= FINE_OVER_TILE[1]):
+        fw = bump_fwhm_nm(ff, x, y)
+        self.log.setdefault("fine_fwhm_nm", []).append(None if fw is None else round(fw, 3))
+        if fw is None or not (ATOM_FWHM_NM[0] <= fw <= ATOM_FWHM_NM[1]):
+            raise PairFailed("not_an_atom_by_width")
+        if h_pm / tile_h_pm < FINE_OVER_TILE[0]:
             raise PairFailed("not_the_atom_of_the_tile")
         if any(math.hypot(q[0] - x, q[1] - y) < ALONE_NM and not (GHOST_RATIO[0] * p[2] <= q[2] <= GHOST_RATIO[1] * p[2])
                for q in fine if q is not p):
             raise PairFailed("not_alone")
         self.hold_height_over_film((x, y), fine, comp, vz)
+        self.log.setdefault("i_atom_pa", []).append(round(self.read_current_pa(0.0), 3))
         z_off = 0.0                                    # the sweeps' Z offset: the pulse is at the held Z, the sweeps may be further out
         t_pt = (SETTLE_MS + INTEG_MS) * 1e-3
         z_max = (DZ_MAX_A - 5.8) * 0.1                 # nm out from the held Z (5.8 A) to the evidence rule's 10 A with a margin
