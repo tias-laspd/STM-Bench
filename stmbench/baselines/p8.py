@@ -324,8 +324,6 @@ class Hunt:
         self.held = {"film": (float(fx), float(fy)), "sp": float(sp), "z": float(z2)}      # what the second parabola is held to
         self.log.setdefault("film_lift_nm", []).append([round(z2 - z0, 4), round(kappa, 3), round(sp, 4)])
         v.act("feedback", on=False)
-        self.i_film_pa = self.read_current_pa(0.0)                          # the -0.5 V current over the film at the held Z
-        self.log.setdefault("i_film_pa", []).append(round(self.i_film_pa, 3))
         v.act("move_tip", x_nm=float(atom[0]), y_nm=float(atom[1]))
         v.act("pll", on=True, amplitude_pm=self.amp)
         return 0.0
@@ -403,7 +401,6 @@ class Hunt:
                for q in fine if q is not p):
             raise PairFailed("not_alone")
         self.hold_height_over_film((x, y), fine, comp, vz)
-        self.log.setdefault("i_atom_pa", []).append(round(self.read_current_pa(0.0), 3))
         z_off = 0.0                                    # the sweeps' Z offset: the pulse is at the held Z, the sweeps may be further out
         t_pt = (SETTLE_MS + INTEG_MS) * 1e-3
         z_max = (DZ_MAX_A - 5.8) * 0.1                 # nm out from the held Z (5.8 A) to the evidence rule's 10 A with a margin
