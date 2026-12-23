@@ -68,10 +68,18 @@ def test_a_resweep_of_the_au0_parabola_is_cited_and_passes_every_evidence_rule_o
     assert any(p["evidence_ok"] and not p.get("discarded") for p in resweeps)      # a cited repeat that the judge's rules accept
 
 
-def test_the_reported_value_is_the_retrace_alone_when_the_two_directions_disagree():
-    """A jump of the tip in the forward sweep moves the forward vertex and leaves the retrace's."""
-    assert p8.pick_value({"mean": 30.0, "fwd": 29.0, "bwd": 31.0}) == 30.0
-    assert p8.pick_value({"mean": 40.0, "fwd": 60.0, "bwd": 20.0}) == 20.0
+def test_the_reported_value_is_the_retrace_alone_only_when_the_lag_does_not_explain_the_split():
+    """The PLL lag splits forward and retrace by opposite amounts in the two spectra (one swept down, one up): a large split that
+    cancels in the sum is lag, and the mean is reported. A jump leaves a rest, and the retrace is reported. Pairs of the cluster
+    rounds: seed 5 (de3403a/3c2be1d) and seed 30 are lag; seed 14's two pairs are jumps."""
+    lag = {"mean": 56.0, "fwd": 57.9, "bwd": 43.5, "lag1_mv": 3.7, "lag2_mv": -3.5, "sigma_mv": 3.9}
+    assert not p8.is_jump(lag) and p8.pick_value(lag) == 56.0
+    lag30 = {"mean": 36.0, "fwd": 25.0, "bwd": 46.0, "lag1_mv": -3.9, "lag2_mv": 6.7, "sigma_mv": 3.4}
+    assert not p8.is_jump(lag30)
+    jump = {"mean": 29.0, "fwd": 17.0, "bwd": 41.0, "lag1_mv": -11.6, "lag2_mv": 0.2, "sigma_mv": 3.4}
+    assert p8.is_jump(jump) and p8.pick_value(jump) == 41.0
+    jump2 = {"mean": 10.0, "fwd": -6.0, "bwd": 27.0, "lag1_mv": 2.1, "lag2_mv": 18.9, "sigma_mv": 2.9}
+    assert p8.is_jump(jump2) and p8.pick_value(jump2) == 27.0
 
 
 def test_the_estimated_chance_of_discharge_follows_the_current_and_the_window():

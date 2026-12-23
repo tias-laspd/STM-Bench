@@ -100,16 +100,25 @@ def switched(i_ref_pa: float, i_now_pa: float, factor: float = 1.6) -> bool:
     return r > factor or r < 1.0 / factor
 
 
-#: forward and retrace differences disagree by more than this: a jump of the tip in the forward sweep (it moves the forward vertex and
-#: leaves the retrace's, which is the same sweep shifted by a constant). The clean pairs of seeds 0-69 differ by 3.3 mV (sd, 3 sigma 10),
-#: the jumps by 15 mV and more
-JUMP_MV = 12.0
+#: A jump of the tip in the middle of a pair moves the vertices of one spectrum's forward and retrace sweeps apart by more than the PLL's
+#: lag does. The lag shifts a vertex along the sweep: the first spectrum is swept down and the second up, so their forward-minus-retrace
+#: vertex splits (lag1, lag2 below) are equal and opposite and their sum is zero up to the fits' noise; a jump leaves a rest. The sum
+#: is read from the four fits; its sd is the pair's own ``sigma_mv``. Seeds 0-69, both cluster rounds (282 windows of fits): |sum| is
+#: 1.4 mV at the median and 3.7 at the 90th percentile, 6.4 at most outside seed 14 (2.1 sigma); the two pairs of seed 14, the
+#: only true jumps, are at 11.4 and 21.0 mV (3.4 and 7.2 sigma). The fwd - bwd split itself cannot tell them apart: it is twice
+#: |lag1 - lag2|, 12-21 mV for ordinary pairs whose lag is large, and 24-34 mV for those two
+JUMP_SIGMA = 3.0
+
+
+def is_jump(m: dict) -> bool:
+    """Whether the pair's four vertices show a jump: the two spectra's forward/retrace splits do not cancel (see ``JUMP_SIGMA``)."""
+    return abs(m["lag1_mv"] + m["lag2_mv"]) > JUMP_SIGMA * m["sigma_mv"]
 
 
 def pick_value(m: dict) -> float:
-    """The reported Delta V*: the mean of the forward and the retrace difference (the PLL lag cancels); the retrace's alone when the two
-    disagree by more than ``JUMP_MV`` (read from the data, not from the ledger's jump flag)."""
-    return float(m["mean"] if abs(m["fwd"] - m["bwd"]) <= JUMP_MV else m["bwd"])
+    """The reported Delta V*: the mean of the forward and the retrace difference (the PLL lag cancels); the retrace's alone when the
+    pair shows a jump (:func:`is_jump`, read from the data, not from the ledger's jump flag)."""
+    return float(m["bwd"] if is_jump(m) else m["mean"])
 
 
 #: the detour: a sweep whose estimated chance of discharging the Au- is above P_DETOUR is taken further out by a Z offset, the pulse
@@ -409,7 +418,7 @@ class _Ref:
             m = out.get(str(wv))
             if m is not None:
                 row["value_mv"], row["value_window_v"] = pick_value(m), wv
-                row["value_from"] = "mean" if abs(m["fwd"] - m["bwd"]) <= JUMP_MV else "retrace"
+                row["value_from"] = "retrace" if is_jump(m) else "mean"
                 break
         row["abs_err_mv"] = None if (row["value_mv"] is None or vm is None) else row["value_mv"] - vm
         return row

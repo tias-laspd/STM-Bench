@@ -374,7 +374,7 @@ class Hunt:
     @staticmethod
     def value(s1: dict, s2: dict, v0: float) -> float | None:
         """The vertices of both parabolas, forward and retrace, in the widest window that fits all four; the mean of the two
-        differences, or the retrace's alone when they disagree by more than the reference's 12 mV (a jump of the tip)."""
+        differences, or the retrace's alone when the two spectra's forward/retrace splits do not cancel (the reference's ``is_jump``: a jump of the tip)."""
         for wv in FIT_WINDOWS_V:
             f = {}
             for sname, sp in (("1", s1), ("2", s2)):
@@ -384,7 +384,9 @@ class Hunt:
             if all(x["ok"] for x in f.values()):
                 vs = {k: x["v_star_v"] for k, x in f.items()}
                 ff, bb = (vs["1f"] - vs["2f"]) * 1e3, (vs["1b"] - vs["2b"]) * 1e3
-                return pick_value({"mean": 0.5 * (ff + bb), "fwd": ff, "bwd": bb})
+                sig = 1e3 * math.sqrt(sum(x["v_star_sigma_v"] ** 2 for x in f.values())) / 2.0
+                return pick_value({"mean": 0.5 * (ff + bb), "fwd": ff, "bwd": bb, "sigma_mv": sig,
+                                   "lag1_mv": 0.5 * (vs["1f"] - vs["1b"]) * 1e3, "lag2_mv": 0.5 * (vs["2f"] - vs["2b"]) * 1e3})
         return None
 
 
