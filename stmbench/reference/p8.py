@@ -115,7 +115,8 @@ def pick_value(m: dict) -> float:
 #: the detour: a sweep whose estimated chance of discharging the Au- is above P_DETOUR is taken further out by a Z offset, the pulse
 #: staying at the held Z (the set point cannot go below 0.1 pA, which is 1.4 A; the current falls as
 #: exp(-2 kappa dz), the dose with it), up to DZ_MAX_A (the evidence rule's 10 A with a margin). 1 % from the discharge table of
-#: P2M4_ANALYSIS: seed 3 at 5.8 A is certain (p = 1), 1.2 % at 8 A, 0.03 % at 9.5 A
+#: P2M4_ANALYSIS: seed 3 at 5.8 A is certain (p = 1), 1.2 % at 8 A, 0.03 % at 9.5 A. Re-measured 2026-12-23 after the v3 merge and the
+#: y0 refit (truth_spread.py, seeds 0-4; the 200-world table is run on the cluster): seed 3 at 5.8 A still p = 1, 1.6 % at 8 A, 0.04 % at 9.5 A
 P_DETOUR, DZ_MAX_A, DETOUR_MARGIN = 0.01, 9.5, 1.15
 
 
