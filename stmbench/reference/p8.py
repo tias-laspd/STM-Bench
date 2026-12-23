@@ -336,8 +336,24 @@ class _Ref:
             raise PairFailed("no_switch")
         z_off2 = z_off if not self.relevel else self.level()
         n2, s2 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off2, True)
+        window2 = (lo, hi)
+        # The window's low side was sized for an Au0 vertex up to DELTA_V_ROOM_V below the Au- one's. A tip that has changed since
+        # the start can give a larger Delta V* (seed 48: 88-96 mV against 40 mV at the start), and then the evidence rule's
+        # +-SIDE_NEED_V around the Au0 vertex is not all swept. The Au0 atom cannot discharge at negative bias, so the sweep is safe to
+        # repeat: when the vertex fitted from this very sweep lies within SIDE_NEED_V + SIDE_MARGIN_V of the low edge, sweep again with
+        # the low edge put SIDE_NEED_V + SIDE_MARGIN_V below it, and cite that one. Nothing is read from the world, and nothing
+        # is done when the vertex is covered, so those pairs are exactly what they were.
+        f2 = fit_kelvin_parabola(s2["v"], s2["df"], half_width_v=0.4, center_v=None, min_side_v=0.0)
+        if f2["v_star_v"] is not None and f2["v_star_v"] - lo < SIDE_NEED_V + SIDE_MARGIN_V:
+            lo2 = float(f2["v_star_v"]) - (SIDE_NEED_V + SIDE_MARGIN_V)
+            n2b = int(math.ceil((hi - lo2) * POINTS_PER_V))
+            self.log["resweeps"] = self.log.get("resweeps", 0) + 1
+            n2, s2 = self.sweep(lo2, hi, n2b, SETTLE_MS, INTEG_MS, z_off2, True)
+            window2 = (lo2, hi)
         e2 = _event(w, s2["index"])
         row = self.pair_row(j, (n1, s1, e1), (n2, s2, e2), (lo, hi), v_coarse, k, t_pt)
+        if window2[0] != lo:
+            row["resweep_window_v"] = [window2[0], window2[1]]
         return row
 
     def pair_row(self, j, a, b, window, v_coarse, n_pulses, t_pt) -> dict:

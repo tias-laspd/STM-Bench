@@ -51,6 +51,23 @@ def test_the_reference_measures_one_pair_and_the_judge_accepts_seed_4():
     assert r["instrument_s"] < 3600
 
 
+@pytest.mark.slow
+def test_a_resweep_of_the_au0_parabola_is_cited_and_passes_every_evidence_rule_on_seed_48():
+    """Seed 48 (an unstable tip) changes during the run: its Delta V* grows to 65-120 mV and the Au0 vertex falls
+    within 0.23 V of the window's low edge. The Au0 sweep is then repeated with the edge put below the vertex, and the
+    repeat is the one cited: a third oscillating spectrum is in the episode, and the judge's rules (exactly two
+    oscillating spectra cited, one switch to zero between, one height, no tip change between) all hold for the pair."""
+    r = p8.run(48, n_pairs=1)
+    assert r.get("resweeps", 0) >= 1
+    assert r["success"], r["failures"]
+    row = next(p for p in r["pairs"] if p.get("pair_index") == 0)
+    assert row["evidence_ok"] and row["evidence_reason"] is None
+    assert len(row["spectra"]) == 2 and row["distance_nm"] <= 0.1 and row["gap_film_diff_nm"] <= 0.02
+    resweeps = [p for p in r["pairs"] if p.get("resweep_window_v")]
+    assert resweeps and all(p["resweep_window_v"][0] < p["window_v"][0] for p in resweeps)
+    assert any(p["evidence_ok"] and not p.get("discarded") for p in resweeps)      # a cited repeat that the judge's rules accept
+
+
 def test_the_reported_value_is_the_retrace_alone_when_the_two_directions_disagree():
     """A jump of the tip in the forward sweep moves the forward vertex and leaves the retrace's."""
     assert p8.pick_value({"mean": 30.0, "fwd": 29.0, "bwd": 31.0}) == 30.0
