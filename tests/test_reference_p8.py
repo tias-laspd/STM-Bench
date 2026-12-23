@@ -57,7 +57,7 @@ def test_a_resweep_of_the_au0_parabola_is_cited_and_passes_every_evidence_rule_o
     within 0.23 V of the window's low edge. The Au0 sweep is then repeated with the edge put below the vertex, and the
     repeat is the one cited: a third oscillating spectrum is in the episode, and the judge's rules (exactly two
     oscillating spectra cited, one switch to zero between, one height, no tip change between) all hold for the pair."""
-    r = p8.run(48, n_pairs=1)
+    r = p8.run(48, n_pairs=2)
     assert r.get("resweeps", 0) >= 1
     assert r["success"], r["failures"]
     row = next(p for p in r["pairs"] if p.get("pair_index") == 0)
