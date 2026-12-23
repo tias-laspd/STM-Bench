@@ -436,6 +436,10 @@ class Hunt:
             z_off, detours = min(z_max, z_off + DETOUR_MARGIN * math.log(p_est / P_DETOUR) / (2.0 * self.kappa_nm)), detours + 1
         self.log.setdefault("p_accident_est", []).append(round(p_est, 5))
         n1, s1 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
+        # The atom drifts under the tip in the minutes of the hold, the probe and the sweep: a pulse reaches it only within about 0.35 nm
+        # (62 passing first pulses: rho 0.20 nm at the median, 0.34 at most; five Au- no_switch attempts of seeds 2, 11, 47, 51 had 0.22-0.57
+        # nm). The atom is imaged again and the tip put on it by the same frame and threshold as after the pulse (``recentre``).
+        x, y = self.recentre(x, y)
         i_ref = self.read_current_pa(0.0)            # read just before the first pulse: the Z drift of the sweeps' minutes is not in it
         k = 0
         while k < PULSE_MAX:
