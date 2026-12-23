@@ -277,6 +277,7 @@ class Hunt:
             sp *= math.exp(-2.0 * kappa * err)
             z2 = z_at(sp, 8.0)
         self.kappa_nm = kappa
+        self.held = {"film": (float(fx), float(fy)), "sp": float(sp), "z": float(z2)}      # what the second parabola is held to
         self.log.setdefault("film_lift_nm", []).append([round(z2 - z0, 4), round(kappa, 3), round(sp, 4)])
         v.act("feedback", on=False)
         v.act("move_tip", x_nm=float(atom[0]), y_nm=float(atom[1]))
@@ -303,8 +304,27 @@ class Hunt:
             if shift > RECENTRE_MOVE_NM:
                 x, y = q[0], q[1]
         self.log.setdefault("recentre_shift_nm", []).append(round(shift, 4))
-        self.hold_height_over_film((x, y), fine, (0.0, 0.0), 0.0)
+        self.rehold((x, y))
         return x, y
+
+    def rehold(self, atom: tuple[float, float]) -> None:
+        """The height of the first parabola again, not a new one: back to the film point of the first hold, the same set point, the
+        same wait, then the loop is opened and the tip goes to the atom. At one point and one current the gap is the same whatever the
+        Z the loop takes there (it follows the sample's Z drift, 0.01-0.02 nm between the holds, 80 s apart); correcting that Z
+        to the first hold's (the exp(-2 kappa err) correction) put the two parabolas 0.006-0.013 nm apart in height, the set point
+        alone 0.0004-0.006 (10 seeds, seed 31 and seed 0 included). z0 and kappa are not measured again: in round 3c2be1d the
+        first hold of seed 0 reached 0.035 nm of the 0.08 and the second 0.079, and the parabolas were 0.022 nm apart in height
+        (the limit is 0.02). The Z difference is logged (``rehold_dz_nm``)."""
+        v = self.v
+        fx, fy = self.held["film"]
+        v.act("move_tip", x_nm=fx, y_nm=fy)
+        v.act("wait", seconds=15.0)
+        v.act("set_setpoint", current_pa=self.held["sp"])
+        v.act("wait", seconds=8.0)
+        self.log.setdefault("rehold_dz_nm", []).append(round(self.held["z"] - float(v.status()["z_nm"]), 4))
+        v.act("feedback", on=False)
+        v.act("move_tip", x_nm=float(atom[0]), y_nm=float(atom[1]))
+        v.act("pll", on=True, amplitude_pm=self.amp)
 
     def pair(self, atom: tuple[float, float], dist_nm: float, tile_h_pm: float) -> dict:
         v = self.v
