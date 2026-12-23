@@ -80,3 +80,29 @@ def test_the_width_of_a_bump_tells_an_atom_from_a_swelling_of_the_film():
         w = bump_fwhm_nm(_gauss_frame(fwhm), 0.0, 0.0)
         assert w is not None and abs(w - fwhm) < 0.2   # the 2 nm background takes some of a wide bump
         assert (ATOM_FWHM_NM[0] <= w <= ATOM_FWHM_NM[1]) == is_atom
+
+
+def test_a_failed_pair_leaves_the_loop_closed_for_the_next_tile():
+    """After no_switch the feedback was left off and the sensor oscillating: every later tile was a flat frame (seeds 45, 48, 49, 61 of round c31bd18)."""
+    from stmbench.baselines.p8 import Hunt
+
+    class Stub:
+        def __init__(self):
+            self.acts, self.st = [], {"feedback": False, "oscillating": True}
+
+        def status(self):
+            return dict(self.st)
+
+        def act(self, name, **kw):
+            self.acts.append((name, kw))
+            return {}
+
+    h = Hunt.__new__(Hunt)
+    h.v = Stub()
+    h.restore_imaging()
+    names = [a[0] for a in h.v.acts]
+    assert names[:3] == ["pll", "feedback", "set_bias"] and ("feedback", {"on": True}) in h.v.acts
+    h.v = Stub()
+    h.v.st = {"feedback": True, "oscillating": False}
+    h.restore_imaging()
+    assert h.v.acts == []

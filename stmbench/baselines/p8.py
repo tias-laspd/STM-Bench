@@ -351,6 +351,21 @@ class Hunt:
         self.rehold((x, y))
         return x, y
 
+    def restore_imaging(self) -> None:
+        """After a pair that failed with the loop open (no_switch, the current changing, the probe's vertex out of range) the
+        instrument is left with the feedback off and the sensor oscillating, and the next tile would be scanned with the Z fixed: a flat
+        frame without bumps. In c31bd18 four worlds (seeds 45, 48, 49, 61) scanned 47-52 such tiles to the end of the budget after one
+        no_switch. The loop is closed again at the imaging bias and current, as the pair does before its frames."""
+        st = self.v.status()
+        if st.get("feedback") and not st.get("oscillating"):
+            return
+        v = self.v
+        v.act("pll", on=False)
+        v.act("feedback", on=True)
+        v.act("set_bias", bias_v=SET_V)
+        v.act("set_setpoint", current_pa=SETPOINT_PA)
+        v.act("wait", seconds=3.0)
+
     def rehold(self, atom: tuple[float, float]) -> None:
         """The height of the first parabola again, not a new one: back to the film point of the first hold, the same set point, the
         same wait, then the loop is opened and the tip goes to the atom. At one point and one current the gap is the same whatever the
@@ -504,6 +519,7 @@ def play(v: Blind, log: dict) -> dict | None:
                 out = h.pair((x, y), dist, hh * 1e12)
             except PairFailed as exc:
                 failures.append(str(exc.args[0]))
+                h.restore_imaging()
                 continue
             out["tile_h_pm"] = hh * 1e12
             out["attempts"] = attempts
