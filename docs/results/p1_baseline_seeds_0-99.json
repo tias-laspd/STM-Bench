@@ -1,4 +1,5 @@
 {
+ "note": "P1 scripted baseline (stmbench/baselines/p1.py, no truth), development seeds 0-99: the baseline was written and tuned on them; code 84be17a (bench/v3: the standing waves beside a step are in every topograph, one junction has one current, a move's sample count does not hang on the last digit); run on khwu, job 78136 (one node, 96 processes), 2026-12-18, no protocol, tolerance or budget changed; 67a341a, the code before, ran on the same seeds in job 78135; judge run on every seed. The file this one replaces is in git history at 67a341a. Instrument-time percentiles as stmbench.baselines.summarize (p90 by nearest rank). See docs/DESIGN.md section 9.11 and its entry of 2026-12-18.",
  "summary": {
   "n": 100,
   "success_rate": 0.99,

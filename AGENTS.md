@@ -217,7 +217,9 @@ These apply across the simulator, the instrument, the judge and the presentation
    and an export carry `api_version`: a change to what an agent can call, or to the record kinds, bumps
    it, `verify`, `replay` and `grade` refuse another version (it needs the code of its own; they never
    replay it into a mismatch), and the replay for an audience and the report tables keep reading the
-   older ledgers.
+   older ledgers. An export also carries its own `version`: raise it when the same calls measure other
+   numbers (the golden digests of the paper scenarios move beyond rounding), so that the grader of
+   another release reports a wrong pairing instead of scoring a good episode 0.
 9. **Preserve binary contracts and their provenance.** Command names, field widths, array
    counts and reply layouts are client contracts. Do not infer widths from unannotated Python
    handlers or rename commands. Check the bytes against the documented layout.

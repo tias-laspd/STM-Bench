@@ -18,8 +18,9 @@ a log that might name a seed, into a repository.
 
 1. **Main route: our fork's workflow** `build-stm-eval` (OSWorld-Science fork, branch `eval-guest-check` of the runner
    clone; file `.github/workflows/build-stm-eval.yml`). A GitHub-hosted `ubuntu-24.04` runner has KVM and Docker; the workflow
-   checks out the frozen commit of HamsterPark/STM-Bench (which must already be pushed there), writes the task list from a
-   repository secret, downloads the base image and runs **this** `build_image.sh`, then uploads the products to a **private**
+   checks out the frozen commit of tias-laspd/STM-Bench (until December 2026 HamsterPark/STM-Bench; it must already be
+   pushed there), writes the task list from a repository secret, downloads the base image, repairs its file system
+   ([below](#the-damaged-file-in-the-public-base-image)) and runs **this** `build_image.sh`, then uploads the products to a **private**
    Hugging Face repository given as an input (never the delivered dataset or its pull requests: the workflow and
    `upload_products.py` refuse it). No artifact stays on GitHub, no public release, no public dataset. To use it, once the
    freeze commit is fixed (nothing is pushed or triggered before the coordinator says so):
@@ -83,11 +84,28 @@ of them.
 - our runner fork (OSWorld-Science), on the branch that holds `scripts/vm_prep/stm_eval/` and the `ubuntu_stm_eval`
   snapshot (the local branch `eval-guest-check` of the clone used for the delivery). It does the booting, provisioning
   and baking of the VM, through `osci`.
-- the pristine OSWorld image at `<runner>/vm/base/Ubuntu.qcow2` (`scripts/vm_prep/base/download_base.sh` of the runner
-  downloads it, about 24 GB; the build refuses an image with a backing file).
+- the OSWorld image at `<runner>/vm/base/Ubuntu.qcow2` (`scripts/vm_prep/base/download_base.sh` of the runner
+  downloads it, about 24 GB; the build refuses an image with a backing file), its file system repaired once (next section).
 - the private task list, `tasks.json`, **outside the repository**: `{"<task id>": {"scenario": ..., "seed": ...}, ...}`,
   9 entries for the first batch, 21 for the full evaluation version (`--expect-tasks` says which; it has no default). Mode 0600. It is read for its shape (and for the task ids, to pick which tasks the
   check boots); no seed is printed, logged or put on a command line.
+
+## The damaged file in the public base image
+
+The public OSWorld image holds one inode with a wrong checksum (found in December 2026 in the images of v1 and v2: inode
+1214912, a translation file of VS Code; the only one of 314,971 inodes in v2's root file system). No task needs the file, but
+the guest mounts its root with `errors=remount-ro`: whatever touches that inode first turns the root file system read-only,
+the console can no longer write its export, and the episode is lost. An image inherits the damage from the base it is built
+from, so the base is repaired once, before the build, without booting it:
+
+```bash
+sudo deploy/eval/repair_fs.sh --repair <runner>/vm/base/Ubuntu.qcow2    # e2fsck -fy, then a read-only pass
+sudo deploy/eval/repair_fs.sh <out>/ubuntu_stm_eval.qcow2               # afterwards: the built image must be clean
+```
+
+[`repair_fs.sh`](repair_fs.sh) needs root, the `nbd` kernel module, `qemu-utils` and `e2fsprogs`. `--repair` works in place on an
+image that is already built as well (v1's and v2's); its sha256 then no longer matches the published one. The workflow runs
+both commands.
 
 ## The three inputs, as the build takes them
 
@@ -105,6 +123,7 @@ of them.
 ```bash
 # once: the base image and the QEMU container
 (cd <runner> && scripts/vm_prep/base/download_base.sh)
+sudo deploy/eval/repair_fs.sh --repair <runner>/vm/base/Ubuntu.qcow2
 docker pull happysixd/osworld-docker
 
 # what can be checked without building (also on a machine without KVM: the machine checks then say what is missing)

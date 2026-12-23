@@ -1,12 +1,12 @@
 {
  "provenance": {
-  "commit": "1918eaa",
-  "date": "2026-11-17",
-  "command": "python -m stmbench.cli reference --paper P4 --seeds 150 --first-seed 0 --jobs 8 --json ...",
-  "where": "khwu cluster, job 66801, 8 workers, Python 3.13, Linux",
+  "commit": "84be17a",
+  "date": "2026-12-18",
+  "command": "python -m stmbench.cli reference --paper P4 --seeds 150 --first-seed 0 --jobs 96 --json ...",
+  "where": "khwu cluster, job 78141, 96 workers, Python 3.13, Linux",
   "rig": "reference-stm with an etched W tip (no qPlus fork)",
-  "control": "the parent 39fcd13 (qPlus tip), same command, job 66821: no seed changes outcome between the two commits",
-  "previous_version": "the file of 2026-10-14 (code of that day) is in git history at 39fcd13; this file replaces it with a re-run of the current code, no protocol or tolerance change"
+  "control": "the code before, 67a341a, same command, job 78140: no seed changes outcome between the two commits",
+  "previous_version": "the file of 2026-11-17 (code 1918eaa) is in git history at 67a341a; this file replaces it with a re-run of the current code, no protocol, tolerance or budget change"
  },
  "summary": {
   "n": 150,

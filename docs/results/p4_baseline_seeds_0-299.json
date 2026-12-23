@@ -1,12 +1,12 @@
 {
  "provenance": {
-  "commit": "1918eaa",
-  "date": "2026-11-17",
-  "command": "python -m stmbench.cli baseline --paper P4 --seeds 300 --first-seed 0 --jobs 8 --json ...",
-  "where": "khwu cluster, job 66807, 8 workers, Python 3.13, Linux",
+  "commit": "84be17a",
+  "date": "2026-12-18",
+  "command": "python -m stmbench.cli baseline --paper P4 --seeds 600 --first-seed 0 --jobs 96 --json ...",
+  "where": "khwu cluster, job 78141, 96 workers, Python 3.13, Linux",
   "rig": "reference-stm with an etched W tip (no qPlus fork)",
-  "control": "the parent 39fcd13 (qPlus tip), same command, job 66817: no seed changes outcome between the two commits",
-  "previous_version": "the file of 2026-10-14 (code of that day) is in git history at 39fcd13; this file replaces it with a re-run of the current code, no protocol or tolerance change"
+  "control": "the code before, 67a341a, same command, job 78140: no seed changes outcome between the two commits",
+  "previous_version": "the file of 2026-11-17 (code 1918eaa) is in git history at 67a341a; this file replaces it with a re-run of the current code, no protocol, tolerance or budget change"
  },
  "summary": {
   "n": 300,
@@ -34,9 +34,9 @@
    }
   },
   "instrument_s": {
-   "median": 1031.2955171418073,
+   "median": 1034.519811394102,
    "p90": 1623.7806703436218,
-   "max": 3155.795763581881
+   "max": 3770.903068329586
   },
   "failures": {
    "claims failed: target_site": 2
@@ -56,9 +56,9 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.0035506957190767725
+    "target_site": 0.004284670198022856
    },
-   "instrument_s": 1981.8629531506813,
+   "instrument_s": 1956.8629521506814,
    "tip_condition": "blunt",
    "atoms_tried": 1,
    "tip_first": "blunt",
@@ -107,8 +107,8 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 0,
-     "off_goal_nm": 0.012
+     "hops": 9,
+     "off_goal_nm": 0.007
     }
    ],
    "r_success_kohm": 131.072
@@ -182,11 +182,11 @@
      "off_goal_nm": 0.011
     }
    ],
+   "r_success_kohm": 131.072,
    "tip_mid": 1,
    "recoveries": [
     "conditioned"
-   ],
-   "r_success_kohm": 131.072
+   ]
   },
   {
    "paper": "P4",
@@ -201,9 +201,9 @@
    "on_goal": true,
    "n_bystanders": 2,
    "abs_err": {
-    "target_site": 0.0037251669149762105
+    "target_site": 0.005667081747912975
    },
-   "instrument_s": 1711.3005661425796,
+   "instrument_s": 1767.4349050460787,
    "tip_condition": "blunt",
    "atoms_tried": 1,
    "tip_first": "blunt",
@@ -238,7 +238,8 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 4.11
     },
     {
      "r_kohm": 204.8,
@@ -259,7 +260,7 @@
     {
      "r_kohm": 83.9,
      "hops": 17,
-     "off_goal_nm": 0.03
+     "off_goal_nm": 0.007
     }
    ],
    "r_success_kohm": 83.88608000000002
@@ -455,7 +456,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 15,
+     "hops": 6,
      "off_goal_nm": 0.201
     },
     {
@@ -584,7 +585,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 7,
+     "hops": 9,
      "off_goal_nm": 0.009
     }
    ],
@@ -1163,10 +1164,10 @@
      "off_goal_nm": 0.011
     }
    ],
+   "r_success_kohm": 163.84,
    "recoveries": [
     "poked"
-   ],
-   "r_success_kohm": 163.84
+   ]
   },
   {
    "paper": "P4",
@@ -1523,7 +1524,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 4,
+     "hops": 3,
      "off_goal_nm": 0.014
     }
    ],
@@ -2035,9 +2036,9 @@
    "on_goal": true,
    "n_bystanders": 2,
    "abs_err": {
-    "target_site": 0.003932194694443786
+    "target_site": 0.010304955110381743
    },
-   "instrument_s": 1261.0843237354384,
+   "instrument_s": 1288.1130473517242,
    "tip_condition": "blunt",
    "atoms_tried": 1,
    "tip_first": "blunt",
@@ -2057,9 +2058,6 @@
    "ruler_atoms": 3,
    "survey_atoms": 3,
    "candidates": 2,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     9.018178514143575,
     13.714182996029056
@@ -2091,16 +2089,23 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 1,
-     "off_goal_nm": 3.987
+     "hops": 0
     },
     {
      "r_kohm": 83.9,
-     "hops": 17,
-     "off_goal_nm": 0.094
+     "hops": 16,
+     "off_goal_nm": 0.151
+    },
+    {
+     "r_kohm": 83.9,
+     "hops": 1,
+     "off_goal_nm": 0.097
     }
    ],
-   "r_success_kohm": 83.88608000000002
+   "r_success_kohm": 83.88608000000002,
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -2284,7 +2289,7 @@
     },
     {
      "r_kohm": 67.1,
-     "hops": 9,
+     "hops": 10,
      "off_goal_nm": 1.253
     },
     {
@@ -3140,7 +3145,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 12,
+     "hops": 6,
      "off_goal_nm": 0.013
     }
    ],
@@ -3212,9 +3217,9 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.004524896628396599
+    "target_site": 0.04706808549319456
    },
-   "instrument_s": 1164.126518288847,
+   "instrument_s": 1245.1391060003507,
    "tip_condition": "double",
    "atoms_tried": 1,
    "tip_first": "double",
@@ -3242,7 +3247,8 @@
    "attempts": [
     {
      "r_kohm": 400.0,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 3.976
     },
     {
      "r_kohm": 320.0,
@@ -3255,12 +3261,12 @@
     {
      "r_kohm": 204.8,
      "hops": 7,
-     "off_goal_nm": 2.203
+     "off_goal_nm": 2.208
     },
     {
      "r_kohm": 163.8,
-     "hops": 9,
-     "off_goal_nm": 0.011
+     "hops": 0,
+     "off_goal_nm": 0.02
     }
    ],
    "r_success_kohm": 163.84
@@ -3671,7 +3677,7 @@
    "attempts": [
     {
      "r_kohm": 400.0,
-     "hops": 6,
+     "hops": 8,
      "off_goal_nm": 2.337
     },
     {
@@ -4025,7 +4031,7 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 2,
+     "hops": 1,
      "off_goal_nm": 0.004
     }
    ],
@@ -4161,11 +4167,11 @@
      "off_goal_nm": 0.005
     }
    ],
+   "r_success_kohm": 104.8576,
    "tip_mid": 1,
    "recoveries": [
     "conditioned"
-   ],
-   "r_success_kohm": 104.8576
+   ]
   },
   {
    "paper": "P4",
@@ -4988,7 +4994,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 8,
+     "hops": 17,
      "off_goal_nm": 0.26
     },
     {
@@ -5272,9 +5278,6 @@
    "ruler_atoms": 4,
    "survey_atoms": 4,
    "candidates": 2,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     29.93813376122671,
     -10.447050161124011
@@ -5298,11 +5301,14 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 2,
+     "hops": 1,
      "off_goal_nm": 0.059
     }
    ],
-   "r_success_kohm": 163.84
+   "r_success_kohm": 163.84,
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -5437,7 +5443,7 @@
     },
     {
      "r_kohm": 83.9,
-     "hops": 14,
+     "hops": 13,
      "off_goal_nm": 0.013
     }
    ],
@@ -5463,6 +5469,7 @@
    "atoms_tried": 1,
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 1,
    "drift_atoms": [
     5,
     3
@@ -5497,16 +5504,15 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 16,
+     "hops": 3,
      "off_goal_nm": 0.009
     }
    ],
+   "r_success_kohm": 204.8,
    "tip_mid": 1,
-   "tip_rounds": 1,
    "recoveries": [
     "conditioned"
-   ],
-   "r_success_kohm": 204.8
+   ]
   },
   {
    "paper": "P4",
@@ -5621,7 +5627,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 12,
+     "hops": 8,
      "off_goal_nm": 0.007
     }
    ],
@@ -6373,7 +6379,7 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 1,
+     "hops": 3,
      "off_goal_nm": 3.597
     },
     {
@@ -6432,7 +6438,7 @@
     },
     {
      "r_kohm": 320.0,
-     "hops": 8,
+     "hops": 1,
      "off_goal_nm": 0.004
     }
    ],
@@ -6596,12 +6602,12 @@
     "target_site": true,
     "bystander_max_shift_nm": true
    },
-   "on_goal": true,
+   "on_goal": false,
    "n_bystanders": 4,
    "abs_err": {
-    "target_site": 0.011840881339877284
+    "target_site": 0.007991501872568817
    },
-   "instrument_s": 856.1158920318031,
+   "instrument_s": 786.5641146047425,
    "tip_condition": "unstable",
    "atoms_tried": 1,
    "tip_first": "ok",
@@ -6629,21 +6635,20 @@
    "attempts": [
     {
      "r_kohm": 400.0,
-     "hops": 1,
-     "off_goal_nm": 4.098
+     "hops": 0
+    },
+    {
+     "r_kohm": 320.0,
+     "hops": 3,
+     "off_goal_nm": 0.26
     },
     {
      "r_kohm": 320.0,
      "hops": 1,
-     "off_goal_nm": 3.663
-    },
-    {
-     "r_kohm": 256.0,
-     "hops": 15,
-     "off_goal_nm": 0.014
+     "off_goal_nm": 0.031
     }
    ],
-   "r_success_kohm": 256.0
+   "r_success_kohm": 320.0
   },
   {
    "paper": "P4",
@@ -6687,12 +6692,12 @@
    "attempts": [
     {
      "r_kohm": 400.0,
-     "hops": 2,
+     "hops": 1,
      "off_goal_nm": 3.449
     },
     {
      "r_kohm": 320.0,
-     "hops": 2,
+     "hops": 6,
      "off_goal_nm": 0.244
     },
     {
@@ -6714,46 +6719,34 @@
     "bystander_max_shift_nm": true
    },
    "on_goal": true,
-   "n_bystanders": 2,
+   "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.009815163419938483
+    "target_site": 0.0024960402640709072
    },
-   "instrument_s": 2193.8558151296147,
+   "instrument_s": 1289.0213673561166,
    "tip_condition": "blunt",
-   "atoms_tried": 2,
+   "atoms_tried": 1,
    "tip_first": "blunt",
-   "pokes": 6,
+   "pokes": 3,
    "tip_rounds": 1,
    "drift_atoms": [
-    3,
-    2
+    3
    ],
    "passed_over": [
     {
      "neighbour": 2,
      "edge": 3
-    },
-    {
-     "edge": 5,
-     "goal": 1,
-     "neighbour": 2
-    },
-    {
-     "goal": 1,
-     "edge": 4,
-     "avoid": 1,
-     "neighbour": 1
     }
    ],
-   "lattice_deg": 29.172,
-   "lattice_rms_nm": 0.01166738677321065,
-   "lattice_vectors": 45,
-   "ruler_atoms": 10,
-   "survey_atoms": 10,
-   "candidates": 3,
+   "lattice_deg": 29.188000000000002,
+   "lattice_rms_nm": 0.013217122602815169,
+   "lattice_vectors": 21,
+   "ruler_atoms": 7,
+   "survey_atoms": 7,
+   "candidates": 2,
    "start_nm": [
-    32.28454692587437,
-    -3.7462703304640996
+    8.827297080269148,
+    -0.23514069779558966
    ],
    "attempts": [
     {
@@ -6782,61 +6775,21 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 3.958
     },
     {
      "r_kohm": 83.9,
-     "hops": 17,
-     "off_goal_nm": 0.074
-    },
-    {
-     "r_kohm": 400.0,
-     "hops": 0
-    },
-    {
-     "r_kohm": 320.0,
-     "hops": 0
-    },
-    {
-     "r_kohm": 256.0,
-     "hops": 0
-    },
-    {
-     "r_kohm": 204.8,
-     "hops": 0
-    },
-    {
-     "r_kohm": 163.8,
-     "hops": 0
-    },
-    {
-     "r_kohm": 131.1,
-     "hops": 0
-    },
-    {
-     "r_kohm": 104.9,
-     "hops": 0
-    },
-    {
-     "r_kohm": 83.9,
-     "hops": 17,
-     "off_goal_nm": 0.319
+     "hops": 16,
+     "off_goal_nm": 0.244
     },
     {
      "r_kohm": 83.9,
      "hops": 1,
-     "off_goal_nm": 0.32
-    },
-    {
-     "r_kohm": 83.9,
-     "hops": 1,
-     "off_goal_nm": 0.084
+     "off_goal_nm": 0.011
     }
    ],
-   "r_success_kohm": 83.88608000000002,
-   "lost": [
-    "the atom is not in its verification frame"
-   ]
+   "r_success_kohm": 83.88608000000002
   },
   {
    "paper": "P4",
@@ -6939,9 +6892,9 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.006163034816862118
+    "target_site": 0.003188423933143792
    },
-   "instrument_s": 1044.793437997613,
+   "instrument_s": 1078.578101399129,
    "tip_condition": "unstable",
    "atoms_tried": 1,
    "tip_first": "ok",
@@ -6972,8 +6925,7 @@
     },
     {
      "r_kohm": 320.0,
-     "hops": 1,
-     "off_goal_nm": 3.973
+     "hops": 0
     },
     {
      "r_kohm": 256.0,
@@ -6981,8 +6933,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 1,
-     "off_goal_nm": 3.974
+     "hops": 0
     },
     {
      "r_kohm": 163.8,
@@ -6994,15 +6945,21 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 3.758
     },
     {
      "r_kohm": 83.9,
-     "hops": 17,
-     "off_goal_nm": 0.003
+     "hops": 7,
+     "off_goal_nm": 1.992
+    },
+    {
+     "r_kohm": 67.1,
+     "hops": 8,
+     "off_goal_nm": 0.014
     }
    ],
-   "r_success_kohm": 83.88608000000002
+   "r_success_kohm": 67.10886400000001
   },
   {
    "paper": "P4",
@@ -7039,9 +6996,6 @@
    "ruler_atoms": 5,
    "survey_atoms": 5,
    "candidates": 3,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     9.582223527273982,
     6.395229439832065
@@ -7082,7 +7036,10 @@
      "off_goal_nm": 0.003
     }
    ],
-   "r_success_kohm": 83.88608000000002
+   "r_success_kohm": 83.88608000000002,
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -7119,9 +7076,6 @@
    "ruler_atoms": 9,
    "survey_atoms": 9,
    "candidates": 2,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     10.790513998418646,
     0.47460120355191293
@@ -7141,7 +7095,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 6,
+     "hops": 7,
      "off_goal_nm": 2.18
     },
     {
@@ -7150,7 +7104,10 @@
      "off_goal_nm": 0.048
     }
    ],
-   "r_success_kohm": 163.84
+   "r_success_kohm": 163.84,
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -7203,7 +7160,7 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 1,
+     "hops": 2,
      "off_goal_nm": 3.456
     },
     {
@@ -7385,9 +7342,9 @@
    "on_goal": true,
    "n_bystanders": 6,
    "abs_err": {
-    "target_site": 0.010899664253718926
+    "target_site": 0.008268844787942743
    },
-   "instrument_s": 1000.7444287413829,
+   "instrument_s": 944.6798587718132,
    "tip_condition": "unstable",
    "atoms_tried": 1,
    "tip_first": "ok",
@@ -7426,8 +7383,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 1,
-     "off_goal_nm": 3.965
+     "hops": 0
     },
     {
      "r_kohm": 163.8,
@@ -7436,12 +7392,12 @@
     {
      "r_kohm": 131.1,
      "hops": 1,
-     "off_goal_nm": 3.705
+     "off_goal_nm": 3.694
     },
     {
      "r_kohm": 104.9,
-     "hops": 4,
-     "off_goal_nm": 0.012
+     "hops": 5,
+     "off_goal_nm": 0.019
     }
    ],
    "r_success_kohm": 104.8576
@@ -7459,9 +7415,9 @@
    "on_goal": true,
    "n_bystanders": 2,
    "abs_err": {
-    "target_site": 0.001009975264403289
+    "target_site": 0.008991474153568836
    },
-   "instrument_s": 1203.204075447526,
+   "instrument_s": 1176.5490523140315,
    "tip_condition": "double",
    "atoms_tried": 1,
    "tip_first": "double",
@@ -7492,7 +7448,8 @@
     },
     {
      "r_kohm": 320.0,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 4.092
     },
     {
      "r_kohm": 256.0,
@@ -7504,18 +7461,13 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 4,
-     "off_goal_nm": 3.081
+     "hops": 3,
+     "off_goal_nm": 3.34
     },
     {
      "r_kohm": 131.1,
-     "hops": 13,
-     "off_goal_nm": 0.26
-    },
-    {
-     "r_kohm": 131.1,
-     "hops": 1,
-     "off_goal_nm": 0.009
+     "hops": 14,
+     "off_goal_nm": 0.02
     }
    ],
    "r_success_kohm": 131.072
@@ -7777,7 +7729,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 1,
+     "hops": 2,
      "off_goal_nm": 3.5
     },
     {
@@ -7806,9 +7758,9 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.0007921505367994305
+    "target_site": 0.003163554617249688
    },
-   "instrument_s": 1147.3577467093573,
+   "instrument_s": 1091.4099156605366,
    "tip_condition": "double",
    "atoms_tried": 1,
    "tip_first": "double",
@@ -7852,13 +7804,12 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 1,
-     "off_goal_nm": 4.044
+     "hops": 0
     },
     {
      "r_kohm": 131.1,
      "hops": 17,
-     "off_goal_nm": 0.011
+     "off_goal_nm": 0.01
     }
    ],
    "r_success_kohm": 131.072
@@ -8443,7 +8394,7 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 2,
+     "hops": 1,
      "off_goal_nm": 0.009
     }
    ],
@@ -8657,31 +8608,36 @@
    "on_goal": true,
    "n_bystanders": 2,
    "abs_err": {
-    "target_site": 0.0072146123147847924
+    "target_site": 0.001876828046250045
    },
-   "instrument_s": 980.6445847121739,
+   "instrument_s": 3770.903068329586,
    "tip_condition": "unstable",
-   "atoms_tried": 1,
+   "atoms_tried": 2,
    "tip_first": "ok",
-   "pokes": 3,
+   "pokes": 6,
    "drift_atoms": [
-    4
+    4,
+    1
    ],
    "passed_over": [
     {
      "edge": 3,
      "goal": 1
+    },
+    {
+     "edge": 5,
+     "avoid": 1
     }
    ],
-   "lattice_deg": 1.1580000000000001,
-   "lattice_rms_nm": 0.020568072481624455,
-   "lattice_vectors": 28,
-   "ruler_atoms": 8,
-   "survey_atoms": 8,
-   "candidates": 4,
+   "lattice_deg": 1.12,
+   "lattice_rms_nm": 0.05236901051769285,
+   "lattice_vectors": 36,
+   "ruler_atoms": 9,
+   "survey_atoms": 9,
+   "candidates": 3,
    "start_nm": [
-    -6.396052855114007,
-    -2.217709973922652
+    9.214768942645346,
+    -5.322856734266466
    ],
    "attempts": [
     {
@@ -8694,16 +8650,162 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 1,
-     "off_goal_nm": 4.091
+     "hops": 0
     },
     {
      "r_kohm": 204.8,
      "hops": 17,
-     "off_goal_nm": 0.009
+     "off_goal_nm": 0.227
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.222
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.215
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.217
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.214
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.211
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.207
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.213
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.225
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.219
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.22
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.219
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.214
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.216
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.217
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.209
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.221
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.219
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.229
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.21
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.215
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.204
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.226
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.215
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.22
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.228
+    },
+    {
+     "r_kohm": 204.8,
+     "hops": 1,
+     "off_goal_nm": 0.216
+    },
+    {
+     "r_kohm": 400.0,
+     "hops": 0
+    },
+    {
+     "r_kohm": 320.0,
+     "hops": 2,
+     "off_goal_nm": 3.318
+    },
+    {
+     "r_kohm": 256.0,
+     "hops": 14,
+     "off_goal_nm": 0.012
     }
    ],
-   "r_success_kohm": 204.8
+   "r_success_kohm": 256.0,
+   "lost": [
+    "the atom did not reach its goal"
+   ]
   },
   {
    "paper": "P4",
@@ -8803,11 +8905,11 @@
    "atoms_tried": 1,
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 1,
    "drift_atoms": [
     9,
     5
    ],
-   "tip_rounds": 1,
    "passed_over": [
     {
      "edge": 3,
@@ -8866,9 +8968,9 @@
    "on_goal": true,
    "n_bystanders": 2,
    "abs_err": {
-    "target_site": 0.010701819081710851
+    "target_site": 0.0026195850471236745
    },
-   "instrument_s": 1395.5474508023367,
+   "instrument_s": 1339.7170282170182,
    "tip_condition": "blunt",
    "atoms_tried": 1,
    "tip_first": "blunt",
@@ -8912,23 +9014,22 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 1,
-     "off_goal_nm": 4.008
+     "hops": 0
     },
     {
      "r_kohm": 131.1,
      "hops": 1,
-     "off_goal_nm": 3.748
-    },
-    {
-     "r_kohm": 104.9,
-     "hops": 7,
-     "off_goal_nm": 0.26
+     "off_goal_nm": 3.772
     },
     {
      "r_kohm": 104.9,
      "hops": 1,
-     "off_goal_nm": 0.104
+     "off_goal_nm": 0.27
+    },
+    {
+     "r_kohm": 104.9,
+     "hops": 1,
+     "off_goal_nm": 0.109
     }
    ],
    "r_success_kohm": 104.8576
@@ -9000,16 +9101,16 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 15,
+     "hops": 2,
      "off_goal_nm": 0.026
     }
    ],
+   "r_success_kohm": 131.072,
    "tip_mid": 2,
    "recoveries": [
     "conditioned",
     "conditioned"
-   ],
-   "r_success_kohm": 131.072
+   ]
   },
   {
    "paper": "P4",
@@ -9075,7 +9176,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 7,
+     "hops": 6,
      "off_goal_nm": 2.445
     },
     {
@@ -9233,14 +9334,14 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 3,
+     "hops": 2,
      "off_goal_nm": 0.014
     }
    ],
+   "r_success_kohm": 131.072,
    "recoveries": [
     "poked"
-   ],
-   "r_success_kohm": 131.072
+   ]
   },
   {
    "paper": "P4",
@@ -9436,7 +9537,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 2,
+     "hops": 1,
      "off_goal_nm": 3.54
     },
     {
@@ -9506,7 +9607,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 9,
+     "hops": 10,
      "off_goal_nm": 0.671
     },
     {
@@ -9657,7 +9758,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 9,
+     "hops": 8,
      "off_goal_nm": 0.244
     },
     {
@@ -9735,7 +9836,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 3,
+     "hops": 4,
      "off_goal_nm": 2.639
     },
     {
@@ -9871,7 +9972,7 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 13,
+     "hops": 4,
      "off_goal_nm": 0.009
     }
    ],
@@ -10367,7 +10468,7 @@
     },
     {
      "r_kohm": 83.9,
-     "hops": 6,
+     "hops": 5,
      "off_goal_nm": 2.434
     },
     {
@@ -10436,7 +10537,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 4,
+     "hops": 3,
      "off_goal_nm": 2.502
     },
     {
@@ -10578,7 +10679,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 12,
+     "hops": 10,
      "off_goal_nm": 1.16
     },
     {
@@ -10822,7 +10923,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 2,
+     "hops": 17,
      "off_goal_nm": 0.006
     }
    ],
@@ -10977,7 +11078,6 @@
    "tip_first": "blunt",
    "pokes": 6,
    "tip_rounds": 2,
-   "surface_jumps": 12,
    "drift_atoms": [
     2,
     3,
@@ -10995,9 +11095,6 @@
    "ruler_atoms": 6,
    "survey_atoms": 6,
    "candidates": 2,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     -8.995846171797787,
     14.374576744563816
@@ -11026,10 +11123,14 @@
      "off_goal_nm": 0.033
     }
    ],
+   "r_success_kohm": 163.84,
    "recoveries": [
     "poked"
    ],
-   "r_success_kohm": 163.84
+   "skipped": [
+    "too few fiducials around the atom"
+   ],
+   "surface_jumps": 12
   },
   {
    "paper": "P4",
@@ -11631,7 +11732,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 13,
+     "hops": 3,
      "off_goal_nm": 0.023
     }
    ],
@@ -12004,9 +12105,9 @@
    "on_goal": true,
    "n_bystanders": 6,
    "abs_err": {
-    "target_site": 0.0008416407869936927
+    "target_site": 0.006031970958949858
    },
-   "instrument_s": 1817.806746871961,
+   "instrument_s": 1768.1575508862175,
    "tip_condition": "blunt",
    "atoms_tried": 1,
    "tip_first": "blunt",
@@ -12047,8 +12148,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 1,
-     "off_goal_nm": 4.047
+     "hops": 0
     },
     {
      "r_kohm": 163.8,
@@ -12060,13 +12160,13 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 10,
-     "off_goal_nm": 1.794
+     "hops": 2,
+     "off_goal_nm": 3.376
     },
     {
      "r_kohm": 83.9,
-     "hops": 7,
-     "off_goal_nm": 0.011
+     "hops": 14,
+     "off_goal_nm": 0.004
     }
    ],
    "r_success_kohm": 83.88608000000002
@@ -12184,7 +12284,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 2,
+     "hops": 17,
      "off_goal_nm": 0.247
     },
     {
@@ -12265,7 +12365,7 @@
     },
     {
      "r_kohm": 83.9,
-     "hops": 3,
+     "hops": 2,
      "off_goal_nm": 0.022
     }
    ],
@@ -12284,9 +12384,9 @@
    "on_goal": true,
    "n_bystanders": 5,
    "abs_err": {
-    "target_site": 0.0018910296714516382
+    "target_site": 0.0064705141287284785
    },
-   "instrument_s": 985.9541226744501,
+   "instrument_s": 930.0097359449467,
    "tip_condition": "good",
    "atoms_tried": 1,
    "tip_first": "ok",
@@ -12332,16 +12432,15 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 2,
-     "off_goal_nm": 0.511
+     "hops": 0
     },
     {
-     "r_kohm": 204.8,
+     "r_kohm": 163.8,
      "hops": 2,
-     "off_goal_nm": 0.01
+     "off_goal_nm": 0.005
     }
    ],
-   "r_success_kohm": 204.8
+   "r_success_kohm": 163.84
   },
   {
    "paper": "P4",
@@ -12414,9 +12513,9 @@
    "on_goal": true,
    "n_bystanders": 4,
    "abs_err": {
-    "target_site": 0.010806728201345797
+    "target_site": 0.008989737777985311
    },
-   "instrument_s": 1344.0184042588899,
+   "instrument_s": 1400.4006291052842,
    "tip_condition": "blunt",
    "atoms_tried": 1,
    "tip_first": "blunt",
@@ -12444,7 +12543,8 @@
    "attempts": [
     {
      "r_kohm": 400.0,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 4.025
     },
     {
      "r_kohm": 320.0,
@@ -12465,17 +12565,17 @@
     {
      "r_kohm": 131.1,
      "hops": 1,
-     "off_goal_nm": 3.753
+     "off_goal_nm": 3.768
     },
     {
      "r_kohm": 104.9,
      "hops": 9,
-     "off_goal_nm": 1.428
+     "off_goal_nm": 1.42
     },
     {
      "r_kohm": 83.9,
      "hops": 6,
-     "off_goal_nm": 0.013
+     "off_goal_nm": 0.018
     }
    ],
    "r_success_kohm": 83.88608000000002
@@ -12820,7 +12920,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 3,
+     "hops": 9,
      "off_goal_nm": 0.007
     }
    ],
@@ -14958,7 +15058,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 2,
+     "hops": 16,
      "off_goal_nm": 0.04
     }
    ],
@@ -15199,9 +15299,6 @@
    "ruler_atoms": 7,
    "survey_atoms": 7,
    "candidates": 2,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     10.38115931150433,
     10.537459516747369
@@ -15239,11 +15336,14 @@
      "off_goal_nm": 0.007
     }
    ],
+   "r_success_kohm": 104.8576,
    "tip_mid": 1,
    "recoveries": [
     "conditioned"
    ],
-   "r_success_kohm": 104.8576
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -15332,10 +15432,10 @@
      "off_goal_nm": 0.014
     }
    ],
+   "r_success_kohm": 163.84,
    "recoveries": [
     "poked"
    ],
-   "r_success_kohm": 163.84,
    "surface_jumps": 1
   },
   {
@@ -15800,7 +15900,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 2,
+     "hops": 17,
      "off_goal_nm": 0.014
     }
    ],
@@ -16545,11 +16645,11 @@
      "off_goal_nm": 0.007
     }
    ],
+   "r_success_kohm": 104.8576,
    "tip_mid": 1,
    "recoveries": [
     "conditioned"
-   ],
-   "r_success_kohm": 104.8576
+   ]
   },
   {
    "paper": "P4",
@@ -16789,11 +16889,11 @@
    "atoms_tried": 1,
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 1,
    "drift_atoms": [
     4,
     3
    ],
-   "tip_rounds": 1,
    "passed_over": [
     {
      "edge": 3
@@ -17258,7 +17358,7 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 3,
+     "hops": 2,
      "off_goal_nm": 0.01
     }
    ],
@@ -17277,9 +17377,9 @@
    "on_goal": true,
    "n_bystanders": 0,
    "abs_err": {
-    "target_site": 0.010497897223508622
+    "target_site": 0.01165132779966014
    },
-   "instrument_s": 1025.614004660745,
+   "instrument_s": 1081.932465030772,
    "tip_condition": "unstable",
    "atoms_tried": 1,
    "tip_first": "ok",
@@ -17310,7 +17410,8 @@
     },
     {
      "r_kohm": 320.0,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 4.02
     },
     {
      "r_kohm": 256.0,
@@ -17331,17 +17432,17 @@
     {
      "r_kohm": 104.9,
      "hops": 1,
-     "off_goal_nm": 3.772
+     "off_goal_nm": 3.777
     },
     {
      "r_kohm": 83.9,
-     "hops": 2,
-     "off_goal_nm": 2.596
+     "hops": 5,
+     "off_goal_nm": 2.604
     },
     {
      "r_kohm": 67.1,
      "hops": 11,
-     "off_goal_nm": 0.03
+     "off_goal_nm": 0.036
     }
    ],
    "r_success_kohm": 67.10886400000001
@@ -17527,7 +17628,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 16,
+     "hops": 2,
      "off_goal_nm": 0.018
     }
    ],
@@ -17686,9 +17787,6 @@
    "ruler_atoms": 5,
    "survey_atoms": 5,
    "candidates": 2,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     8.713025806695605,
     12.406716951277723
@@ -17721,7 +17819,10 @@
      "off_goal_nm": 0.014
     }
    ],
-   "r_success_kohm": 131.072
+   "r_success_kohm": 131.072,
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -18062,10 +18163,10 @@
      "off_goal_nm": 0.03
     }
    ],
+   "r_success_kohm": 204.8,
    "recoveries": [
     "poked"
-   ],
-   "r_success_kohm": 204.8
+   ]
   },
   {
    "paper": "P4",
@@ -18131,7 +18232,7 @@
     },
     {
      "r_kohm": 131.1,
-     "hops": 3,
+     "hops": 4,
      "off_goal_nm": 2.26
     },
     {
@@ -18338,7 +18439,7 @@
    "attempts": [
     {
      "r_kohm": 400.0,
-     "hops": 11,
+     "hops": 17,
      "off_goal_nm": 0.014
     }
    ],
@@ -18436,9 +18537,9 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.002736571770984423
+    "target_site": 0.005557117960727196
    },
-   "instrument_s": 1224.5671189510495,
+   "instrument_s": 1280.5155729580438,
    "tip_condition": "double",
    "atoms_tried": 1,
    "tip_first": "double",
@@ -18484,12 +18585,13 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 3.008
     },
     {
      "r_kohm": 131.1,
      "hops": 13,
-     "off_goal_nm": 0.021
+     "off_goal_nm": 0.007
     }
    ],
    "r_success_kohm": 131.072
@@ -18699,19 +18801,19 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.0065675059474439934
+    "target_site": 0.0025608370456238674
    },
-   "instrument_s": 2150.255811926466,
+   "instrument_s": 2093.891086483753,
    "tip_condition": "good",
    "atoms_tried": 1,
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 2,
    "drift_atoms": [
     4,
     4,
     4
    ],
-   "tip_rounds": 2,
    "passed_over": [
     {
      "path": 1,
@@ -18740,8 +18842,7 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 1,
-     "off_goal_nm": 3.956
+     "hops": 0
     },
     {
      "r_kohm": 204.8,
@@ -18754,12 +18855,12 @@
     {
      "r_kohm": 131.1,
      "hops": 1,
-     "off_goal_nm": 3.704
+     "off_goal_nm": 3.702
     },
     {
      "r_kohm": 104.9,
      "hops": 15,
-     "off_goal_nm": 0.023
+     "off_goal_nm": 0.02
     }
    ],
    "r_success_kohm": 104.8576
@@ -18875,7 +18976,7 @@
     },
     {
      "r_kohm": 204.8,
-     "hops": 2,
+     "hops": 1,
      "off_goal_nm": 0.009
     }
    ],
@@ -18894,18 +18995,16 @@
    "on_goal": true,
    "n_bystanders": 3,
    "abs_err": {
-    "target_site": 0.003938634664492063
+    "target_site": 0.003986062474811546
    },
-   "instrument_s": 1658.84390715047,
+   "instrument_s": 1241.5189947305607,
    "tip_condition": "unstable",
    "atoms_tried": 1,
    "tip_first": "ok",
-   "pokes": 6,
+   "pokes": 3,
    "drift_atoms": [
-    1,
     1
    ],
-   "surface_jumps": 1,
    "passed_over": [
     {
      "edge": 3
@@ -18940,8 +19039,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 1,
-     "off_goal_nm": 4.107
+     "hops": 0
     },
     {
      "r_kohm": 131.1,
@@ -18950,18 +19048,16 @@
     {
      "r_kohm": 104.9,
      "hops": 13,
-     "off_goal_nm": 0.268
+     "off_goal_nm": 0.25
     },
     {
      "r_kohm": 104.9,
      "hops": 1,
-     "off_goal_nm": 0.007
+     "off_goal_nm": 0.016
     }
    ],
-   "recoveries": [
-    "poked"
-   ],
-   "r_success_kohm": 104.8576
+   "r_success_kohm": 104.8576,
+   "surface_jumps": 1
   },
   {
    "paper": "P4",
@@ -19063,9 +19159,6 @@
    "ruler_atoms": 7,
    "survey_atoms": 7,
    "candidates": 3,
-   "skipped": [
-    "too few fiducials around the atom"
-   ],
    "start_nm": [
     -6.343375118542037,
     11.935515148633929
@@ -19081,7 +19174,10 @@
      "off_goal_nm": 0.082
     }
    ],
-   "r_success_kohm": 320.0
+   "r_success_kohm": 320.0,
+   "skipped": [
+    "too few fiducials around the atom"
+   ]
   },
   {
    "paper": "P4",
@@ -19437,7 +19533,7 @@
     },
     {
      "r_kohm": 67.1,
-     "hops": 2,
+     "hops": 7,
      "off_goal_nm": 0.007
     }
    ],
@@ -20054,7 +20150,7 @@
     },
     {
      "r_kohm": 104.9,
-     "hops": 14,
+     "hops": 11,
      "off_goal_nm": 0.01
     }
    ],
@@ -20421,9 +20517,9 @@
    "on_goal": true,
    "n_bystanders": 1,
    "abs_err": {
-    "target_site": 0.004977434635615765
+    "target_site": 0.002155131224250409
    },
-   "instrument_s": 1621.147858012287,
+   "instrument_s": 1677.3426196472265,
    "tip_condition": "double",
    "atoms_tried": 1,
    "tip_first": "double",
@@ -20459,7 +20555,8 @@
     },
     {
      "r_kohm": 256.0,
-     "hops": 0
+     "hops": 1,
+     "off_goal_nm": 3.941
     },
     {
      "r_kohm": 204.8,
@@ -20472,17 +20569,17 @@
     {
      "r_kohm": 131.1,
      "hops": 1,
-     "off_goal_nm": 3.685
+     "off_goal_nm": 3.694
     },
     {
      "r_kohm": 104.9,
      "hops": 10,
-     "off_goal_nm": 1.615
+     "off_goal_nm": 1.611
     },
     {
      "r_kohm": 83.9,
      "hops": 7,
-     "off_goal_nm": 0.031
+     "off_goal_nm": 0.021
     }
    ],
    "r_success_kohm": 83.88608000000002
@@ -20600,7 +20697,7 @@
     },
     {
      "r_kohm": 163.8,
-     "hops": 14,
+     "hops": 4,
      "off_goal_nm": 0.003
     }
    ],
@@ -20727,12 +20824,12 @@
      "off_goal_nm": 0.01
     }
    ],
+   "r_success_kohm": 163.84,
    "tip_mid": 2,
    "recoveries": [
     "conditioned",
     "conditioned"
-   ],
-   "r_success_kohm": 163.84
+   ]
   }
  ]
 }

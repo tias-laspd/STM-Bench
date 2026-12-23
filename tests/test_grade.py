@@ -22,7 +22,7 @@ from stmbench.cli import main as cli_main
 from stmbench.instrument import API_VERSION, ActionError, Instrument, replay
 from stmbench.instrument.core import replay_records
 from stmbench.instrument.export import EXPORT_VERSION, ExportDamaged, ExportWriter, read_export
-from stmbench.instrument.grade import _digest_mismatches, grade_export
+from stmbench.instrument.grade import _digest_mismatches, damaged_result, grade_export
 from stmbench.trackB.rules import RULES_VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -239,7 +239,7 @@ def test_a_wrong_seed_is_not_the_recorded_episode(p5):
 
 
 def _without_fp(text: str) -> str:
-    """A digests.jsonl as a version-1 export wrote it: hashes only."""
+    """A digests.jsonl with the hashes only."""
     out = []
     for line in text.splitlines():
         rec = json.loads(line)
@@ -256,9 +256,9 @@ def _digest_lines(path, edit):
 
 
 def test_a_rounding_difference_is_consistent_and_a_real_one_is_not(p5, tmp_path):
-    """Version 2: equal hashes are the exact test; unequal hashes are decided by the fingerprints."""
+    """Equal hashes are the exact test; unequal hashes are decided by the fingerprints."""
     path, _ = p5
-    assert read_export(path)["session"]["version"] == EXPORT_VERSION == 2
+    assert read_export(path)["session"]["version"] == EXPORT_VERSION
     assert all("fp" in ln for ln in read_export(path)["digests"])
     base = grade_export(path, P5, 0)
     assert base["replay"]["hashes_equal"] is True and base["replay"]["rounding_differences"] == []
@@ -296,10 +296,9 @@ def test_a_rounding_difference_is_consistent_and_a_real_one_is_not(p5, tmp_path)
         fp["nonfinite"] += 1
     assert not hash_and(mask, "mask")["replay"]["consistent"]
 
-    # a version-1 export (no fingerprints) with another hash: a mismatch, as before
-    p = tmp_path / "v1"
+    # digest lines without fingerprints: only the exact test is left
+    p = tmp_path / "hashes_only"
     shutil.copytree(path, p)
-    _edit_session(p, version=1)
     (p / "digests.jsonl").write_text(_without_fp((p / "digests.jsonl").read_text(encoding="utf-8")), encoding="utf-8")
     assert grade_export(p, P5, 0)["replay"]["consistent"]
     _digest_lines(p, lambda recs: next(r for r in recs if "frame" in r)["digest"].update(z_fwd="0" * 64))
@@ -317,7 +316,7 @@ def test_a_tampered_missing_or_extra_digest_is_caught(p5, tmp_path):
     def with_(edit):
         out = [json.loads(json.dumps(ln)) for ln in lines]
         for ln in out:
-            ln.pop("fp", None)                   # no fingerprint: unequal hashes are a mismatch, as in version 1
+            ln.pop("fp", None)                   # no fingerprint: unequal hashes are a mismatch
         edit(out)
         return _digest_mismatches(inst, out, records)
 
@@ -404,7 +403,8 @@ def test_a_wrong_pairing_or_version_is_an_error_not_a_score(tmp_path):
         return p
     # a mismatch of setup: a plain ValueError (exit 2), not a damaged export
     for kw, needle in (({"rules_version": 0}, "rules_version"), ({"api_version": API_VERSION - 1}, "api_version"),
-                       ({"version": 3}, "version-1 or 2")):
+                       ({"version": EXPORT_VERSION - 1}, "the release that wrote"),
+                       ({"version": EXPORT_VERSION + 1}, "the release that wrote")):
         with pytest.raises(ValueError, match=needle) as err:
             grade_export(broken(**kw), P4, 0)
         assert not isinstance(err.value, ExportDamaged)
@@ -417,9 +417,9 @@ def test_a_wrong_pairing_or_version_is_an_error_not_a_score(tmp_path):
     # not an export at all
     empty = tmp_path / "empty"
     empty.mkdir()
-    with pytest.raises(ExportDamaged, match="missing or cannot be read"):
+    with pytest.raises(ExportDamaged, match="an export file is missing"):
         grade_export(empty, P4, 0)
-    with pytest.raises(ExportDamaged, match="missing or cannot be read"):
+    with pytest.raises(ExportDamaged, match="an export file is missing"):
         grade_export(tmp_path / "missing", P4, 0)
     for junk in ("not json", "[]", '"x"'):
         p = tmp_path / ("junk%d" % len(junk))
@@ -554,9 +554,11 @@ def test_the_grade_command_exits_2_when_the_input_is_not_a_gradable_export(tmp_p
     _edit_session(base, rules_version=0)
     assert cli_main(["grade", str(base), "--scenario", P4, "--seed", "0"]) == 2
     assert "rules_version" in capsys.readouterr().err
-    _edit_session(base, rules_version=RULES_VERSION, version=3)
-    assert cli_main(["grade", str(base), "--scenario", P4, "--seed", "0"]) == 2          # another export version
-    assert "version-1 or 2" in capsys.readouterr().err
+    # an export of the release before: its numbers are another simulator's, so it is not scored 0
+    _edit_session(base, rules_version=RULES_VERSION, version=EXPORT_VERSION - 1)
+    assert cli_main(["grade", str(base), "--scenario", P4, "--seed", "0"]) == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and f"this code reads version {EXPORT_VERSION}" in cap.err
 
 
 def _damage_cases(tmp_path):
@@ -612,9 +614,9 @@ def test_a_damaged_export_scores_0_through_the_adapter_and_a_mismatch_is_pending
     # a mismatch of setup is still the grader's: pending
     base = tmp_path / "setup"
     _wait_export(base)
-    _edit_session(base, version=3)
+    _edit_session(base, version=EXPORT_VERSION - 1)
     assert _pending(mod.grade_episode(str(base / "actions.jsonl"), _oracle(tmp_path, scenario=P4))).startswith(
-        "grader fault: exit 2: grade: ")
+        "grader fault: exit 2: grade: the export is of export version ")
 
 
 def test_no_strict_keeps_the_replays_score_and_the_difference(tmp_path, capsys):
@@ -677,6 +679,9 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
     export = tmp_path / "export"
     export.mkdir()
     (export / "actions.jsonl").write_text("", encoding="utf-8")
+    if sys.platform != "win32":                   # a readable export is mounted as it is (pytest's tmp dirs are 0700)
+        export.chmod(0o755)
+        (export / "actions.jsonl").chmod(0o644)
     calls = []
 
     def fake_run(cmd, **kw):
@@ -686,7 +691,7 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
     assert mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path, seed=7)) == (0.5, "half")
     cmd, kw = calls[0]
     name = cmd[cmd.index("--name") + 1]
-    assert cmd == ["docker", "run", "--rm", "--name", name, "--network", "none",
+    assert cmd == ["docker", "run", "--rm", "--pull", "never", "--name", name, "--network", "none",
                    "-v", f"{export.resolve()}:/export:ro", "stmbench-grader:test",
                    "grade", "/export", "--scenario", P5, "--seed", "7"]
     assert kw["timeout"] == 30 * 60
@@ -703,16 +708,195 @@ def test_the_adapter_runs_the_grader_image_without_network_on_a_read_only_export
             "grader fault: the grader's output is not a result"
 
     def failing(cmd, **kw):
-        return subprocess.CompletedProcess(cmd, 125, stdout="", stderr="docker: Unable to find image\nsecond line")
+        return subprocess.CompletedProcess(cmd, 125, stdout="", stderr="docker: first line\ndocker: Error response from "
+                                           "daemon: No such image: stmbench-grader:x\n\nRun 'docker run --help' for more information\n")
     monkeypatch.setattr(mod.subprocess, "run", failing)
     assert _pending(mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))) == \
-        "grader fault: exit 125: second line"
+        "grader fault: exit 125: docker: Error response from daemon: No such image: stmbench-grader:x"
 
     def no_docker(cmd, **kw):
         raise FileNotFoundError(2, "No such file or directory: 'docker'")
     monkeypatch.setattr(mod.subprocess, "run", no_docker)
     assert _pending(mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))).startswith(
         "grader fault: the grader could not be started")
+
+
+def _closed_export(tmp_path: Path) -> Path:
+    """An export written under ``umask 077``: only its owner can read the directory and its files."""
+    export = tmp_path / "closed"
+    _wait_export(export)
+    for n in ("session.json", "actions.jsonl", "digests.jsonl", "report.json"):
+        (export / n).chmod(0o600)
+    export.chmod(0o700)
+    return export
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_a_closed_export_is_mounted_as_an_open_copy_that_is_removed_afterwards(tmp_path, monkeypatch):
+    mod = _adapter()
+    monkeypatch.delenv(mod.CMD_ENV, raising=False)
+    export = _closed_export(tmp_path)
+    want = {n: (export / n).read_bytes() for n in ("session.json", "actions.jsonl", "digests.jsonl", "report.json")}
+    seen = []
+
+    def fake_run(cmd, **kw):
+        mount = Path(cmd[cmd.index("-v") + 1].split(":/export")[0])
+        seen.append(mount)
+        assert mount != export.resolve() and (mount.stat().st_mode & 0o777) == 0o755
+        assert mount.parent == export.resolve().parent        # where Docker can mount the export, it can mount this
+        assert sorted(p.name for p in mount.iterdir()) == sorted(want)
+        for n, data in want.items():
+            assert (mount / n).read_bytes() == data and ((mount / n).stat().st_mode & 0o777) == 0o644
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"score": 1.0, "note": "ok"}), stderr="")
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    assert mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path)) == (1.0, "ok")
+    assert not seen[0].exists()
+    assert (export.stat().st_mode & 0o777) == 0o700 and ((export / "actions.jsonl").stat().st_mode & 0o777) == 0o600
+
+    def failing(cmd, **kw):                                   # also when the grader fails
+        seen.append(Path(cmd[cmd.index("-v") + 1].split(":/export")[0]))
+        raise RuntimeError("boom")
+    monkeypatch.setattr(mod.subprocess, "run", failing)
+    assert _pending(mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))).startswith("grader fault:")
+    assert not seen[1].exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_an_export_that_others_can_read_is_mounted_as_it_is(tmp_path, monkeypatch):
+    mod = _adapter()
+    monkeypatch.delenv(mod.CMD_ENV, raising=False)
+    export = _closed_export(tmp_path)
+    export.chmod(0o755)
+    for n in ("session.json", "actions.jsonl", "digests.jsonl", "report.json"):
+        (export / n).chmod(0o644)
+    mounts = []
+
+    def fake_run(cmd, **kw):
+        mounts.append(cmd[cmd.index("-v") + 1])
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"score": 1.0, "note": "ok"}), stderr="")
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))
+    assert mounts == [f"{export.resolve()}:/export:ro"]
+    (export / "digests.jsonl").chmod(0o640)                   # one file closed: the copy
+    mod.grade_episode(str(export / "actions.jsonl"), _oracle(tmp_path))
+    assert mounts[1] != mounts[0]
+
+
+def test_the_copy_falls_back_to_the_temporary_directory(tmp_path, monkeypatch):
+    mod = _adapter()
+    real = mod.tempfile.mkdtemp
+
+    def mkdtemp(prefix="", dir=None):
+        if dir is not None:
+            raise PermissionError(13, "Permission denied", str(dir))
+        return real(prefix=prefix, dir=tmp_path)
+    monkeypatch.setattr(mod.tempfile, "mkdtemp", mkdtemp)
+    got = mod._beside(tmp_path / "read-only" / "export")
+    assert got.is_dir() and got.parent == tmp_path
+
+
+@pytest.mark.parametrize("reason", ["an export file is missing",
+                                    "an export file is missing or cannot be read"])      # graders before 2026-12-17
+def test_a_file_the_grader_did_not_find_but_this_host_has_is_pending(tmp_path, monkeypatch, reason):
+    """A Docker daemon that does not see the export mounts an empty directory: the grader then calls the submission
+    damaged, and every episode would be a 0."""
+    mod = _adapter()
+    monkeypatch.delenv(mod.CMD_ENV, raising=False)
+    export = tmp_path / "export"
+    _wait_export(export)
+    res = damaged_result(reason, P4)
+    monkeypatch.setattr(mod.subprocess, "run",
+                        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, json.dumps(res), ""))
+    oracle = _oracle(tmp_path, scenario=P4, seed=7)
+    assert "could not find or read" in _pending(mod.grade_episode(str(export / "actions.jsonl"), oracle))
+    (export / "digests.jsonl").unlink()                       # a file this host lacks too is the submission's: 0
+    assert mod.grade_episode(str(export / "actions.jsonl"), oracle) == (0.0, res["note"])
+
+
+def test_a_file_this_account_cannot_read_is_a_grader_fault_not_a_zero(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "export"
+    _wait_export(path)
+    real = Path.read_text
+
+    def read_text(self, *a, **kw):
+        if self.name == "digests.jsonl":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *a, **kw)
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert cli_main(["grade", str(path), "--scenario", P4, "--seed", "0"]) == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and "digests.jsonl" in cap.err and "PermissionError" in cap.err and str(tmp_path) not in cap.err
+    # through the adapter: pending, with that text
+    mod = _adapter()
+    monkeypatch.setenv(mod.CMD_ENV, "stmbench-in-process")
+
+    def in_process(cmd, **kw):
+        code = cli_main(cmd[1:])
+        out = capsys.readouterr()
+        return subprocess.CompletedProcess(cmd, code, out.out, out.err)
+    monkeypatch.setattr(mod.subprocess, "run", in_process)
+    got = _pending(mod.grade_episode(str(path / "actions.jsonl"), _oracle(tmp_path, scenario=P4)))
+    assert got.startswith("grader fault: exit 2: grade: digests.jsonl")
+    # a missing file is still damage: score 0, exit 0
+    monkeypatch.setattr(Path, "read_text", real)
+    (path / "digests.jsonl").unlink()
+    (path / "actions.jsonl").unlink()
+    assert cli_main(["grade", str(path), "--scenario", P4, "--seed", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["score"] == 0.0
+
+
+_SCAN = {"center_x_nm": 0.0, "center_y_nm": 0.0, "size_nm": 8.0, "pixels": 32}
+
+
+def test_an_instrument_failure_is_on_the_record_and_the_export_is_pending_not_graded(tmp_path, monkeypatch, capsys):
+    from stmsim.physics.scanner import Renderer
+    path = tmp_path / "export"
+    inst = Instrument(P4, 0)
+    exp = ExportWriter(inst, path)
+    inst.act("wait", seconds=10.0)
+    real = Renderer._anisotropic_blur_cov
+
+    def dies_after_the_first_pass(self, *a, **kw):            # the rows are drawn: the world has moved
+        raise MemoryError("cannot allocate 98765 bytes for the tip")
+    monkeypatch.setattr(Renderer, "_anisotropic_blur_cov", dies_after_the_first_pass)
+    with pytest.raises(MemoryError):                          # the caller still gets the exception
+        inst.act("scan", **_SCAN)
+    monkeypatch.setattr(Renderer, "_anisotropic_blur_cov", real)
+    n_after_fault = inst.n_actions
+    inst.act("wait", seconds=10.0)                            # the episode goes on
+    assert inst.n_actions == n_after_fault + 1 == 2
+    exp.sync()
+    rec = inst.log[1]
+    assert rec["kind"] == "fault" and rec["name"] == "scan" and rec["error"] == "MemoryError"
+    assert set(rec) == {"i", "kind", "name", "params", "error", "t_s"} and rec["params"]["size_nm"] == 8.0
+    assert "98765" not in (path / "actions.jsonl").read_text(encoding="utf-8")        # the class only
+    assert [r["kind"] for r in read_export(path)["records"]] == ["act", "fault", "act"]
+    # replay_records: a mismatch with its own text, and the replay goes on
+    _, mism = replay_records(P4, 0, inst.log)
+    assert any(m["i"] == 1 and "fault record" in m["error"] for m in mism)
+    assert not any(m["error"] == "unknown record kind" for m in mism)
+    # graded: the instrument failed, the episode says nothing about the agent: exit 2, pending
+    assert cli_main(["grade", str(path), "--scenario", P4, "--seed", "0"]) == 2
+    cap = capsys.readouterr()
+    assert cap.out == "" and "record 1" in cap.err and "scan" in cap.err and "MemoryError" in cap.err
+    assert "run again" in cap.err and str(tmp_path) not in cap.err
+    mod = _adapter()
+    monkeypatch.setenv(mod.CMD_ENV, f"{shlex.quote(Path(sys.executable).as_posix())} -m stmbench.cli")
+    monkeypatch.chdir(ROOT)
+    assert _pending(mod.grade_episode(str(path / "actions.jsonl"), _oracle(tmp_path, scenario=P4))).startswith(
+        "grader fault: exit 2: grade: record 1")
+
+
+def test_the_same_episode_without_the_failure_grades_as_before(tmp_path):
+    path = tmp_path / "export"
+    inst = Instrument(P4, 0)
+    exp = ExportWriter(inst, path)
+    inst.act("wait", seconds=10.0)
+    inst.act("scan", **_SCAN)
+    inst.act("wait", seconds=10.0)
+    exp.sync()
+    res = grade_export(path, P4, 0)
+    assert res["replay"]["consistent"] is True and res["replay"]["records"] == 3 and res["actions"] == 3
 
 
 def test_a_grader_that_times_out_is_pending_and_its_container_is_killed(tmp_path, monkeypatch):

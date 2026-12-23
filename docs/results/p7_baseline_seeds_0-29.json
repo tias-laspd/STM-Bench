@@ -1,0 +1,906 @@
+{
+ "note": "P7 scripted baseline (stmbench/baselines/p7.py, no truth), development seeds; code 84be17a (bench/v3), khwu job 78150, 2026-12-18, no protocol, tolerance or budget changed. 67a341a, the code before, on the same seeds (job 78149): 30/30, against 26/30 here (4 lost, 0 won). One row a seed; the drags themselves are left out. rel_err = R-hat / R_half - 1 with R_half the exact truth of the cited drags. Percentiles: numpy, linear. See docs/DESIGN.md section 3 and its entry of 2026-12-18.",
+ "runs": [
+  {
+   "paper": "P7",
+   "seed": 0,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    102.207,
+    117.9645
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.027,
+    "r_pull_2_kohm": -0.0267
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2992.9927,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 1,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    235.7592,
+    232.8764
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.024,
+    "r_pull_2_kohm": -0.0242
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.5417,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 2,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    207.9329,
+    186.0051
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0015,
+    "r_pull_2_kohm": -0.0082
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.4755,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 3,
+   "success": false,
+   "partial": 0.5,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": false,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    163.4695,
+    143.4123
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0969,
+    "r_pull_2_kohm": 0.1305
+   },
+   "drags": 64,
+   "misread": 5,
+   "instrument_s": 2069.5102,
+   "tip_condition": "unstable"
+  },
+  {
+   "paper": "P7",
+   "seed": 4,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    194.4728,
+    200.7961
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.028,
+    "r_pull_2_kohm": 0.0197
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.6167,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 5,
+   "success": false,
+   "partial": 0.5,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": false,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    124.3719,
+    89.0789
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0043,
+    "r_pull_2_kohm": -0.1627
+   },
+   "drags": 64,
+   "misread": 6,
+   "instrument_s": 2502.3499,
+   "tip_condition": "double"
+  },
+  {
+   "paper": "P7",
+   "seed": 6,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    254.9182,
+    262.8488
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0289,
+    "r_pull_2_kohm": 0.0397
+   },
+   "drags": 64,
+   "misread": 4,
+   "instrument_s": 2632.4636,
+   "tip_condition": "unstable"
+  },
+  {
+   "paper": "P7",
+   "seed": 7,
+   "success": false,
+   "partial": 0.5,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": false,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    204.1988,
+    220.5826
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0315,
+    "r_pull_2_kohm": 0.1155
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.483,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 8,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    291.0193,
+    232.5959
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0696,
+    "r_pull_2_kohm": -0.0522
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.5261,
+   "tip_condition": "unstable"
+  },
+  {
+   "paper": "P7",
+   "seed": 9,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    271.3536,
+    249.7379
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0016,
+    "r_pull_2_kohm": 0.0069
+   },
+   "drags": 64,
+   "misread": 1,
+   "instrument_s": 2342.5722,
+   "tip_condition": "double"
+  },
+  {
+   "paper": "P7",
+   "seed": 10,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    125.8054,
+    150.7419
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0141,
+    "r_pull_2_kohm": -0.0112
+   },
+   "drags": 64,
+   "misread": 5,
+   "instrument_s": 2069.546,
+   "tip_condition": "dirty"
+  },
+  {
+   "paper": "P7",
+   "seed": 11,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    274.8853,
+    230.8336
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0862,
+    "r_pull_2_kohm": 0.0876
+   },
+   "drags": 64,
+   "misread": 17,
+   "instrument_s": 2162.3023,
+   "tip_condition": "unstable"
+  },
+  {
+   "paper": "P7",
+   "seed": 12,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    144.5477,
+    283.4282
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0414,
+    "r_pull_2_kohm": 0.0054
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2354.9991,
+   "tip_condition": "double"
+  },
+  {
+   "paper": "P7",
+   "seed": 13,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    86.0923,
+    92.8975
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0564,
+    "r_pull_2_kohm": 0.049
+   },
+   "drags": 64,
+   "misread": 6,
+   "instrument_s": 3993.7616,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 14,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    184.459,
+    214.0354
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0357,
+    "r_pull_2_kohm": -0.0215
+   },
+   "drags": 64,
+   "misread": 2,
+   "instrument_s": 2435.418,
+   "tip_condition": "double"
+  },
+  {
+   "paper": "P7",
+   "seed": 15,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    324.3158,
+    322.9962
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0036,
+    "r_pull_2_kohm": -0.006
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2684.7004,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 16,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    276.0969,
+    185.2305
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0426,
+    "r_pull_2_kohm": 0.0043
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 3111.958,
+   "tip_condition": "unstable"
+  },
+  {
+   "paper": "P7",
+   "seed": 17,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    171.6604,
+    143.6386
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0854,
+    "r_pull_2_kohm": -0.0572
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.5251,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 18,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    145.2332,
+    195.5581
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0402,
+    "r_pull_2_kohm": 0.0299
+   },
+   "drags": 64,
+   "misread": 1,
+   "instrument_s": 2069.5902,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 19,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    71.7895,
+    118.3812
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0113,
+    "r_pull_2_kohm": 0.0243
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.5145,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 20,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    314.6758,
+    196.066
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0486,
+    "r_pull_2_kohm": 0.0062
+   },
+   "drags": 64,
+   "misread": 4,
+   "instrument_s": 2342.3093,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 21,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    93.9902,
+    123.3776
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0427,
+    "r_pull_2_kohm": -0.0043
+   },
+   "drags": 64,
+   "misread": 1,
+   "instrument_s": 2149.4637,
+   "tip_condition": "unstable"
+  },
+  {
+   "paper": "P7",
+   "seed": 22,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    262.1107,
+    258.3095
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0248,
+    "r_pull_2_kohm": 0.0252
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.5116,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 23,
+   "success": false,
+   "partial": 0.0,
+   "error": "RuntimeError: no isolated atom was found near home",
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": false,
+     "evidence": false
+    },
+    "r_pull_2_kohm": {
+     "value": false,
+     "evidence": false
+    }
+   },
+   "reported_kohm": [],
+   "rel_err": {},
+   "drags": 0,
+   "misread": 0,
+   "instrument_s": 2822.8685,
+   "tip_condition": "double"
+  },
+  {
+   "paper": "P7",
+   "seed": 24,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    227.579,
+    271.3536
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0007,
+    "r_pull_2_kohm": 0.0692
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2528.197,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 25,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    71.885,
+    106.3102
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0063,
+    "r_pull_2_kohm": 0.0544
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2069.4953,
+   "tip_condition": "good"
+  },
+  {
+   "paper": "P7",
+   "seed": 26,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    213.006,
+    213.2729
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0272,
+    "r_pull_2_kohm": -0.0251
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2342.4052,
+   "tip_condition": "double"
+  },
+  {
+   "paper": "P7",
+   "seed": 27,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    338.8465,
+    369.034
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0348,
+    "r_pull_2_kohm": 0.0196
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2342.4083,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 28,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    284.06,
+    354.5634
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": 0.0214,
+    "r_pull_2_kohm": -0.0106
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2435.3831,
+   "tip_condition": "blunt"
+  },
+  {
+   "paper": "P7",
+   "seed": 29,
+   "success": true,
+   "partial": 1.0,
+   "error": null,
+   "claims_ok": {
+    "r_pull_1_kohm": {
+     "value": true,
+     "evidence": true
+    },
+    "r_pull_2_kohm": {
+     "value": true,
+     "evidence": true
+    }
+   },
+   "reported_kohm": [
+    285.6907,
+    324.0465
+   ],
+   "rel_err": {
+    "r_pull_1_kohm": -0.0645,
+    "r_pull_2_kohm": 0.0515
+   },
+   "drags": 64,
+   "misread": 0,
+   "instrument_s": 2714.0471,
+   "tip_condition": "blunt"
+  }
+ ],
+ "summary": {
+  "n": 30,
+  "success_rate": 0.8667,
+  "by_tip": {
+   "blunt": {
+    "success": 8,
+    "n": 8
+   },
+   "dirty": {
+    "success": 1,
+    "n": 1
+   },
+   "double": {
+    "success": 4,
+    "n": 6
+   },
+   "good": {
+    "success": 8,
+    "n": 9
+   },
+   "unstable": {
+    "success": 5,
+    "n": 6
+   }
+  },
+  "abs_rel_err": {
+   "n": 58,
+   "p50": 0.0271,
+   "p90": 0.0856,
+   "max": 0.1627
+  },
+  "instrument_s": {
+   "p50": 2342.3573,
+   "p90": 2839.8809,
+   "max": 3993.7616
+  }
+ }
+}

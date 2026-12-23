@@ -35,3 +35,27 @@ jobs:
           stmbench --help
       - name: Tests
         run: python -m pytest tests -q -p no:cacheprovider --durations=10
+
+  image-tools:
+    # deploy/eval/repair_fs.sh attaches an image as a block device: root, qemu and the nbd module, which the suite above lacks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install qemu and the nbd module
+        run: |
+          python -m pip install pytest
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-utils
+          sudo modprobe nbd max_part=16 || {
+            sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" && sudo modprobe nbd max_part=16; }
+      - name: Repair a damaged image
+        run: |
+          python -m pytest tests/test_repair_fs.py -q -p no:cacheprovider -rs                    # as an ordinary account
+          sudo "$(command -v python)" -m pytest tests/test_repair_fs.py -v -p no:cacheprovider -rs | tee image-tools.log
+          grep -q "2 passed, 1 skipped" image-tools.log                                          # a skip is not a pass

@@ -281,6 +281,27 @@ def test_the_readers_of_older_ledgers_still_read_a_tip_diagnosis(tmp_path):
         {"diag_n": 0, "diag_correct_n": 0, "diag_abstain": 0, "diag_acc": None}
 
 
+def test_a_replay_for_an_audience_shows_an_instrument_failure_as_a_failed_step(tmp_path, monkeypatch):
+    """A ``fault`` record (the instrument died inside a call) was added to the log of this version: the timeline
+    shows the call as one that failed instead of leaving a gap where the operator acted."""
+    from stmbench.replay.timeline import Ledger, build_timeline
+    from stmsim.physics.scanner import Renderer
+
+    run = tmp_path / "run"
+    inst = Instrument(P4, 0, out_dir=run)
+
+    def dies(*a, **k):
+        raise MemoryError("Unable to allocate 45.6 GiB")
+    with monkeypatch.context() as m:
+        m.setattr(Renderer, "_anisotropic_blur_cov", dies)
+        with pytest.raises(MemoryError):
+            inst.act("scan", center_x_nm=0.0, center_y_nm=0.0, size_nm=8.0, pixels=32)
+    inst.act("wait", seconds=5.0)
+    inst.finish()
+    steps = build_timeline(Ledger.load(run))["steps"]
+    assert [(s["name"], s["ok"]) for s in steps] == [("scan", False), ("wait", True), ("finish", True)]
+
+
 # ── the version, and the refusal of another one ─────────────────────────────
 def _wait_run(tmp_path: Path) -> Path:
     """A finished run directory of this code: one wait."""

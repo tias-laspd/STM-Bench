@@ -118,7 +118,14 @@ class NoiseModel:
             self._rtn_level = float(level[-1])
             rtn = self.rtn_amp_a * level
         spikes = np.zeros(n)
+        # A spike that starts after the last sample, or whose decay is over at the first one
+        # (exp(-x) is exactly 0.0 for x > 745.2), adds exactly 0.0 here: skip its evaluation, but
+        # keep it in the list, since a later call may ask for an earlier time. Every coarse Z step
+        # leaves one, and every scan line evaluated all of them again.
+        t_lo, t_hi = (float(np.min(t)), float(np.max(t))) if n else (0.0, 0.0)
         for t0, a, tau in list(self.spikes):
+            if n == 0 or t0 > t_hi or t_lo - t0 > 750.0 * tau:
+                continue
             m = t >= t0
             spikes[m] += a * np.exp(-(t[m] - t0) / tau)
         return i_dc + white + pink + mains + lines + rtn + spikes

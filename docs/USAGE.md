@@ -596,20 +596,20 @@ the atom is, which nearby spot is bare surface, how far the sample has drifted, 
 tip needs a poke — but every number it reports is measured through the instrument and
 computed by `stmbench.analysis`. Over many seeds it shows whether a paper is
 solvable, the error spread of a careful measurement (tolerances are set at about twice its
-p90) and the instrument time it takes. P5 (2026-10-13, seeds 0–29; re-run 2026-11-27 on 539e5e3: the same figures): 30/30 reproduced, |error|
+p90) and the instrument time it takes. P5 (2026-10-13, seeds 0–29; re-run 2026-12-18 on 84be17a: the same figures): 30/30 reproduced, |error|
 p90 5.9 % (F_min), 3.7 % (decay length), 8.7 % (E_b), 354 s of instrument time. P3 (seeds
-0–29, re-run 2026-11-27 on 0f4e8f8; the same figures as the 2026-11-24 re-run): 30/30; |error| p90 2.7 / 2.5 meV (the two resonances),
+0–29, re-run 2026-12-18 on 84be17a): 30/30; |error| p90 3.0 / 2.5 meV (the two resonances),
 0.037 nm (the ring's radius), 485 s. P4 (seeds 0–149): 150/150 — no atom's threshold read (a resistance ladder from
 400 kΩ down), the goal site computed from the lattice the other atoms in a survey give
-(`stmbench.analysis.adatoms`); the reported place |error| p90 0.016 nm against the judge's
+(`stmbench.analysis.adatoms`); the reported place |error| p90 0.015 nm against the judge's
 0.6 nm (0.16 nm before the judge mapped positions through the imaging apex, 2026-10-14);
-879 s median, 1428 s p90. P1 (2026-11-27, seeds 0–59, the zigzag of Barth et al. 1990): 60/60; |error| p90
+885 s median, 1477 s p90 (re-run 2026-12-18 on 84be17a). P1 (2026-11-27, seeds 0–59, the zigzag of Barth et al. 1990): 60/60; |error| p90
 0.021 nm (the period) and 1.23° (the line direction at the reported place, against 3°); 723 s median; two places
 in the middle of neighbouring arms, found in one frame by `stmbench.analysis.herringbone`.
-P2 (seeds 0–29, 2026-11-28): 30/30 — the truth picks a straight step edge
+P2 (seeds 0–29, re-run 2026-12-18 on 84be17a): 30/30 — the truth picks a straight step edge
 with a terrace ≥ 60 nm on the profile's side and predicts the drift; eight dI/dV maps across the edge,
 each row aligned at its own edge, a standing-wave fit with a free phase
-(`stmbench.analysis.standing_waves`); |error| p90 0.66 % (m*) and 2.0 meV (E0), 1213 s median.
+(`stmbench.analysis.standing_waves`); |error| p90 0.62 % (m*) and 2.2 meV (E0), 1213 s median.
 Per-seed results: `docs/results/`.
 
 ### Scripted baselines
@@ -626,9 +626,9 @@ A scripted baseline (`stmbench.baselines`) drives the instrument an agent gets o
 nothing else — no truth — and decides everything from what it observes: the tip's
 state from how its atoms look (`stmbench.analysis.tip`), which atom to move from a survey, the
 drift from atoms found again, whether the atom moved from the trace of the drag and fiducials. It is
-the bar an agent should clear. P4 (2026-10-14): 150/150 on seeds 450–599, held out
-until the code was final, with 984 s median instrument time (the privileged
-reference: 879 s); 300/300 on seeds 0–299, where it was developed. Per-seed results and
+the bar an agent should clear. P4 (re-run 2026-12-18 on 84be17a): 149/150 on seeds 450–599, held out
+while it was written, with 986 s median instrument time (the privileged
+reference: 885 s); 298/300 on seeds 0–299, where it was developed (150/150 and 300/300 on 2026-10-14). Per-seed results and
 the earlier held-out rounds: `docs/results/p4_baseline_seeds_*.json`, DESIGN §9.6.
 P3 (corral, DESIGN §9.7): the ring is found in a 60 nm survey, the tip judged from the ring and the spare
 atoms (`stmbench.analysis.corral`: ring width, ghost ring), the drift from two frames of the ring, the band bottom
@@ -641,8 +641,8 @@ images and from the force itself, then the reference's measurement; 100/100 on s
 460–489; per-seed records: `docs/results/p5_baseline_seeds_0-99.json`, `…_460-489.json`.
 P2 (standing waves, DESIGN §9.12): the staircase from a 400 nm survey, a place with a wide terrace and a
 straight edge, the tip judged by steps drawn twice and by how one straight edge's wave fits a trial map,
-each map's k corrected for the tilt of its own edge; 66/70 on development seeds 0–69 and 30/30 on seeds
-300–329, held out until the code was final (2026-11-28); per-seed records:
+each map's k corrected for the tilt of its own edge; 67/70 on development seeds 0–69 and 30/30 on seeds
+300–329, held out until the code was final (re-run 2026-12-18 on 84be17a); per-seed records:
 `docs/results/p2_baseline_seeds_*.json`.
 
 ### Run directory
@@ -717,12 +717,13 @@ have its hash line. Otherwise `replay.consistent` is false and, by default (stri
 0, the episode is no success, and the numbers that describe the replay are `null` (it was not the
 episode the agent saw); `--no-strict` keeps the replay's own score and still lists the
 differences. Hashes are bit-exact, so they agree only in the same numerical environment (the
-pinned versions in `deploy/osworld/grader/requirements.txt`). Export version 2 therefore also
+pinned versions in `deploy/osworld/grader/requirements.txt`). An export therefore also
 carries a fingerprint per array (shape, non-finite mask, min, max, mean, std, block means): when
 the hashes differ the grader compares the fingerprints, and values within `RTOL` = 1e-8 of the
 array's scale count as a rounding difference (another libm or BLAS kernel changes the last bits;
 measured Windows vs Linux: at most 4.2e-12), not a mismatch. Shape and non-finite values must be
-exactly equal, and a version-1 export (hashes only) is still graded exactly.
+exactly equal. An export is graded by the release that wrote it: its `version` (now 3) rises whenever the
+same calls measure other numbers, and one of another version is refused, not scored 0.
 
 The result: `score` (0-1: the fraction of claims verified, capped when over budget; 1.0 reproduces
 the paper), `success`, `partial`, `claims_total`, `claims_verified`, `instrument_time_s`, `actions`,
@@ -733,9 +734,11 @@ per-claim detail. The exit status is 0 when graded and 2 when the setup does not
 scenario, or another rules, API or export version (the reason is on stderr, and an export of another API
 version is told that it needs the code of its own version): a wrong pairing is an error, never a score.
 A **damaged submission** is graded too, and scores 0 with exit 0: `session.json` counting more records than
-the log holds, a record missing or out of order, a missing or unreadable file, a file that is not JSON, a
+the log holds, a record missing or out of order, a missing file, a file that is not JSON, a
 directory that is not an export. The result then has `replay.consistent` false, `replay.damaged` naming the
 damage (no path), the describing numbers `null` and the note `the export is damaged: <why>; scored 0`.
+A file that exists but that the grader's account cannot read (permissions, an I/O error) is not damage:
+exit 2, with the file's name and the error class on stderr.
 
 `deploy/osworld/` holds the adapter OSWorld-Science's `module_metric` calls on the host, the
 grader's Docker image and the notes on wiring them up (`deploy/osworld/README.md`).

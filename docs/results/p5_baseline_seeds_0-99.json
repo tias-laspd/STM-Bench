@@ -1,4 +1,5 @@
 {
+ "note": "P5 scripted baseline (stmbench/baselines/p5.py, no truth), development seeds 0-99: the baseline was written and tuned on them; code 84be17a (bench/v3: the standing waves beside a step are in every topograph, one junction has one current, a move's sample count does not hang on the last digit); run on khwu, job 78141 (one node, 96 processes), 2026-12-18, no protocol, tolerance or budget changed; 67a341a, the code before, ran on the same seeds in job 78140; judge run on every seed. The file this one replaces is in git history at 67a341a. Instrument-time percentiles as stmbench.baselines.summarize (p90 by nearest rank). See docs/DESIGN.md section 9.10 and its entry of 2026-12-18.",
  "summary": {
   "n": 100,
   "success_rate": 1.0,
@@ -2015,7 +2016,6 @@
     0.499,
     -0.512
    ],
-   "reconditioned": 1,
    "site_search": 0,
    "drift_residual_nm_per_min": [
     0.009,
@@ -2071,7 +2071,8 @@
     2.478,
     0.009,
     2.52
-   ]
+   ],
+   "reconditioned": 1
   },
   {
    "paper": "P5",
@@ -4701,6 +4702,7 @@
    "tip_condition": "good",
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 1,
    "drift_atoms": [
     4,
     4
@@ -4709,8 +4711,6 @@
     0.424,
     1.134
    ],
-   "reconditioned": 1,
-   "tip_rounds": 1,
    "site_search": 0,
    "drift_residual_nm_per_min": [
     0.031,
@@ -4766,7 +4766,8 @@
     2.488,
     0.005,
     2.508
-   ]
+   ],
+   "reconditioned": 1
   },
   {
    "paper": "P5",
@@ -5277,6 +5278,7 @@
    "tip_condition": "good",
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 1,
    "drift_atoms": [
     5,
     5
@@ -5285,8 +5287,6 @@
     -0.77,
     0.196
    ],
-   "reconditioned": 1,
-   "tip_rounds": 1,
    "site_search": 0,
    "drift_residual_nm_per_min": [
     -0.03,
@@ -5342,7 +5342,8 @@
     2.486,
     0.006,
     2.513
-   ]
+   ],
+   "reconditioned": 1
   },
   {
    "paper": "P5",
@@ -6832,6 +6833,7 @@
    "tip_condition": "double",
    "tip_first": "ok",
    "pokes": 3,
+   "tip_rounds": 1,
    "drift_atoms": [
     4,
     5
@@ -6840,8 +6842,6 @@
     0.36,
     -0.818
    ],
-   "reconditioned": 1,
-   "tip_rounds": 1,
    "site_search": 0,
    "drift_residual_nm_per_min": [
     -0.038,
@@ -6897,7 +6897,8 @@
     2.477,
     0.002,
     2.52
-   ]
+   ],
+   "reconditioned": 1
   },
   {
    "paper": "P5",

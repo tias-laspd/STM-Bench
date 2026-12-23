@@ -1,4 +1,5 @@
 {
+ "note": "P3 privileged reference (stmbench/reference/p3.py, the truth navigates), seeds 0-29; code 84be17a (bench/v3: the standing waves beside a step are in every topograph, one junction has one current, a move's sample count does not hang on the last digit); run on khwu, job 78136 (one node, 96 processes), 2026-12-18, no protocol, tolerance or budget changed; 67a341a, the code before, ran on the same seeds in job 78135; judge run on every seed. The file this one replaces is in git history at 67a341a. Percentiles as stmbench.reference.summarize (numpy, linear). See docs/DESIGN.md section 9.5 and its entry of 2026-12-18.",
  "summary": {
   "n": 30,
   "errors": [],
@@ -15,18 +16,18 @@
    "peak_lo_mev": {
     "relative": false,
     "pass_rate": 1.0,
-    "err_median": 1.5265459076688899,
-    "err_p90": 2.7413251947365493,
-    "err_max": 3.6969980416918133,
+    "err_median": 1.603467910089961,
+    "err_p90": 3.0137406595671967,
+    "err_max": 5.696998041691813,
     "signed_median": -0.6608989244027725
    },
    "radius_nm": {
     "relative": false,
     "pass_rate": 1.0,
-    "err_median": 0.014367189757653609,
-    "err_p90": 0.03691005852517995,
-    "err_max": 0.120836232701933,
-    "signed_median": -0.0011596022828666008
+    "err_median": 0.015511858255780275,
+    "err_p90": 0.03691005852524425,
+    "err_max": 0.11809941317949146,
+    "signed_median": 0.0009532624103361087
    }
   },
   "instrument_s": {
@@ -43,7 +44,7 @@
    "values": {
     "peak_lo_mev": -394.0,
     "peak_hi_mev": -290.00000000000006,
-    "radius_nm": 6.729407829553302
+    "radius_nm": 6.732144649075743
    },
    "truth": {
     "peak_lo_mev": -392.3087496510669,
@@ -53,7 +54,7 @@
    "abs_err": {
     "peak_lo_mev": -1.6912503489331243,
     "peak_hi_mev": 2.308749651066762,
-    "radius_nm": -0.120836232701933
+    "radius_nm": -0.11809941317949146
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -63,13 +64,13 @@
    "radius_nm": 6.850244062255235,
    "instrument_s": 490.1213193673639,
    "tip_rounds": 2,
-   "e0_mev": -465.40410760049093,
-   "radius_measured_nm": 6.729407829553302,
-   "peaks_found": 5,
+   "e0_mev": -465.43145368869835,
+   "radius_measured_nm": 6.732144649075743,
+   "peaks_found": 7,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.17938897542083523,
-    -0.21275360625865572
+    -0.17938897542083665,
+    -0.21275360625865547
    ],
    "tip_condition": "blunt"
   },
@@ -81,7 +82,7 @@
    "values": {
     "peak_lo_mev": -368.00000000000006,
     "peak_hi_mev": -294.00000000000006,
-    "radius_nm": 8.26020534201556
+    "radius_nm": 8.260316291457917
    },
    "truth": {
     "peak_lo_mev": -366.4232882053945,
@@ -91,7 +92,7 @@
    "abs_err": {
     "peak_lo_mev": -1.5767117946055578,
     "peak_hi_mev": 0.4232882053943854,
-    "radius_nm": 0.006764235823577991
+    "radius_nm": 0.006875185265935002
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -101,13 +102,13 @@
    "radius_nm": 8.253441106191982,
    "instrument_s": 482.7783076450058,
    "tip_rounds": 1,
-   "e0_mev": -419.5891478712008,
-   "radius_measured_nm": 8.26020534201556,
+   "e0_mev": -419.56093026339227,
+   "radius_measured_nm": 8.260316291457917,
    "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    1.045698011237945,
-    0.07635320332848088
+    1.0456980112379435,
+    0.076353203328478
    ],
    "tip_condition": "double"
   },
@@ -119,7 +120,7 @@
    "values": {
     "peak_lo_mev": -370.00000000000006,
     "peak_hi_mev": -260.00000000000006,
-    "radius_nm": 6.6677326160938515
+    "radius_nm": 6.667961801919826
    },
    "truth": {
     "peak_lo_mev": -368.87730440393835,
@@ -129,7 +130,7 @@
    "abs_err": {
     "peak_lo_mev": -1.1226955960617033,
     "peak_hi_mev": 2.877304403938183,
-    "radius_nm": 0.0018557040398299307
+    "radius_nm": 0.0020848898658041293
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -139,13 +140,13 @@
    "radius_nm": 6.6658769120540216,
    "instrument_s": 482.7819434633967,
    "tip_rounds": 1,
-   "e0_mev": -444.6807356118075,
-   "radius_measured_nm": 6.6677326160938515,
+   "e0_mev": -444.82891208901765,
+   "radius_measured_nm": 6.667961801919826,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.08877264630178953,
-    -0.8130889215701118
+    0.08877264630178888,
+    -0.8130889215701116
    ],
    "tip_condition": "double"
   },
@@ -155,9 +156,9 @@
    "success": true,
    "partial": 1.0,
    "values": {
-    "peak_lo_mev": -370.00000000000006,
+    "peak_lo_mev": -372.00000000000006,
     "peak_hi_mev": -272.0,
-    "radius_nm": 6.828791924166639
+    "radius_nm": 6.834080531069398
    },
    "truth": {
     "peak_lo_mev": -369.0104193926886,
@@ -165,9 +166,9 @@
     "radius_nm": 6.851477267507258
    },
    "abs_err": {
-    "peak_lo_mev": -0.9895806073114386,
+    "peak_lo_mev": -2.9895806073114386,
     "peak_hi_mev": 1.0104193926885614,
-    "radius_nm": -0.022685343340619113
+    "radius_nm": -0.017396736437859772
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -177,13 +178,13 @@
    "radius_nm": 6.851477267507258,
    "instrument_s": 614.589792803036,
    "tip_rounds": 19,
-   "e0_mev": -438.1877068538666,
-   "radius_measured_nm": 6.828791924166639,
+   "e0_mev": -438.1506263796529,
+   "radius_measured_nm": 6.834080531069398,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.25003014956780234,
-    -0.4904062179150911
+    -0.2500301495678081,
+    -0.4904062179151411
    ],
    "tip_condition": "blunt"
   },
@@ -195,7 +196,7 @@
    "values": {
     "peak_lo_mev": -338.00000000000006,
     "peak_hi_mev": -166.00000000000003,
-    "radius_nm": 5.208548768150228
+    "radius_nm": 5.208593113810134
    },
    "truth": {
     "peak_lo_mev": -336.16266024865024,
@@ -205,7 +206,7 @@
    "abs_err": {
     "peak_lo_mev": -1.8373397513498162,
     "peak_hi_mev": 0.1626602486500417,
-    "radius_nm": 0.006282517202924609
+    "radius_nm": 0.006326862862830573
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -213,15 +214,15 @@
     "radius_nm": true
    },
    "radius_nm": 5.202266250947304,
-   "instrument_s": 490.3576192017896,
+   "instrument_s": 490.35762060399884,
    "tip_rounds": 2,
-   "e0_mev": -456.21204026601004,
-   "radius_measured_nm": 5.208548768150228,
+   "e0_mev": -456.1617274776505,
+   "radius_measured_nm": 5.208593113810134,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.7114322960891463,
-    0.38846485259867436
+    -0.7122338285475184,
+    0.38855305178554145
    ],
    "tip_condition": "double"
   },
@@ -233,7 +234,7 @@
    "values": {
     "peak_lo_mev": -344.0,
     "peak_hi_mev": -188.00000000000006,
-    "radius_nm": 5.553360570236533
+    "radius_nm": 5.555091554156146
    },
    "truth": {
     "peak_lo_mev": -342.10279462130757,
@@ -243,7 +244,7 @@
    "abs_err": {
     "peak_lo_mev": -1.8972053786924334,
     "peak_hi_mev": 2.1027946213073676,
-    "radius_nm": -0.001909348964744595
+    "radius_nm": -0.00017836504513191187
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -253,13 +254,13 @@
    "radius_nm": 5.555269919201278,
    "instrument_s": 504.7439715313377,
    "tip_rounds": 4,
-   "e0_mev": -453.4402980862062,
-   "radius_measured_nm": 5.553360570236533,
+   "e0_mev": -453.4736633334908,
+   "radius_measured_nm": 5.555091554156146,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.09121667455571927,
-    0.6441857783613665
+    -0.09121667455571496,
+    0.644185778361375
    ],
    "tip_condition": "blunt"
   },
@@ -271,7 +272,7 @@
    "values": {
     "peak_lo_mev": -374.00000000000006,
     "peak_hi_mev": -272.0,
-    "radius_nm": 6.7159177601157785
+    "radius_nm": 6.717797653484622
    },
    "truth": {
     "peak_lo_mev": -376.17690138468157,
@@ -281,7 +282,7 @@
    "abs_err": {
     "peak_lo_mev": 2.176901384681514,
     "peak_hi_mev": -1.8230986153185427,
-    "radius_nm": 0.011388232786812225
+    "radius_nm": 0.013268126155655757
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -291,13 +292,13 @@
    "radius_nm": 6.704529527328966,
    "instrument_s": 490.0246550158775,
    "tip_rounds": 2,
-   "e0_mev": -450.80198903099966,
-   "radius_measured_nm": 6.7159177601157785,
+   "e0_mev": -450.92786094351754,
+   "radius_measured_nm": 6.717797653484622,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.6836949258217107,
-    0.09946756006423689
+    0.6836949258217095,
+    0.09946756006423402
    ],
    "tip_condition": "blunt"
   },
@@ -309,7 +310,7 @@
    "values": {
     "peak_lo_mev": -300.00000000000006,
     "peak_hi_mev": -108.00000000000004,
-    "radius_nm": 4.799419510341426
+    "radius_nm": 4.799419510341402
    },
    "truth": {
     "peak_lo_mev": -301.20791333644064,
@@ -319,7 +320,7 @@
    "abs_err": {
     "peak_lo_mev": 1.2079133364405834,
     "peak_hi_mev": 1.207913336440427,
-    "radius_nm": 0.02213242603540344
+    "radius_nm": 0.02213242603537946
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -329,12 +330,12 @@
    "radius_nm": 4.777287084306023,
    "instrument_s": 497.55329306466945,
    "tip_rounds": 3,
-   "e0_mev": -438.3511739781789,
-   "radius_measured_nm": 4.799419510341426,
+   "e0_mev": -438.54540494533643,
+   "radius_measured_nm": 4.799419510341402,
    "peaks_found": 3,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.6350662095658528,
+    0.6350662095658537,
     0.5562827557306679
    ],
    "tip_condition": "blunt"
@@ -347,7 +348,7 @@
    "values": {
     "peak_lo_mev": -344.0,
     "peak_hi_mev": -242.00000000000006,
-    "radius_nm": 7.065742843568261
+    "radius_nm": 7.0671986998085945
    },
    "truth": {
     "peak_lo_mev": -342.834022281787,
@@ -357,7 +358,7 @@
    "abs_err": {
     "peak_lo_mev": -1.1659777182130142,
     "peak_hi_mev": 2.8340222817868437,
-    "radius_nm": -0.01447703065353867
+    "radius_nm": -0.013021174413204939
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -367,13 +368,13 @@
    "radius_nm": 7.080219874221799,
    "instrument_s": 482.69551526368906,
    "tip_rounds": 1,
-   "e0_mev": -415.5774184823476,
-   "radius_measured_nm": 7.065742843568261,
+   "e0_mev": -415.60214767920706,
+   "radius_measured_nm": 7.0671986998085945,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.24227440531073546,
-    -0.5581878175203786
+    0.24227440531073408,
+    -0.5581878175205011
    ],
    "tip_condition": "double"
   },
@@ -385,7 +386,7 @@
    "values": {
     "peak_lo_mev": -372.00000000000006,
     "peak_hi_mev": -290.00000000000006,
-    "radius_nm": 7.529350891524851
+    "radius_nm": 7.532922951955502
    },
    "truth": {
     "peak_lo_mev": -369.55229877471163,
@@ -395,7 +396,7 @@
    "abs_err": {
     "peak_lo_mev": -2.4477012252884265,
     "peak_hi_mev": -0.44770122528848333,
-    "radius_nm": -0.036063088751104644
+    "radius_nm": -0.03249102832045381
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -405,13 +406,13 @@
    "radius_nm": 7.565413980275956,
    "instrument_s": 485.09305820960185,
    "tip_rounds": 2,
-   "e0_mev": -425.16777819220755,
-   "radius_measured_nm": 7.529350891524851,
+   "e0_mev": -425.02055376863206,
+   "radius_measured_nm": 7.532922951955502,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.44619057504196824,
-    0.21669533329573554
+    -0.44619057504195675,
+    0.2166953332957341
    ],
    "tip_condition": "unstable"
   },
@@ -423,7 +424,7 @@
    "values": {
     "peak_lo_mev": -382.0,
     "peak_hi_mev": -306.00000000000006,
-    "radius_nm": 7.465473001314353
+    "radius_nm": 7.465473001314358
    },
    "truth": {
     "peak_lo_mev": -382.5926373267348,
@@ -433,7 +434,7 @@
    "abs_err": {
     "peak_lo_mev": 0.5926373267348026,
     "peak_hi_mev": -1.407362673265311,
-    "radius_nm": -0.03136970566394304
+    "radius_nm": -0.031369705663938596
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -443,8 +444,8 @@
    "radius_nm": 7.496842706978296,
    "instrument_s": 482.7904258707045,
    "tip_rounds": 1,
-   "e0_mev": -437.5024161722797,
-   "radius_measured_nm": 7.465473001314353,
+   "e0_mev": -437.4493120100372,
+   "radius_measured_nm": 7.465473001314358,
    "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
@@ -459,9 +460,9 @@
    "success": true,
    "partial": 1.0,
    "values": {
-    "peak_lo_mev": -392.0,
+    "peak_lo_mev": -394.0,
     "peak_hi_mev": -318.00000000000006,
-    "radius_nm": 8.282439381965064
+    "radius_nm": 8.282449177159751
    },
    "truth": {
     "peak_lo_mev": -388.3030019583082,
@@ -469,9 +470,9 @@
     "radius_nm": 8.268404977582035
    },
    "abs_err": {
-    "peak_lo_mev": -3.6969980416918133,
+    "peak_lo_mev": -5.696998041691813,
     "peak_hi_mev": -1.696998041691927,
-    "radius_nm": 0.014034404383028942
+    "radius_nm": 0.014044199577716299
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -479,15 +480,15 @@
     "radius_nm": true
    },
    "radius_nm": 8.268404977582035,
-   "instrument_s": 490.18813307007747,
+   "instrument_s": 490.1881338728688,
    "tip_rounds": 2,
-   "e0_mev": -440.2804473293379,
-   "radius_measured_nm": 8.282439381965064,
+   "e0_mev": -440.06549264939457,
+   "radius_measured_nm": 8.282449177159751,
    "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.7940697207853572,
-    -0.801652669003372
+    -0.7943577896976918,
+    -0.8015068010898381
    ],
    "tip_condition": "blunt"
   },
@@ -499,7 +500,7 @@
    "values": {
     "peak_lo_mev": -404.0,
     "peak_hi_mev": -356.00000000000006,
-    "radius_nm": 9.92287890019052
+    "radius_nm": 9.922878900190474
    },
    "truth": {
     "peak_lo_mev": -403.5326288357868,
@@ -509,7 +510,7 @@
    "abs_err": {
     "peak_lo_mev": -0.4673711642132048,
     "peak_hi_mev": -0.4673711642133185,
-    "radius_nm": 0.053657661693678804
+    "radius_nm": 0.05365766169363262
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -519,13 +520,13 @@
    "radius_nm": 9.869221238496841,
    "instrument_s": 490.34552244365756,
    "tip_rounds": 2,
-   "e0_mev": -437.915857557594,
-   "radius_measured_nm": 9.92287890019052,
+   "e0_mev": -437.9208766352807,
+   "radius_measured_nm": 9.922878900190474,
    "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.0751632819944483,
-    -0.8081224657134026
+    0.07516328199445027,
+    -0.8081224657134023
    ],
    "tip_condition": "double"
   },
@@ -537,7 +538,7 @@
    "values": {
     "peak_lo_mev": -268.0,
     "peak_hi_mev": 6.000000000000005,
-    "radius_nm": 4.188401610630699
+    "radius_nm": 4.188401610630783
    },
    "truth": {
     "peak_lo_mev": -269.04429693060507,
@@ -547,7 +548,7 @@
    "abs_err": {
     "peak_lo_mev": 1.0442969306050713,
     "peak_hi_mev": 1.0442969306048155,
-    "radius_nm": -0.007105316718287291
+    "radius_nm": -0.007105316718202914
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -557,13 +558,13 @@
    "radius_nm": 4.195506927348986,
    "instrument_s": 480.08256015346626,
    "tip_rounds": 1,
-   "e0_mev": -463.06803920167926,
-   "radius_measured_nm": 4.188401610630699,
+   "e0_mev": -463.2209748723178,
+   "radius_measured_nm": 4.188401610630783,
    "peaks_found": 3,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.12119745374639408,
-    0.7795300683394765
+    -0.12119745374639265,
+    0.7795300683394779
    ],
    "tip_condition": "dirty"
   },
@@ -575,7 +576,7 @@
    "values": {
     "peak_lo_mev": -384.0,
     "peak_hi_mev": -298.00000000000006,
-    "radius_nm": 7.171558554883848
+    "radius_nm": 7.171558554883825
    },
    "truth": {
     "peak_lo_mev": -381.2590763702644,
@@ -585,7 +586,7 @@
    "abs_err": {
     "peak_lo_mev": -2.7409236297356188,
     "peak_hi_mev": 1.2590763702642676,
-    "radius_nm": -0.030980099753583623
+    "radius_nm": -0.030980099753606716
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -595,13 +596,13 @@
    "radius_nm": 7.202538654637432,
    "instrument_s": 504.7854471376097,
    "tip_rounds": 4,
-   "e0_mev": -440.64167338990444,
-   "radius_measured_nm": 7.171558554883848,
+   "e0_mev": -440.76346622738026,
+   "radius_measured_nm": 7.171558554883825,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.206911828069106,
-    0.23122717977828827
+    -0.20691182806910455,
+    0.23122717977829546
    ],
    "tip_condition": "blunt"
   },
@@ -613,7 +614,7 @@
    "values": {
     "peak_lo_mev": -426.00000000000006,
     "peak_hi_mev": -372.00000000000006,
-    "radius_nm": 8.884502275313425
+    "radius_nm": 8.884502275313388
    },
    "truth": {
     "peak_lo_mev": -427.7721328100613,
@@ -623,7 +624,7 @@
    "abs_err": {
     "peak_lo_mev": 1.7721328100612368,
     "peak_hi_mev": -2.22786718993882,
-    "radius_nm": -0.013762425456221195
+    "radius_nm": -0.013762425456258498
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -633,13 +634,13 @@
    "radius_nm": 8.898264700769646,
    "instrument_s": 174.51651862182794,
    "tip_rounds": 0,
-   "e0_mev": -468.4477282362918,
-   "radius_measured_nm": 8.884502275313425,
+   "e0_mev": -468.43801664157075,
+   "radius_measured_nm": 8.884502275313388,
    "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.2968657535785729,
-    0.48559184833982116
+    0.29686575357857425,
+    0.4855918483398197
    ],
    "tip_condition": "good"
   },
@@ -671,13 +672,13 @@
    "radius_nm": 6.247926978815026,
    "instrument_s": 480.17527388959087,
    "tip_rounds": 1,
-   "e0_mev": -442.69417287111816,
+   "e0_mev": -442.8098879707069,
    "radius_measured_nm": 6.247413934726293,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.8006951795001799,
-    0.4032954350236864
+    0.8006951795001818,
+    0.403295435023685
    ],
    "tip_condition": "dirty"
   },
@@ -689,7 +690,7 @@
    "values": {
     "peak_lo_mev": -368.00000000000006,
     "peak_hi_mev": -228.00000000000003,
-    "radius_nm": 5.636563898328978
+    "radius_nm": 5.6365638983289985
    },
    "truth": {
     "peak_lo_mev": -367.7187409598037,
@@ -699,7 +700,7 @@
    "abs_err": {
     "peak_lo_mev": -0.2812590401963462,
     "peak_hi_mev": -0.28125904019643144,
-    "radius_nm": 0.007931419347516844
+    "radius_nm": 0.007931419347537272
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -709,13 +710,13 @@
    "radius_nm": 5.628632478981461,
    "instrument_s": 512.1100143321652,
    "tip_rounds": 5,
-   "e0_mev": -469.7821616478113,
-   "radius_measured_nm": 5.636563898328978,
+   "e0_mev": -469.9091411554364,
+   "radius_measured_nm": 5.6365638983289985,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
     -0.42180641498581145,
-    0.5242531246136227
+    0.5242531246136171
    ],
    "tip_condition": "blunt"
   },
@@ -727,7 +728,7 @@
    "values": {
     "peak_lo_mev": -242.00000000000006,
     "peak_hi_mev": -4.0000000000000036,
-    "radius_nm": 4.339210954763738
+    "radius_nm": 4.341933122835814
    },
    "truth": {
     "peak_lo_mev": -242.33361832024102,
@@ -737,7 +738,7 @@
    "abs_err": {
     "peak_lo_mev": 0.3336183202409586,
     "peak_hi_mev": 0.33361832024081384,
-    "radius_nm": 0.014257348861768548
+    "radius_nm": 0.016979516933844252
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -747,13 +748,13 @@
    "radius_nm": 4.324953605901969,
    "instrument_s": 526.82859689705,
    "tip_rounds": 7,
-   "e0_mev": -411.9385739064429,
-   "radius_measured_nm": 4.339210954763738,
+   "e0_mev": -411.985148290958,
+   "radius_measured_nm": 4.341933122835814,
    "peaks_found": 3,
    "spectra": 4,
    "drift_comp_nm_per_min": [
     0.5042425234640399,
-    -0.5704598364728942
+    -0.570459836472896
    ],
    "tip_condition": "blunt"
   },
@@ -765,7 +766,7 @@
    "values": {
     "peak_lo_mev": -392.0,
     "peak_hi_mev": -330.00000000000006,
-    "radius_nm": 8.401021920448109
+    "radius_nm": 8.402007007843102
    },
    "truth": {
     "peak_lo_mev": -391.8046000254249,
@@ -775,7 +776,7 @@
    "abs_err": {
     "peak_lo_mev": -0.19539997457508207,
     "peak_hi_mev": -0.19539997457519576,
-    "radius_nm": -0.0029000668627077175
+    "radius_nm": -0.0019149794677151277
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -785,13 +786,13 @@
    "radius_nm": 8.403921987310817,
    "instrument_s": 174.50156972895067,
    "tip_rounds": 0,
-   "e0_mev": -438.74214052153286,
-   "radius_measured_nm": 8.401021920448109,
-   "peaks_found": 5,
+   "e0_mev": -438.6807865241642,
+   "radius_measured_nm": 8.402007007843102,
+   "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    1.002090128943925,
-    -0.4917637308408653
+    1.0020901289439252,
+    -0.491763730840863
    ],
    "tip_condition": "good"
   },
@@ -803,7 +804,7 @@
    "values": {
     "peak_lo_mev": -198.00000000000006,
     "peak_hi_mev": 105.99999999999999,
-    "radius_nm": 4.0225892820316655
+    "radius_nm": 4.0225887937158396
    },
    "truth": {
     "peak_lo_mev": -196.98133592245466,
@@ -813,7 +814,7 @@
    "abs_err": {
     "peak_lo_mev": -1.0186640775453952,
     "peak_hi_mev": 0.9813359224543632,
-    "radius_nm": 0.02013864630912021
+    "radius_nm": 0.020138157993294215
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -823,13 +824,13 @@
    "radius_nm": 4.002450635722545,
    "instrument_s": 480.1164997955536,
    "tip_rounds": 1,
-   "e0_mev": -411.11030658994116,
-   "radius_measured_nm": 4.0225892820316655,
+   "e0_mev": -410.7380872606434,
+   "radius_measured_nm": 4.0225887937158396,
    "peaks_found": 3,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.22089463685027208,
-    -1.1672673966948852
+    0.22089463685027141,
+    -1.167267396694886
    ],
    "tip_condition": "dirty"
   },
@@ -841,7 +842,7 @@
    "values": {
     "peak_lo_mev": -358.00000000000006,
     "peak_hi_mev": -274.0,
-    "radius_nm": 7.637994427448168
+    "radius_nm": 7.638739439682801
    },
    "truth": {
     "peak_lo_mev": -356.3697759744257,
@@ -851,7 +852,7 @@
    "abs_err": {
     "peak_lo_mev": -1.630224025574364,
     "peak_hi_mev": 0.3697759744256359,
-    "radius_nm": -0.0018061604769998851
+    "radius_nm": -0.0010611482423676932
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -861,12 +862,12 @@
    "radius_nm": 7.639800587925168,
    "instrument_s": 174.4592805487164,
    "tip_rounds": 0,
-   "e0_mev": -413.04693664099403,
-   "radius_measured_nm": 7.637994427448168,
+   "e0_mev": -412.9003178243492,
+   "radius_measured_nm": 7.638739439682801,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.2065499303234636,
+    -0.2065499303234679,
     0.4589958387271802
    ],
    "tip_condition": "good"
@@ -879,7 +880,7 @@
    "values": {
     "peak_lo_mev": -348.00000000000006,
     "peak_hi_mev": -232.00000000000003,
-    "radius_nm": 6.088144179867556
+    "radius_nm": 6.088144179867544
    },
    "truth": {
     "peak_lo_mev": -350.53285032810265,
@@ -889,7 +890,7 @@
    "abs_err": {
     "peak_lo_mev": 2.5328503281025974,
     "peak_hi_mev": 0.5328503281025405,
-    "radius_nm": 0.03839722003399881
+    "radius_nm": 0.03839722003398638
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -899,12 +900,12 @@
    "radius_nm": 6.049746959833557,
    "instrument_s": 519.3239920027933,
    "tip_rounds": 6,
-   "e0_mev": -432.58350829981623,
-   "radius_measured_nm": 6.088144179867556,
+   "e0_mev": -432.5522209923814,
+   "radius_measured_nm": 6.088144179867544,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.39465522939607484,
+    0.3946552293960738,
     -0.3801148268106297
    ],
    "tip_condition": "blunt"
@@ -917,7 +918,7 @@
    "values": {
     "peak_lo_mev": -414.00000000000006,
     "peak_hi_mev": -344.0,
-    "radius_nm": 8.416064665060942
+    "radius_nm": 8.416208923726275
    },
    "truth": {
     "peak_lo_mev": -411.25506072025513,
@@ -927,7 +928,7 @@
    "abs_err": {
     "peak_lo_mev": -2.7449392797449264,
     "peak_hi_mev": 1.2550607202550736,
-    "radius_nm": -0.02759419059864676
+    "radius_nm": -0.027449931933313465
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -937,13 +938,13 @@
    "radius_nm": 8.443658855659589,
    "instrument_s": 489.76810846876765,
    "tip_rounds": 3,
-   "e0_mev": -462.30529954969967,
-   "radius_measured_nm": 8.416064665060942,
+   "e0_mev": -462.36299570380095,
+   "radius_measured_nm": 8.416208923726275,
    "peaks_found": 10,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.11959730364520899,
-    0.484995891118106
+    0.11959730364521157,
+    0.48499589111810887
    ],
    "tip_condition": "unstable"
   },
@@ -955,7 +956,7 @@
    "values": {
     "peak_lo_mev": -404.0,
     "peak_hi_mev": -318.00000000000006,
-    "radius_nm": 7.462227124538555
+    "radius_nm": 7.462227124538628
    },
    "truth": {
     "peak_lo_mev": -405.02656509367114,
@@ -965,7 +966,7 @@
    "abs_err": {
     "peak_lo_mev": 1.0265650936711381,
     "peak_hi_mev": 1.0265650936710244,
-    "radius_nm": 0.036744818357533404
+    "radius_nm": 0.036744818357606235
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -975,13 +976,13 @@
    "radius_nm": 7.425482306181022,
    "instrument_s": 482.7952227061344,
    "tip_rounds": 1,
-   "e0_mev": -468.29552475810317,
-   "radius_measured_nm": 7.462227124538555,
+   "e0_mev": -468.36692965227286,
+   "radius_measured_nm": 7.462227124538628,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.21046351233874366,
-    -0.3222409355751379
+    0.21046351233874305,
+    -0.32224093557513955
    ],
    "tip_condition": "blunt"
   },
@@ -993,7 +994,7 @@
    "values": {
     "peak_lo_mev": -366.00000000000006,
     "peak_hi_mev": -276.0,
-    "radius_nm": 6.822823399506925
+    "radius_nm": 6.822193828550368
    },
    "truth": {
     "peak_lo_mev": -367.7448933331099,
@@ -1003,7 +1004,7 @@
    "abs_err": {
     "peak_lo_mev": 1.7448933331098715,
     "peak_hi_mev": -0.2551066668901285,
-    "radius_nm": 0.024905712788290124
+    "radius_nm": 0.024276141831733433
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -1011,15 +1012,15 @@
     "radius_nm": true
    },
    "radius_nm": 6.797917686718635,
-   "instrument_s": 174.45455435817033,
+   "instrument_s": 174.45456062274738,
    "tip_rounds": 0,
-   "e0_mev": -432.41894257188795,
-   "radius_measured_nm": 6.822823399506925,
+   "e0_mev": -432.3779887305354,
+   "radius_measured_nm": 6.822193828550368,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.4022183024667556,
-    -0.4860750301917672
+    -0.4034912665354762,
+    -0.4908452208294787
    ],
    "tip_condition": "good"
   },
@@ -1031,7 +1032,7 @@
    "values": {
     "peak_lo_mev": -290.00000000000006,
     "peak_hi_mev": -60.00000000000006,
-    "radius_nm": 4.445101729815272
+    "radius_nm": 4.452478675798436
    },
    "truth": {
     "peak_lo_mev": -289.1455733154077,
@@ -1041,7 +1042,7 @@
    "abs_err": {
     "peak_lo_mev": -0.8544266845923403,
     "peak_hi_mev": -2.8544266845925748,
-    "radius_nm": 0.0041265246057689
+    "radius_nm": 0.01150347058893253
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -1049,15 +1050,15 @@
     "radius_nm": true
    },
    "radius_nm": 4.4409752052095035,
-   "instrument_s": 480.153456919539,
+   "instrument_s": 480.1534566478688,
    "tip_rounds": 1,
-   "e0_mev": -454.3237876049637,
-   "radius_measured_nm": 4.445101729815272,
+   "e0_mev": -454.30078744439186,
+   "radius_measured_nm": 4.452478675798436,
    "peaks_found": 3,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.20793899614022998,
-    -0.05804827080087499
+    0.20806953270826725,
+    -0.05795627861157046
    ],
    "tip_condition": "dirty"
   },
@@ -1067,9 +1068,9 @@
    "success": true,
    "partial": 1.0,
    "values": {
-    "peak_lo_mev": -412.00000000000006,
+    "peak_lo_mev": -410.00000000000006,
     "peak_hi_mev": -360.00000000000006,
-    "radius_nm": 9.531923509173685
+    "radius_nm": 9.53192350917368
    },
    "truth": {
     "peak_lo_mev": -414.4973300919992,
@@ -1077,9 +1078,9 @@
     "radius_nm": 9.549844500104133
    },
    "abs_err": {
-    "peak_lo_mev": 2.4973300919991175,
+    "peak_lo_mev": 4.4973300919991175,
     "peak_hi_mev": 2.4973300919990606,
-    "radius_nm": -0.01792099093044719
+    "radius_nm": -0.01792099093045252
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -1089,12 +1090,12 @@
    "radius_nm": 9.549844500104133,
    "instrument_s": 484.9186785229618,
    "tip_rounds": 2,
-   "e0_mev": -454.34467414325445,
-   "radius_measured_nm": 9.531923509173685,
+   "e0_mev": -454.39561163272896,
+   "radius_measured_nm": 9.53192350917368,
    "peaks_found": 6,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    0.31976471609216045,
+    0.319764716092161,
     0.9926870853614458
    ],
    "tip_condition": "unstable"
@@ -1107,7 +1108,7 @@
    "values": {
     "peak_lo_mev": -346.00000000000006,
     "peak_hi_mev": -214.00000000000003,
-    "radius_nm": 5.694439443725118
+    "radius_nm": 5.69637016290532
    },
    "truth": {
     "peak_lo_mev": -344.86822395887305,
@@ -1117,7 +1118,7 @@
    "abs_err": {
     "peak_lo_mev": -1.1317760411270115,
     "peak_hi_mev": -1.1317760411270683,
-    "radius_nm": -0.0224694563336989
+    "radius_nm": -0.020538737153496633
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -1127,13 +1128,13 @@
    "radius_nm": 5.716908900058817,
    "instrument_s": 482.70305219685787,
    "tip_rounds": 1,
-   "e0_mev": -438.44454092765574,
-   "radius_measured_nm": 5.694439443725118,
+   "e0_mev": -438.47233952749536,
+   "radius_measured_nm": 5.69637016290532,
    "peaks_found": 4,
    "spectra": 4,
    "drift_comp_nm_per_min": [
-    -0.43016028902657044,
-    0.5414119157060561
+    -0.4301602890265719,
+    0.5414119157060517
    ],
    "tip_condition": "double"
   },
@@ -1145,7 +1146,7 @@
    "values": {
     "peak_lo_mev": -366.00000000000006,
     "peak_hi_mev": -294.00000000000006,
-    "radius_nm": 7.743987849170898
+    "radius_nm": 7.748933050319519
    },
    "truth": {
     "peak_lo_mev": -369.23118112986907,
@@ -1155,7 +1156,7 @@
    "abs_err": {
     "peak_lo_mev": 3.2311811298690145,
     "peak_hi_mev": -0.7688188701310423,
-    "radius_nm": -0.0028181454573372733
+    "radius_nm": 0.002127055691284241
    },
    "claims_ok": {
     "peak_lo_mev": true,
@@ -1165,13 +1166,13 @@
    "radius_nm": 7.746805994628235,
    "instrument_s": 489.5949721033082,
    "tip_rounds": 3,
-   "e0_mev": -423.9650779613913,
-   "radius_measured_nm": 7.743987849170898,
+   "e0_mev": -423.9527667523977,
+   "radius_measured_nm": 7.748933050319519,
    "peaks_found": 5,
    "spectra": 4,
    "drift_comp_nm_per_min": [
     -0.7996833620011135,
-    -0.2784349605570222
+    -0.27843496055702277
    ],
    "tip_condition": "unstable"
   }
