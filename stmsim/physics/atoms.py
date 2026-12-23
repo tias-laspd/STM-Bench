@@ -193,7 +193,11 @@ class SwitchParams:
     y_a: float = 1.0e-8               # Y(V) at v_charge_v: Repp 2004, Fig. 3 inset (1e-8 per electron at 0.80 V)
     v_charge_v: float = 0.80
     lam_c_v: float = 0.02606          # 26 mV: the inset's two points (0.80 V: 1e-8, 0.92 V: 1e-6)
-    y0: float = 6.42e-10              # Y⁻ at -v_discharge_v: 0.5 /s at -1 V (132 pA through the world model), 5.8 A over an Au⁻ (Gross 2009: "a few seconds")
+    # Y⁻ at -v_discharge_v. Anchor: 0.5 /s at -1 V, 5.8 A over an Au⁻, loop open (Gross 2009: "a few seconds"), with the world model's
+    # own current (seed 0, 50 mV / 2 pA set point). 2026-12-23, after the v3 merge (one current per junction, World.spectrum_current):
+    # that current at the anchor fell from 132.1 pA to 62.9 pA, so y0 went from 6.42e-10 to 1.348e-9 (= 0.5 e / (I share), share 0.945;
+    # procedure of briefs/kpfm/p8/p2m2/switch_cal.py through spectrum_current). Other tips carry less current (seeds 1-4: 49.0 pA, 0.39 /s).
+    y0: float = 1.348e-9
     v_discharge_v: float = 1.0
     lam_d_v: float = 0.070            # modelling assumption (the largest value with < 0.05 % accidental discharge)
 
