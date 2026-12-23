@@ -137,3 +137,22 @@ def test_a_row_jump_in_the_recentre_frame_discards_the_pair_unless_the_fine_fram
         assert exc.args[0] != "tip_changed_between"
     except Exception:
         pass                                              # the stub has no instrument behind the later calls
+
+
+def test_the_tile_frame_drops_the_wide_bumps_and_keeps_the_atoms():
+    import numpy as np
+    from stmbench.baselines.p8 import narrow_bumps
+
+    px, npx = 400, 0.3
+    yy, xx = np.mgrid[0:px, 0:px]
+
+    def blob(cx, cy, fwhm_nm, h):
+        r = np.hypot(yy - cy, xx - cx) * npx
+        return h * np.exp(-0.5 * (r / (fwhm_nm / 2.3548)) ** 2)
+
+    z = blob(100, 100, 0.5, 60e-12) + blob(300, 300, 1.6, 35e-12)
+    frame = {"array": z, "nm_per_px": npx, "size_nm": px * npx, "center_nm": (0.0, 0.0)}
+    atom = (-60.0 + 100 * npx, 60.0 - 100 * npx, 60e-12)
+    swelling = (-60.0 + 300 * npx, 60.0 - 300 * npx, 35e-12)
+    kept = narrow_bumps(frame, [atom, swelling])
+    assert kept == [atom]

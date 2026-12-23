@@ -58,6 +58,10 @@ TILE_MINUS_PM = (40.0, 98.0)
 #: it only held back the phantoms of the tile frame (a swelling of the film, 25-50 pm in the fine frame), which ATOM_FWHM_NM now does,
 #: and it also held back four real Au0 atoms of 150 pm (ratios 2.42-2.69; seeds 27, 46, 49)
 FINE_OVER_TILE = (0.9, float("inf"))
+#: FWHM (nm) above which a bump of a tile frame (0.3 nm/px) is not an atom. Local 0-69 run at 5c7dce1, 1 138 bumps of the tiles matched to the registry
+#: (diagnosis only): Au- 276 bumps 0.41-0.92 nm (99th percentile 0.48), Au0 234 bumps 0.40-0.95, bumps with no atom within 8 nm 329: median 1.27,
+#: 90th percentile 1.52, up to 1.79; above 1.0 nm none of the 510 atoms and 75 % of the 329 others
+TILE_WIDE_NM = 1.0
 #: FWHM (nm) of an atom in the fine frame, from the azimuthal profile of the bump (``bump_fwhm_nm``). Seeds 0-35 and 46, 49: 29 Au-
 #: 0.550-0.574, 8 Au0 0.841-0.903 (the tip's atoms and the ghosts of a double tip alike), one Au0 under an unstable tip (seed 46) 1.015;
 #: the phantoms of the tile frame (no Au atom within 8 nm) 1.133-1.617. The upper bound is the middle of the last gap
@@ -93,13 +97,31 @@ def _bumps(frame: dict) -> list[tuple[float, float, float]]:
     return locate(frame, compact_r_nm=1.0, compact_frac=0.6)
 
 
-def bump_fwhm_nm(frame: dict, x: float, y: float) -> float | None:
+def _background_free(frame: dict) -> np.ndarray:
+    """The frame with its background (a 2 nm running median) taken out and smoothed, as the bump finder sees it."""
+    from ..analysis.adatoms import bumps as _bump_image
+    return _bump_image(frame["array"], float(frame["nm_per_px"]), compact_r_nm=1.0, compact_frac=0.6)[1]
+
+
+def narrow_bumps(frame: dict, bumps: list, wide_nm: float = TILE_WIDE_NM) -> list:
+    """The bumps of a tile frame that are as narrow as an atom: a swelling of the film (25-50 pm) is 1-1.8 nm wide at half height, an atom
+    0.4-0.5 nm (an Au0 up to 0.95 nm) at the tile's 0.3 nm/px. A bump whose width cannot be found is kept."""
+    hp = _background_free(frame)
+    out = []
+    for b in bumps:
+        w = bump_fwhm_nm(frame, b[0], b[1], hp)
+        if w is None or w <= wide_nm:
+            out.append(b)
+    return out
+
+
+def bump_fwhm_nm(frame: dict, x: float, y: float, hp: np.ndarray | None = None) -> float | None:
     """Full width at half maximum (nm) of the bump at (x, y) in a frame: the azimuthal mean of the background-subtracted image
     around the bump's peak falls to half its height at half this radius. An Au atom is about 0.55-0.65 nm wide, a maximum of the
     atomic lattice about 0.13-0.2 nm (it is only the surface's corrugation, 28-37 pm); None where the peak is not found."""
-    from ..analysis.adatoms import bumps as _bump_image
     npx = float(frame["nm_per_px"])
-    _, hp = _bump_image(frame["array"], npx, compact_r_nm=1.0, compact_frac=0.6)
+    if hp is None:
+        hp = _background_free(frame)
     ny, nx = hp.shape
     size = float(frame["size_nm"])
     cx, cy = (float(t) for t in frame["center_nm"])
@@ -513,14 +535,14 @@ def play(v: Blind, log: dict) -> dict | None:
         f, _ = h.ops.frame(cx, cy, TILE_NM, TILE_PX, TILE_LINE_S, retakes=0)
         tiles += 1
         log["tiles"] = tiles
-        bumps = _bumps(f)
+        bumps = narrow_bumps(f, _bumps(f))
         heights.extend(b[2] * 1e12 for b in bumps)
         band = height_band(heights[-60:])
         log["band_pm"] = [round(band[0], 1), round(band[1], 1)]
         if h.ops.unstable(n=1) and not log.get("pokes"):         # a tip that changed in a tile: poke it once, before anything is measured
             h.poke_clear((cx, cy), bumps)
             f, _ = h.ops.frame(cx, cy, TILE_NM, TILE_PX, TILE_LINE_S, retakes=0)
-            bumps = _bumps(f)
+            bumps = narrow_bumps(f, _bumps(f))
         for x, y, hh in minus_candidates(bumps, TILE_NM, (cx, cy), band_pm=band):
             if attempts >= MAX_ATTEMPTS:
                 log["gave_up"] = "attempts"
