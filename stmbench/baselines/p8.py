@@ -17,7 +17,12 @@ What the privileged reference (:mod:`stmbench.reference.p8`) reads from the worl
   the side where the vertex needs room, forward and back; the value is the mean of the forward and the retrace
   differences of the fitted vertices (the PLL lag cancels), reported with the two parabolas cited;
 * **the switch**: a -1 V pulse of 5 s, repeated until the -0.5 V current has moved by the factor the two states
-  give. No imaging between the two parabolas.
+  give. The second parabola is taken after one more fine frame over the atom (now an Au0): in the previous round's
+  seeds 0-69 the two parabolas of a pair were 0.02-0.09 nm apart when the evidence held and 0.10-0.23 nm when
+  it failed (17 pairs, ``not_one_place``, the limit being 0.1 nm), more the longer the pair took, so the tip would
+  drift off the atom between the parabolas. The frame is taken at 50 mV and 2 pA, where the chance of changing
+  the atom's state is below 1e-14 (a charged atom discharges only above about 1 V), and the tip is moved to the
+  atom's centre in it when the atom has moved by more than 0.03 nm.
 
 Nothing here reaches the world; :func:`run` reads the judge's record after the episode only.
 """
@@ -55,6 +60,10 @@ DRIFT_NM, DRIFT_PX, DRIFT_LINE_S = 24.0, 160, 0.08
 SEARCH_NM, SEARCH_PX, SEARCH_LINE_S, SEARCH_MIN_PM, SEARCH_R_NM = 40.0, 200, 0.1, 15.0, 10.0
 DRIFT_ROUNDS, DRIFT_GAP_S, RESIDUAL_GAP_S, RESIDUAL_OK = 8, 20.0, 90.0, 0.05
 FILM_ASIDE_NM = 2.2
+#: the second parabola is taken at the place the atom has now: the same frame and the same hold as before the first, and the tip goes to the
+#: atom's centre in it when the atom has moved by more than RECENTRE_MOVE_NM since then (the centre of a bump in a 0.1 nm/px frame is good
+#: to about 0.02-0.03 nm, so a smaller move is the frame's noise and the tip stays where it was)
+RECENTRE_MOVE_NM, RECENTRE_R_NM = 0.03, 1.5
 #: Delta z of the sweeps minus the rule card's reference over the film (5.8 - 5.0 A)
 LIFT_NM = 0.08
 #: it gives up after this many atoms, or tiles, or this share of the budget (a tip whose vertex lies where the Au- cannot be
@@ -267,6 +276,29 @@ class Hunt:
         v.act("pll", on=True, amplitude_pm=self.amp)
         return 0.0
 
+    def recentre(self, x: float, y: float) -> tuple[float, float]:
+        """The atom, now an Au0, imaged again in the fine frame; the tip is held at the Z of the first parabola again (the same steps
+        as before it) over the atom's centre in this frame when it has moved by more than RECENTRE_MOVE_NM, else over the same
+        scan point. Returns that point."""
+        v = self.v
+        v.act("pll", on=False)
+        v.act("feedback", on=True)
+        v.act("set_bias", bias_v=SET_V)
+        v.act("set_setpoint", current_pa=SETPOINT_PA)
+        v.act("wait", seconds=3.0)
+        r = v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=FINE_NM, pixels=FINE_PX, line_time_s=FINE_LINE_S)
+        fine = _bumps(v.frame(r["frame"]))
+        mine = [q for q in fine if math.hypot(q[0] - x, q[1] - y) < RECENTRE_R_NM]
+        shift = 0.0
+        if mine:
+            q = max(mine, key=lambda c: c[2])
+            shift = math.hypot(q[0] - x, q[1] - y)
+            if shift > RECENTRE_MOVE_NM:
+                x, y = q[0], q[1]
+        self.log.setdefault("recentre_shift_nm", []).append(round(shift, 4))
+        self.hold_height_over_film((x, y), fine, (0.0, 0.0), 0.0)
+        return x, y
+
     def pair(self, atom: tuple[float, float], dist_nm: float, tile_h_pm: float) -> dict:
         v = self.v
         x, y, comp, (vz, bumps) = self.settle(atom[0], atom[1], dist_nm)
@@ -318,6 +350,11 @@ class Hunt:
                 break
         else:
             raise PairFailed("no_switch")
+        # Between the parabolas the sample drifts under the tip by the drift compensation's residual, which is larger than its
+        # last measurement says (seeds 0-69: the two parabolas are 0.07 nm apart at the median, 30 % beyond the 0.1 nm of the evidence
+        # rule, and further apart the longer the pair takes). The atom is imaged again and the tip held at the same Z as before the
+        # first parabola, so both parabolas are taken after the same steps and the same delay.
+        x, y = self.recentre(x, y)
         n2, s2 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
         return {"spectra": [n1, n2], "window_v": [lo, hi], "v_coarse_v": v0, "n_pulses": k, "value_mv": self.value(s1, s2, v0),
                 "fine_h_pm": h_pm, "comp_nm_min": list(comp), "z_off_nm": z_off, "p_accident_est": p_est}
