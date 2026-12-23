@@ -115,6 +115,19 @@ def is_jump(m: dict) -> bool:
     return abs(m["lag1_mv"] + m["lag2_mv"]) > JUMP_SIGMA * m["sigma_mv"]
 
 
+def absolute_vertices(m: dict | None) -> dict | None:
+    """Logged only, never reported: the fitted absolute vertex voltages (V) of the first (Au-) and the second (Au0) spectrum, each as
+    ``[forward, retrace, chosen]``, the chosen being the mean of the two, or the retrace's alone when the pair shows a jump (as
+    :func:`pick_value`). Needs ``v_abs_v`` in ``m``."""
+    if m is None or "v_abs_v" not in m:
+        return None
+    v = m["v_abs_v"]
+    jump = is_jump(m)
+    pick = (lambda f, b: b) if jump else (lambda f, b: 0.5 * (f + b))
+    return {"au_minus": [v["1f"], v["1b"], pick(v["1f"], v["1b"])], "au_zero": [v["2f"], v["2b"], pick(v["2f"], v["2b"])],
+            "chosen_from": "retrace" if jump else "mean"}
+
+
 def pick_value(m: dict) -> float:
     """The reported Delta V*: the mean of the forward and the retrace difference (the PLL lag cancels); the retrace's alone when the
     pair shows a jump (:func:`is_jump`, read from the data, not from the ledger's jump flag)."""
@@ -411,7 +424,8 @@ class _Ref:
             out[str(wv)] = {"fwd": ff, "bwd": bb, "mean": 0.5 * (ff + bb), "cross": (vs["1f"] - vs["2b"]) * 1e3,
                             "cross2": (vs["1b"] - vs["2f"]) * 1e3,
                             "lag1_mv": 0.5 * (vs["1f"] - vs["1b"]) * 1e3, "lag2_mv": 0.5 * (vs["2f"] - vs["2b"]) * 1e3,
-                            "sigma_mv": 1e3 * math.sqrt(sum(x["v_star_sigma_v"] ** 2 for x in f.values())) / 2.0}
+                            "sigma_mv": 1e3 * math.sqrt(sum(x["v_star_sigma_v"] ** 2 for x in f.values())) / 2.0,
+                            "v_abs_v": {k: v for k, v in vs.items()}}      # logged only: the absolute vertices (V), 1 = Au-, 2 = Au0; f/b = forward/retrace
         row["dvstar_mv"] = out
         row["value_mv"] = None
         for wv in FIT_WINDOWS_V:                     # the widest window that fits; a narrower one only when the wider cannot
@@ -420,6 +434,7 @@ class _Ref:
                 row["value_mv"], row["value_window_v"] = pick_value(m), wv
                 row["value_from"] = "retrace" if is_jump(m) else "mean"
                 break
+        row["vstar_fit_v"] = absolute_vertices(out.get(str(row["value_window_v"]))) if row["value_mv"] is not None else None
         row["abs_err_mv"] = None if (row["value_mv"] is None or vm is None) else row["value_mv"] - vm
         return row
 

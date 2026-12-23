@@ -43,7 +43,7 @@ from ..analysis.kelvin import fit_kelvin_parabola
 from ..instrument import Instrument
 from ..reference._common import compensate_z_drift
 # pure measurement settings and helpers of the reference; none of them reads the world
-from ..reference.p8 import (AMPLITUDE_PM, DETOUR_MARGIN, DZ_MAX_A, P_DETOUR, estimate_accident, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, PROBE_MS, PROBE_POINTS, PROBE_V,
+from ..reference.p8 import (AMPLITUDE_PM, DETOUR_MARGIN, DZ_MAX_A, P_DETOUR, estimate_accident, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, absolute_vertices, PROBE_MS, PROBE_POINTS, PROBE_V,
                             PULSE_MAX, PULSE_MS, PULSE_V, READ_POINTS, READ_V, SETPOINT_PA, SET_V, SETTLE_MS,
                             SIDE_NEED_V, pick_value, switched, sweep_window)
 from ._common import Blind, Ops
@@ -442,15 +442,20 @@ class Hunt:
         i_hold = self.read_current_pa(0.0)                 # at the held Z, over the place the second parabola is taken
         n2, s2 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
         i_after = self.read_current_pa(0.0)
+        value, fit_v = self.value_and_vertices(s1, s2, v0)
         ratio = abs(i_after / i_hold) if i_hold else float("inf")
         self.log.setdefault("i_ratio_after_second", []).append(round(ratio, 4))
         if ratio < CURRENT_MIN_RATIO:
             raise PairFailed("current_changed_between")
-        return {"spectra": [n1, n2], "window_v": [lo, hi], "v_coarse_v": v0, "n_pulses": k, "value_mv": self.value(s1, s2, v0),
+        return {"spectra": [n1, n2], "window_v": [lo, hi], "v_coarse_v": v0, "n_pulses": k, "value_mv": value, "vstar_fit_v": fit_v,
                 "fine_h_pm": h_pm, "comp_nm_min": list(comp), "z_off_nm": z_off, "p_accident_est": p_est}
 
     @staticmethod
     def value(s1: dict, s2: dict, v0: float) -> float | None:
+        return Hunt.value_and_vertices(s1, s2, v0)[0]
+
+    @staticmethod
+    def value_and_vertices(s1: dict, s2: dict, v0: float) -> tuple[float | None, dict | None]:
         """The vertices of both parabolas, forward and retrace, in the widest window that fits all four; the mean of the two
         differences, or the retrace's alone when the two spectra's forward/retrace splits do not cancel (the reference's ``is_jump``: a jump of the tip)."""
         for wv in FIT_WINDOWS_V:
@@ -463,9 +468,10 @@ class Hunt:
                 vs = {k: x["v_star_v"] for k, x in f.items()}
                 ff, bb = (vs["1f"] - vs["2f"]) * 1e3, (vs["1b"] - vs["2b"]) * 1e3
                 sig = 1e3 * math.sqrt(sum(x["v_star_sigma_v"] ** 2 for x in f.values())) / 2.0
-                return pick_value({"mean": 0.5 * (ff + bb), "fwd": ff, "bwd": bb, "sigma_mv": sig,
-                                   "lag1_mv": 0.5 * (vs["1f"] - vs["1b"]) * 1e3, "lag2_mv": 0.5 * (vs["2f"] - vs["2b"]) * 1e3})
-        return None
+                m = {"mean": 0.5 * (ff + bb), "fwd": ff, "bwd": bb, "sigma_mv": sig, "v_abs_v": vs,
+                     "lag1_mv": 0.5 * (vs["1f"] - vs["1b"]) * 1e3, "lag2_mv": 0.5 * (vs["2f"] - vs["2b"]) * 1e3}
+                return pick_value(m), absolute_vertices(m)          # the vertices are logged only
+        return None, None
 
 
 def play(v: Blind, log: dict) -> dict | None:
@@ -535,6 +541,7 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
                "distance_nm": float(info.get("distance_nm", float("nan"))),
                "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),
                "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])],
+               "vstar_model_v": [e1.get("vstar_model_v"), e2.get("vstar_model_v")],
                "t_between_s": float(e2["sim_s"]) - (float(e1["sim_s"]) + float(e1["duration_s"]))}
     abs_err = {}
     if row.get("truth_dvstar_mv") is not None and got is not None and got.get("value_mv") is not None:
