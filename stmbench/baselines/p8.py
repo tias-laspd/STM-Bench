@@ -23,6 +23,9 @@ What the privileged reference (:mod:`stmbench.reference.p8`) reads from the worl
   drift off the atom between the parabolas. The frame is taken at 50 mV and 2 pA, where the chance of changing
   the atom's state is below 1e-14 (a charged atom discharges only above about 1 V), and the tip is moved to the
   atom's centre in it when the atom has moved by more than 0.03 nm.
+  The -0.5 V current at the held Z is read again after the second parabola; when it is not within a factor 2 of the
+  one read just before it, the tip or its height changed during the parabola and the next atom is taken (in seeds 0-69
+  the pairs that kept the evidence read 0.53-1.21 of it, the pairs below 0.5 all failed, and of the four above 3 two would have passed).
 
 Nothing here reaches the world; :func:`run` reads the judge's record after the episode only.
 """
@@ -64,6 +67,9 @@ FILM_ASIDE_NM = 2.2
 #: atom's centre in it when the atom has moved by more than RECENTRE_MOVE_NM since then (the centre of a bump in a 0.1 nm/px frame is good
 #: to about 0.02-0.03 nm, so a smaller move is the frame's noise and the tip stays where it was)
 RECENTRE_MOVE_NM, RECENTRE_R_NM = 0.03, 1.5
+#: the -0.5 V current at the held Z read after the second parabola, against the one read just before it, at the same place: a ratio
+#: further from 1 than this means the tip or its height changed during it, and the pair is not taken (the next atom is)
+CURRENT_FACTOR = 2.0
 #: Delta z of the sweeps minus the rule card's reference over the film (5.8 - 5.0 A)
 LIFT_NM = 0.08
 #: it gives up after this many atoms, or tiles, or this share of the budget (a tip whose vertex lies where the Au- cannot be
@@ -355,7 +361,13 @@ class Hunt:
         # rule, and further apart the longer the pair takes). The atom is imaged again and the tip held at the same Z as before the
         # first parabola, so both parabolas are taken after the same steps and the same delay.
         x, y = self.recentre(x, y)
+        i_hold = self.read_current_pa(0.0)                 # at the held Z, over the place the second parabola is taken
         n2, s2 = self.sweep(lo, hi, n, SETTLE_MS, INTEG_MS, z_off, True)
+        i_after = self.read_current_pa(0.0)
+        ratio = abs(i_after / i_hold) if i_hold else float("inf")
+        self.log.setdefault("i_ratio_after_second", []).append(round(ratio, 4))
+        if not (1.0 / CURRENT_FACTOR <= ratio <= CURRENT_FACTOR):
+            raise PairFailed("current_changed_between")
         return {"spectra": [n1, n2], "window_v": [lo, hi], "v_coarse_v": v0, "n_pulses": k, "value_mv": self.value(s1, s2, v0),
                 "fine_h_pm": h_pm, "comp_nm_min": list(comp), "z_off_nm": z_off, "p_accident_est": p_est}
 
