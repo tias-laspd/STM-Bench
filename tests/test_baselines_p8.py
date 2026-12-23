@@ -106,3 +106,34 @@ def test_a_failed_pair_leaves_the_loop_closed_for_the_next_tile():
     h.v.st = {"feedback": True, "oscillating": False}
     h.restore_imaging()
     assert h.v.acts == []
+
+
+def test_a_row_jump_in_the_recentre_frame_discards_the_pair_unless_the_fine_frame_has_it_too():
+    import numpy as np
+    from stmbench.baselines.p8 import Hunt, PairFailed
+
+    z = np.zeros((240, 240))
+    z[60:, :] += 30e-12                                   # the whole image steps up at row 60: a tip change in the frame
+
+    class Stub:
+        def act(self, name, **kw):
+            return {"frame": "f"}
+
+        def frame(self, name):
+            return {"array": z, "nm_per_px": 0.1, "size_nm": 24.0, "center_nm": (0.0, 0.0)}
+
+    h = Hunt.__new__(Hunt)
+    h.v, h.fine_jumps = Stub(), []
+    try:
+        h.recentre(0.0, 0.0)
+        raised = False
+    except PairFailed as exc:
+        raised = exc.args[0] == "tip_changed_between"
+    assert raised
+    h.fine_jumps = [60]                                   # a step edge along the rows: the fine frame has it at the same row
+    try:
+        h.recentre(0.0, 0.0)
+    except PairFailed as exc:
+        assert exc.args[0] != "tip_changed_between"
+    except Exception:
+        pass                                              # the stub has no instrument behind the later calls

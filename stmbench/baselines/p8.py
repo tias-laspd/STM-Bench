@@ -37,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..analysis.adatoms import locate
+from ..analysis.adatoms import locate, row_jumps
 from ..analysis.drift import frame_shift
 from ..analysis.kelvin import fit_kelvin_parabola
 from ..instrument import Instrument
@@ -46,7 +46,7 @@ from ..reference._common import compensate_z_drift
 from ..reference.p8 import (AMPLITUDE_PM, DETOUR_MARGIN, DZ_MAX_A, P_DETOUR, estimate_accident, FIT_WINDOWS_V, INTEG_MS, POINTS_PER_V, absolute_vertices, PROBE_MS, PROBE_POINTS, PROBE_V,
                             PULSE_MAX, PULSE_MS, PULSE_V, READ_POINTS, READ_V, SETPOINT_PA, SET_V, SETTLE_MS,
                             SIDE_NEED_V, pick_value, switched, sweep_window)
-from ._common import Blind, Ops
+from ._common import Blind, Ops, _same_rows
 
 SCENARIO = "P8_gross2009_charge_nacl"
 #: the survey: a tile, and the spacing of the spiral that covers the plane with 10 nm to spare at the tile's edges
@@ -339,7 +339,14 @@ class Hunt:
         v.act("set_setpoint", current_pa=SETPOINT_PA)
         v.act("wait", seconds=3.0)
         r = v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=FINE_NM, pixels=FINE_PX, line_time_s=FINE_LINE_S)
-        fine = _bumps(v.frame(r["frame"]))
+        frame = v.frame(r["frame"])
+        jumps = row_jumps(frame["array"])
+        if jumps and not _same_rows(self.fine_jumps, jumps):
+            # The whole image steps at some rows: the tip changed while the atom was imaged again, between the two parabolas. A step edge
+            # along the rows would stand at the same rows in the pair's first fine frame (the rule ``Ops.frame`` uses for the survey).
+            # The evidence rule's tip_changed_between would fail the pair. Local run 0-69: 0 of 155 recentre frames trigger.
+            raise PairFailed("tip_changed_between")
+        fine = _bumps(frame)
         mine = [q for q in fine if math.hypot(q[0] - x, q[1] - y) < RECENTRE_R_NM]
         shift = 0.0
         if mine:
@@ -392,6 +399,7 @@ class Hunt:
         # the atom looks like an Au- also in a fine frame
         r = v.act("scan", center_x_nm=float(x), center_y_nm=float(y), size_nm=FINE_NM, pixels=FINE_PX, line_time_s=FINE_LINE_S)
         ff = v.frame(r["frame"])
+        self.fine_jumps = row_jumps(ff["array"])
         fine = _bumps(ff)
         mine = [p for p in fine if math.hypot(p[0] - x, p[1] - y) < 2.0]
         if not mine:
