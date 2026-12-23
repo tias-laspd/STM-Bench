@@ -1807,7 +1807,7 @@ class World:
             sweep_t0 = self.clock.sim() + 0.3          # the controller's 0.3 s of pre-stabilisation comes first
             au = None
             if self.au is not None:
-                au = self._au_sweep_prepare(vs, n, backward, gap, h, rho_s, osc_factor, t_pt)
+                au = self._au_sweep_prepare(vs, n, backward, gap, h, rho_s, t_pt)
                 if au is not None:
                     i_clean = np.where(au["minus_f"], au["i_minus"], au["i_zero"])
             t = np.arange(n) * t_pt
@@ -1952,7 +1952,7 @@ class World:
         k = self.kappa_m()
         return h0, h1, float(atom_current_share(k, h0)), float(atom_current_share(k, h1))
 
-    def _au_sweep_prepare(self, vs, n, backward, gap, h, rho_s, osc_factor, t_pt):
+    def _au_sweep_prepare(self, vs, n, backward, gap, h, rho_s, t_pt):
         """The atom's charge-state timeline over a sweep (and its retrace), or None when no atom is under the tip."""
         from .atoms import integrate_switching
         near = self._au_nearest()
@@ -1965,8 +1965,8 @@ class World:
         out = {}
         for name, lift in (("i_zero", h0), ("i_minus", h1)):
             gap_s = max(gap + lift_now - lift, 0.02e-9)
-            i = iv_curve(vs, gap_s, self.phi_junction(), rho_s, self.tip.ldos)
-            out[name] = i * osc_factor if osc_factor is not None else i
+            # one current: the curve carries the loop's current (and the sensor's cycle average) at the set bias
+            out[name] = self.spectrum_current(vs, gap_s, rho_s)
             out["gap_" + name] = gap_s
         order = np.concatenate([np.arange(n), np.arange(n)[::-1]]) if backward else np.arange(n)
         at_start, events = integrate_switching(self.rng_au_switch, minus_now, vs[order], out["i_zero"][order],
@@ -2116,7 +2116,7 @@ class World:
 
     def _iv_point(self, v: float, gap: float) -> float:
         sx, sy = self.sample_xy()
-        return float(iv_curve(np.array([v]), gap, self.phi_junction(), self.ldos_under_tip(sx, sy), self.tip.ldos)[0])
+        return float(self.spectrum_current(np.array([v]), gap, self.ldos_under_tip(sx, sy))[0])
 
     def _atoms_stationary(self, dt_s: float, v: float, cause: str) -> None:
         """What happens to the atom under the tip over ``dt_s`` seconds at the bias ``v``, the tip not moving (a wait, the
