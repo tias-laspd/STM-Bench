@@ -274,7 +274,7 @@ class Hunt:
         z2 = z_at(sp, 8.0)
         err = (z0 + LIFT_NM) - z2                                           # nm: positive = the tip is too close
         if abs(err) > 0.004:
-            sp *= math.exp(2.0 * kappa * err)
+            sp *= math.exp(-2.0 * kappa * err)
             z2 = z_at(sp, 8.0)
         self.kappa_nm = kappa
         self.log.setdefault("film_lift_nm", []).append([round(z2 - z0, 4), round(kappa, 3), round(sp, 4)])
