@@ -172,7 +172,13 @@ claims:
     of_claim: dvstar_mv
     evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
 success: {kind: claims_verified}
-# 6 sim h is a placeholder (P2-M4: three times the reference solution's 90th percentile)
+# 6 sim h, from the measured instrument time of the scripted solutions on the development seeds 0-69 (round d6ab1b2, 2026-12).
+# Baseline (an agent-style hunt that has to search for an Au- over the film): the 63 worlds it passes took 0.64 h at the median and
+# 3.09 h at most (seed 46, which fails, stopped its search at 3.66 h, its own cap of 60 % of the budget). The reference solution walks to the atom it is
+# given and is not a measure of the search: its first pair takes 0.24 h at the 90th percentile (its whole session, with the second pair and the
+# conditioning: 0.62 h at the 90th percentile, 0.89 h at most). The former rule, three times the reference's 90th percentile (0.7 h), would have let only 34 of the 63 passes finish;
+# 6 h lets all 63 finish with a factor of 1.9 to spare over the longest. wire_cmds 300000 is far above need: the most the scripted solutions
+# used is 382 actions (baseline) and 230 (reference).
 budget: {sim_hours: 6.0, wire_cmds: 300000}
 task: |
   样品是 Cu(111) 上的 NaCl 双层岛，岛上有单个 Au 原子，一部分带负电（Au⁻），一部分中性（Au⁰）。仪器配有 qPlus 力传感器（PLL 已加载，弹性常数等见登记信息）。

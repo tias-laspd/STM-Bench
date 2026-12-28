@@ -46,13 +46,14 @@ def test_there_is_no_dev_folder_and_the_instrument_has_no_fallback_to_one():
         Instrument("P8_no_such_scenario", 0)
 
 
-def test_the_claims_are_the_two_of_the_design_and_the_budget_is_a_placeholder_the_notes_say_so():
+def test_the_claims_are_the_two_of_the_design_and_tolerance_and_budget_cite_their_measured_basis():
     sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
     assert [c["id"] for c in sc.claims] == ["dvstar_mv", "atom_switched_in_place"]
     assert sc.claims[0]["truth"] == sc.claims[1]["truth"] == "kelvin_pair" and sc.claims[1]["of_claim"] == "dvstar_mv"
     assert sc.claims[0]["tol"] == {"abs": 8.0} and sc.claims[1]["max"] == 0.2 and sc.budget["sim_hours"] == 6.0
     text = (SCENARIO_DIR / f"{NAME}.yaml").read_text(encoding="utf-8")
-    assert "PLACEHOLDER" in text and "No reference solution" in text           # the file says what is not known
+    assert "PLACEHOLDER" not in text and "placeholder" not in text            # neither is a stand-in any more
+    assert "TOLERANCE +-8 mV" in text and "0.64 h at the median" in text       # and the file says what they rest on
 
 
 def test_no_scenario_but_this_one_switches_electrostatics_on():
