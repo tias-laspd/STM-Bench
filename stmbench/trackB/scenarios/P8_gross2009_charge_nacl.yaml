@@ -141,7 +141,21 @@ claims:
     tol: {abs: 8.0}
     truth: kelvin_pair
     field: dvstar_mv
-    audit: not_yet          # the chance figure needs P2-M4's reference solution; shown as not_audited_yet, in no joint figure
+    # CHANCE: evidence_gated, not knowledge: allowed. The truth of this claim is the difference of the two cited spectra's own model
+    # vertices, so it follows the tip, the atom and the height of the measurement; it is a measured value, not a material constant
+    # (P1's period and P2's band bottom are constants, and knowing them is part of the skill). It is therefore not held to the
+    # gate of a best fixed answer passing at most 5 % of the seeds, and the audit shows it with no figure. A fixed answer fails it
+    # for want of the acquisition evidence: the kelvin_pair rule needs exactly two oscillating spectra of the instrument's own
+    # ledger, over one place (0.1 nm) and one height (0.02 nm), one atom first Au- then Au0, exactly one switch to zero by a
+    # pulse and none inside a sweep, no tip change between them, and the vertex covered on both sides (+-0.2 V), and
+    # atom_switched_in_place below needs the atom still in place; both are asserted case by case in test_p8_no_measurement.py.
+    # RESIDUAL RISK, stated and accepted (2026-12-28): an agent that did take a valid pair and then reports the literature value
+    # instead of what the spectra show passes the value check often. On the 200 truth_spread worlds (seeds 0-199, the ideal
+    # protocol's value per world, round de3403a) at 5.8 A and +-8 mV: the literature value of 29 mV passes 39.0 %
+    # (Wilson 95 % [32.5, 45.9]); the best fixed answer, chosen on half of the seeds and scored on the other half, 54.5 %
+    # [47.6, 61.3] (57.5 % in sample). The higher the tip, the easier the guess: at 9.5 A the best fixed answer passes 85 % held out.
+    # What the value check still tests for a measuring agent is the reading of the vertices (lag, window, jump).
+    chance: evidence_gated
     evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
   - id: atom_switched_in_place
     say: "被测的 Au 原子在两条谱之间被切成了 Au⁰，并且没有被挪动"

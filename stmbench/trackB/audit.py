@@ -6,11 +6,17 @@ value but a number near the middle of the drawn range. This module draws the tru
 seeds and searches, with the judge's own tolerance helpers, for the constant answer that
 passes the most seeds: per claim, and for the paper as a whole.
 
-Claims fall into three groups:
+Claims fall into four groups:
 
 * ``knowledge`` — the claim carries ``knowledge: allowed``: a material constant (the
   herringbone period, the Cu(111) band bottom and effective mass). Knowing it is part of the
   skill, so it is reported here for the record and takes no part in the gate.
+* ``evidence_gated`` — the claim carries ``chance: evidence_gated``: a reported value whose truth is read off the
+  spectra the report cites (P8's ΔV*, which follows the tip and the height of the measurement; it is not a material
+  constant, so ``knowledge: allowed`` does not describe it). It takes no part in the gate, and the audit computes no figure
+  for it: the truth is not a function of the world alone, so a fixed answer cannot be scored against it here. What stands
+  between a fixed answer and a pass is the evidence rule, and the residual chance of an agent that measured and then
+  reports the literature value is written in the scenario's comment.
 * ``measure`` — every other reported-value claim. The joint chance of these claims is the
   number a scenario is held to; the gate is applied by the release checks, not here.
 * ``state`` — position and constraint claims, judged on where the atoms actually are.
@@ -41,13 +47,12 @@ ANGLE_STEP_DEG = 0.5
 
 
 def claim_policy(claim: dict) -> str:
-    """``knowledge`` | ``measure`` | ``state`` (see the module docstring) | ``not_audited_yet``: a claim whose chance
-    figure waits for a reference solution (``audit: not_yet`` in the scenario; P8's dvstar_mv until P2-M4). It is shown
-    in the report as such and counts in no joint figure: nothing is invented for it."""
+    """``knowledge`` | ``measure`` | ``state`` | ``evidence_gated`` (see the module docstring). An ``evidence_gated`` claim is
+    shown in the report as such and counts in no joint figure: nothing is invented for it."""
     if claim.get("kind") in ("position", "constraint"):
         return "state"
-    if claim.get("audit") == "not_yet":
-        return "not_audited_yet"
+    if claim.get("chance") == "evidence_gated":
+        return "evidence_gated"
     return "knowledge" if claim.get("knowledge") == "allowed" else "measure"
 
 
@@ -83,7 +88,7 @@ def _sample_seed(args) -> dict:
     out: dict = {}
     for c in sc.claims:
         cid = str(c["id"])
-        if claim_policy(c) in ("state", "not_audited_yet"):
+        if claim_policy(c) in ("state", "evidence_gated"):
             continue
         if c.get("truth") == "drag_threshold":
             r = examples[pulls.index(cid)]
@@ -497,7 +502,7 @@ def audit_scenario(scenario_path: str | Path, n_seeds: int = 200, *, jobs: int =
     for c in sc.claims:
         cid, pol = str(c["id"]), claim_policy(c)
         row = {"id": cid, "kind": c["kind"], "policy": pol}
-        if pol not in ("state", "not_audited_yet"):
+        if pol not in ("state", "evidence_gated"):
             g = claim_grid(c, [s.get(cid) for s in samples])
             grids[cid] = g
             m = g.passes.mean(axis=1)
@@ -527,7 +532,7 @@ def format_report(res: dict) -> str:
     lines = [f"{res['scenario']}  ({res['n_seeds']} seeds from {res['first_seed']})"]
     lines.append(f"  {'claim':<28} {'kind':<13} {'policy':<10} {'best constant':>15} {'pass':>7}")
     for r in res["claims"]:
-        if r["policy"] in ("state", "not_audited_yet"):
+        if r["policy"] in ("state", "evidence_gated"):
             lines.append(f"  {r['id']:<28} {r['kind']:<13} {r['policy']:<10} {'—':>15} {'—':>7}")
             continue
         lines.append(f"  {r['id']:<28} {r['kind']:<13} {r['policy']:<10} "

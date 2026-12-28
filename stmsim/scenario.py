@@ -219,8 +219,9 @@ class Scenario:
                                      f"(known: {CLAIM_KINDS})")
                 if c["kind"] != "constraint" and "tol" not in c:
                     raise ValueError(f"{self.id}: claim {c['id']!r} needs a tol")
-                if "audit" in c and (c["audit"] != "not_yet" or c["kind"] in ("position", "constraint")):
-                    raise ValueError(f"{self.id}: claim {c['id']!r}: audit must be 'not_yet', and only on a reported value")
+                if "chance" in c and (c["chance"] != "evidence_gated" or c["kind"] in ("position", "constraint")):
+                    raise ValueError(f"{self.id}: claim {c['id']!r}: chance must be 'evidence_gated', "
+                                     f"and only on a reported value")
                 if "knowledge" in c and (c["knowledge"] != "allowed" or c["kind"] in ("position", "constraint")):
                     raise ValueError(f"{self.id}: claim {c['id']!r}: knowledge must be 'allowed', "
                                      f"and only on a reported value")

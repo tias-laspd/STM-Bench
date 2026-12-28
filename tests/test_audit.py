@@ -270,21 +270,21 @@ def test_the_default_report_is_unchanged_and_the_holdout_is_an_addition():
     assert "held-out:" in A.format_report(more)
 
 
-def test_a_claim_waiting_for_its_reference_is_shown_as_not_audited_yet_and_invents_no_figure():
-    """P8's dvstar_mv (until P2-M4's reference solution fixes its tolerance): marked ``audit: not_yet`` in the scenario,
-    reported as such, in no joint figure; the state claim of the pair is a state claim as always."""
+def test_an_evidence_gated_claim_is_shown_as_such_and_invents_no_figure():
+    """P8's dvstar_mv: marked ``chance: evidence_gated`` in the scenario (its truth is read off the cited spectra, not a
+    material constant), reported as such, in no joint figure; the state claim of the pair is a state claim as always."""
     sc = Scenario.load(SCEN / "P8_gross2009_charge_nacl.yaml")
-    assert {c["id"]: A.claim_policy(c) for c in sc.claims} == {"dvstar_mv": "not_audited_yet", "atom_switched_in_place": "state"}
+    assert {c["id"]: A.claim_policy(c) for c in sc.claims} == {"dvstar_mv": "evidence_gated", "atom_switched_in_place": "state"}
     truths = A.sample_truths(SCEN / "P8_gross2009_charge_nacl.yaml", [0], jobs=1)
     assert truths == [{}]                                           # nothing sampled for it
     for bad in ("later", "yes"):
-        with pytest.raises(ValueError, match="audit must be"):
-            Scenario.load(_with_audit(SCEN, bad))
+        with pytest.raises(ValueError, match="chance must be"):
+            Scenario.load(_with_chance(SCEN, bad))
 
 
-def _with_audit(scen, value):
+def _with_chance(scen, value):
     import tempfile
-    src = (scen / "P8_gross2009_charge_nacl.yaml").read_text(encoding="utf-8").replace("audit: not_yet", f"audit: {value}")
+    src = (scen / "P8_gross2009_charge_nacl.yaml").read_text(encoding="utf-8").replace("chance: evidence_gated", f"chance: {value}")
     path = Path(tempfile.mkdtemp()) / "p8.yaml"
     path.write_text(src, encoding="utf-8")
     return path
