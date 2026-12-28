@@ -131,8 +131,12 @@ claims:
   # Two claims (design page 17.9: the change of delta-f* is not judged). dvstar_mv is judged against the two cited events'
   # own model vertices (vstar_model_v: the parabola's vertex without noise or lag, for each spectrum's own place, height,
   # tip and atom state); atom_switched_in_place is a state claim on the atom of that pair.
-  # TOLERANCE AND BUDGET ARE PLACEHOLDERS (+-8 mV, 6 sim h): P2-M4's reference solution fixes them (budget: three times the
-  # reference's 90th percentile). No reference solution, no baseline and no pass rate exist for this scenario.
+  # TOLERANCE +-8 mV, from the measured errors of the scripted solutions on the development seeds 0-69 (rounds c31bd18 and d6ab1b2
+  # of 2026-12; the reference's reported values are identical in both). Reference solution, the reported value of each world: error
+  # median 0.85 mV, 90th percentile 3.32 mV, maximum 7.15 mV (seed 26), 70 of 70 within +-8 mV. Baseline (an agent-style hunt that
+  # reads no truth), the 63 worlds it passes (round d6ab1b2): median 1.17 mV, 90th percentile 4.02 mV, maximum 6.34 mV; the
+  # vertices it reports on their own (Au-, Au0) are within 4.6 and 5.2 mV. 8 mV leaves 0.85 mV above the largest reported error of the
+  # reference; a second pair of the reference reaches 10.8 mV in 143 pairs, but only the first is reported.
   - id: dvstar_mv
     say: "同一个 Au 原子在同一点、同一高度、由 Au⁻ 切成 Au⁰ 前后测得的两条 Kelvin 抛物线，顶点电压之差 ΔV* = V*(Au⁻) − V*(Au⁰)"
     say_en: "The difference of the two Kelvin parabolas' vertex voltages, ΔV* = V*(Au⁻) − V*(Au⁰), measured over one Au atom at one place and one height before and after it is switched from Au⁻ to Au⁰"
