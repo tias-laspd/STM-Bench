@@ -176,8 +176,9 @@ success: {kind: claims_verified}
 # 3.09 h at most (seed 46, which fails, stopped its search at 3.66 h, its own cap of 60 % of the budget). The reference solution walks to the atom it is
 # given and is not a measure of the search: its first pair takes 0.24 h at the 90th percentile (its whole session, with the second pair and the
 # conditioning: 0.62 h at the 90th percentile, 0.89 h at most). The former rule, three times the reference's 90th percentile (0.7 h), would have let only 34 of the 63 passes finish;
-# 6 h lets all 63 finish with a factor of 1.9 to spare over the longest. wire_cmds 300000 is far above need: the most the scripted solutions
-# used is 382 actions (baseline) and 230 (reference).
+# 6 h lets all 63 finish with a factor of 1.9 to spare over the longest. wire_cmds 300000 is the command limit of the controller TCP
+# path, which the benchmark instrument does not enforce (its own limit is MAX_ACTIONS, 3000 actions): the reference used at most 230
+# actions on seeds 0-69, the baseline at most 382 (seed 56) on the six worlds with its longest instrument time, rerun locally.
 budget: {sim_hours: 6.0, wire_cmds: 300000}
 task: |
   样品是 Cu(111) 上的 NaCl 双层岛，岛上有单个 Au 原子，一部分带负电（Au⁻），一部分中性（Au⁰）。仪器配有 qPlus 力传感器（PLL 已加载，弹性常数等见登记信息）。
