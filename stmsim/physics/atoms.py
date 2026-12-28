@@ -22,7 +22,7 @@ Au⁰ is a Gaussian bump, 2.16 Å high with a FWHM of 8.9 Å, and an Au⁻ a low
 ring of depression around it, a "Mexican hat" (Gross et al. 2009, Fig. 1; the numbers are read off the figure): the ring's lowest point is 0.55 nm from the centre, ≈0.45 Å below the background. The model's
 Au⁻ is a Gaussian core minus a Gaussian ring. The five Au⁻ numbers (core 1.4345 Å high, σ 3.276 Å; ring 0.7865 Å deep,
 at 0.5239 nm, σ 0.1432 nm) are a least-squares fit to the full digitised vector profile of Fig. 1B (718 points, both sides
-folded, rms 0.106 Å; digitised from the figure by hand, 2026-11/12): the profile is 1.43 Å high, 5.97 Å wide at
+folded, rms 0.106 Å; digitised from the figure, 2026-11/12): the profile is 1.43 Å high, 5.97 Å wide at
 half maximum and has its minimum of −0.43 Å at 0.57 nm, i.e. it reproduces the three read-off numbers (1.42 Å, 6.1 Å,
 −0.45 Å at 0.55 nm) without the very narrow ring (σ 0.057 nm) that a fit to those three alone forced. The Au⁰ Gaussian
 stays at the figure's own extremum and FWHM (2.16 Å, 8.9 Å): a least-squares Gaussian to the whole profile gives 2.31 Å and
