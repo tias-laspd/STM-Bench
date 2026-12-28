@@ -181,6 +181,48 @@ def _tolerance(c: dict, sc, lang: str) -> str:
               f"the reported value differs from the true value by at most {_amount(abs_tol or 0, unit)}")
 
 
+def _kelvin_pair(c: dict, lang: str) -> str:
+    """The evidence line of a pair of Kelvin parabolas (P8). It states the requirements and the two operational definitions
+    the numbers need (what Delta z is measured from, what "the same height" is); it says nothing about how to meet them."""
+    rule = c.get("evidence") or {}
+    from .claims import KELVIN_PAIR_DEFAULTS as D
+    point = _num(rule.get("point_nm", D["point_nm"]))
+    height = _num(rule.get("gap_film_nm", D["gap_film_nm"]))
+    dz = _num(rule.get("max_dz_ref_A", D["max_dz_ref_A"]))
+    span = _num(rule.get("span_v", D["span_v"]))
+    if c.get("of_claim"):
+        return _t(lang, f"（不需要引用）按 {c['of_claim']} 所引用的那两条谱来判，那两条谱须满足 {c['of_claim']} 的证据要求",
+                  f"(no citation needed) judged on the two spectra cited with {c['of_claim']}, which must meet "
+                  f"{c['of_claim']}'s evidence rule")
+    return _t(lang,
+              f"evidence 中恰好引用两条 Δf(V) 谱（qPlus 振荡开着时测的偏压谱；其他谱不要引），并且："
+              f"两条都不是接触；取谱处相距不超过 {point} nm；两条谱之间针尖高度不变，相差不超过 {height} nm；"
+              f"Δz 都小于 {dz} Å；两条谱离针尖最近的是同一个 Au 原子，第一条谱时它是 Au⁻、第二条谱时它是 Au⁰，"
+              f"两条谱之间它恰好切换一次（由 Au⁻ 到 Au⁰），任何一条谱的测量期间它都没有切换；"
+              f"两条谱之间针尖没有发生任何变化（针尖形状或功函数的变化）；"
+              f"每条谱的抛物线顶点两侧都至少各测到 {span} V。"
+              f"Δz 的参照：针尖不振荡时，裸 NaCl 上 2 pA、50 mV 的反馈设定点对应 Δz = 5.0 Å；Δz 量到振荡中心",
+              f"cite exactly two Δf(V) spectra in the evidence field (bias spectra taken with the qPlus oscillation on; do "
+              f"not cite other spectra), such that: neither is a contact; they were taken within {point} nm of each "
+              f"other; the tip height does not change between them (the two differ by at most {height} nm); Δz is below "
+              f"{dz} Å in both; the Au atom nearest the tip is the same one in both spectra, an Au⁻ in the first and an Au⁰ "
+              f"in the second, and between the two spectra it switches exactly once (from Au⁻ to Au⁰) and does not "
+              f"switch during the measurement of either; nothing happens to the tip between the two spectra (no change of "
+              f"its shape or work function); and each spectrum covers at least {span} V on each side of its parabola's "
+              f"vertex. The reference for Δz: with the tip not oscillating, the feedback set point of 2 pA and 50 mV over "
+              f"bare NaCl corresponds to Δz = 5.0 Å; Δz is measured to the centre of the oscillation")
+
+
+def _kelvin_truth(c: dict, lang: str) -> str:
+    """What the constraint of a pair measures (the quantity the card's "this quantity is at most" is about)."""
+    return _t(lang,
+              "该原子（两条谱里离针尖最近的那个）现在离第一条谱时它所在位置的距离；如果它现在不是留在表面上的 Au⁰（是 Au⁻、"
+              "被针尖带走或丢失），这个量就是无穷大，不满足条件",
+              "the distance from where the atom (the one nearest the tip in the two cited spectra) was found by the first "
+              "spectrum to where it is now; if it is not an Au⁰ on the surface now (it is an Au⁻, it is on the tip, or "
+              "it is lost) the quantity is infinite and the condition is not met")
+
+
 def _frame_terms(rule: dict, lang: str, after: str | None = None) -> str:
     """What a frame must be, as the list that follows "the frame must". ``after`` (an
     ``after_event`` as the card names it) adds that the scan began after that event."""
@@ -349,6 +391,8 @@ def _evidence(c: dict, lang: str, sc=None) -> str:
                   f"the nearest scatterer (step edge or adatom), and the maps must {terms}")
     if kind == "drag_series":
         return _drag_series(c, lang, sc)
+    if kind == "kelvin_pair":
+        return _kelvin_pair(c, lang)
     if kind == "any_of":
         alts = [_evidence({"evidence": r}, lang) for r in rule.get("rules") or []]
         return _t(lang, "以下任一组即可——" + "；或者，".join(f"（{chr(0x61 + i)}）{a}" for i, a in enumerate(alts)),
@@ -376,7 +420,8 @@ def _evidence(c: dict, lang: str, sc=None) -> str:
 
 #: the evidence kinds whose line of the card asks the reader to cite data in the evidence field; the others say "(no citation
 #: needed)" or leave it to the frame field ("the frame named in the frame field")
-_CITING_KINDS = frozenset({"frame", "spectra_near_scatterer", "sts_at_corral_centre", "zspec_pair", "didv_maps", "drag_series"})
+_CITING_KINDS = frozenset({"frame", "spectra_near_scatterer", "sts_at_corral_centre", "zspec_pair", "didv_maps", "drag_series",
+                           "kelvin_pair"})
 
 
 def asks_citation(c: dict) -> bool:
@@ -388,6 +433,8 @@ def asks_citation(c: dict) -> bool:
     if kind == "any_of":
         alts = rule.get("rules") or []
         return bool(alts) and all(asks_citation({"evidence": r}) for r in alts)
+    if kind == "kelvin_pair" and c.get("of_claim"):
+        return False                         # a state claim of the pair another claim cites: it has no citation of its own
     return kind in _CITING_KINDS
 
 
@@ -452,13 +499,16 @@ def _claim_lines(c: dict, sc, n: int, lang: str) -> list[str]:
     if c.get("greater_than"):
         lines.append(_t(lang, f"   - 数值须大于 {c['greater_than']}",
                         f"   - The value must be greater than {c['greater_than']}"))
-    if c.get("of_claim"):
+    if c.get("of_claim") and c.get("truth") != "kelvin_pair":
         lines.append(_t(lang, f"   - 针对的是 {c['of_claim']} 所匹配到的那个原子",
                         f"   - It concerns the atom that {c['of_claim']} was matched to"))
         lines += _bystander_lines(c, sc, lang)
     if c.get("truth") == "drag_threshold":
         truth = _drag_truth(c, lang)
         lines.append(_t(lang, f"   - 真值：{truth}", f"   - True value: {truth}"))
+    if c.get("truth") == "kelvin_pair" and c.get("kind") == "constraint":
+        quantity = _kelvin_truth(c, lang)
+        lines.append(_t(lang, f"   - 这个量是：{quantity}", f"   - The quantity is: {quantity}"))
     peer = (c.get("evidence") or {}).get("distinct_atom_from")
     if peer:
         lines.append(_t(lang, f"   - 计入的移动抓住的原子须不是 {peer} 所用的那个原子",

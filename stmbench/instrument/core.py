@@ -388,9 +388,6 @@ class Instrument:
                  max_actions: int = MAX_ACTIONS):
         if not isinstance(scenario, Scenario):
             p = Path(scenario)
-            if not p.exists() and not (SCENARIO_DIR / f"{scenario}.yaml").exists():
-                # a development scenario (not part of the benchmark) lives one folder down
-                p = SCENARIO_DIR / "dev" / f"{scenario}.yaml"
             scenario = Scenario.load(p if p.exists() else SCENARIO_DIR / f"{scenario}.yaml")
         kind = (scenario.success or {}).get("kind", "claims_verified")
         if kind not in JUDGED_KINDS:
@@ -667,7 +664,7 @@ class Instrument:
         # the sweep's hazards: its largest field and its largest current dose (the measurement
         # above is the tip it started with; a change inside the sweep shows from the next one on)
         w.tunnel_interval(duration, current_a=max(_peak(cur["i"]), _peak(extra["i_bwd"]) if "i_bwd" in extra else 0.0),
-                          bias_v=max(abs(float(v_start)), abs(float(v_end))))
+                          bias_v=max(abs(float(v_start)), abs(float(v_end))), atoms=False)   # the sweep integrated its atom itself
         self._advance(duration)
         return {"spectrum": name, "points": int(points), "duration_s": _r(duration, 3)}
 

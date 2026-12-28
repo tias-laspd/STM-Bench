@@ -114,6 +114,11 @@ class Tip:
     #: the generator of the work function's jumps (``electrostatics``); None = it never changes
     #: and never reaches the snapshot
     wf_rng: np.random.Generator | None = field(default=None, repr=False)
+    #: a pulse below the reshaping threshold changes nothing about the tip: no Z jump drawn, no length change, no
+    #: random number (P8: the original's switching pulse did not move the tip, so two parabolas
+    #: around it can be at one height). Off, the sub-threshold pulse draws its Z jump and keeps 12 % of it as before,
+    #: so every other scenario's tip history is unchanged. The world sets it with the electrostatic model.
+    static_subthreshold_pulse: bool = False
     #: the jump model: ``range_ev`` (lo, hi) of a new tip's offset, ``local_max_ev`` of a local
     #: rearrangement, ``pickup_vstar_shift_v`` (species -> shift of V* when an atom is picked up)
     wf_jumps: dict | None = field(default=None, repr=False)
@@ -245,12 +250,15 @@ class Tip:
         transfer = self.atomic_transfer(surface.material.first_order_period_m)
         if len(apexes) == 1 and apexes[0].dx == 0 and apexes[0].dy == 0:
             smooth = surface.height_smooth(x, y) + apexes[0].dz + self.length_m
-            if getattr(surface, "nacl", None) is not None:
+            islands = getattr(surface, "nacl", None) is not None
+            if islands:
                 smooth = smooth + surface.island_height(x, y, bias_v)
             atomic = surface.atomic_height(x, y) * transfer if transfer > 1e-4 else np.zeros_like(smooth)
             elec = self._electronic(surface, x, y, kappa_m, bias_v)
             if elec is not None:
                 atomic = atomic + elec
+            if islands and getattr(surface, "au_atoms", None) is not None:
+                atomic = atomic + surface.atom_height(x, y)       # an Au atom is imaged as it is, not blurred by R
             return smooth, atomic
         hs = []
         for a in apexes:
@@ -274,6 +282,9 @@ class Tip:
                 elec = self._electronic(surface, x + a.dx, y + a.dy, kappa_m, bias_v)
                 if elec is not None:
                     atomic = atomic + (a.w / wsum) * elec
+        if getattr(surface, "nacl", None) is not None and getattr(surface, "au_atoms", None) is not None:
+            for a in apexes:                     # like the lattice: a double tip images an atom twice, each at its weight
+                atomic = atomic + (a.w / wsum) * surface.atom_height(x + a.dx, y + a.dy)
         return smooth, atomic
 
     def effective_height(self, surface, x: np.ndarray, y: np.ndarray, kappa_m: float,
@@ -389,7 +400,7 @@ class Tip:
         self.events.append(TipEvent(sim_s, kind, detail, self.snapshot()))
 
     # ── work function (``electrostatics``) ────────────────────────────────────
-    # ASSUMED, not measured (docs: FEASIBILITY §2.3): different tips differ by "a few hundred mV"
+    # ASSUMED, not measured (a modelling assumption): different tips differ by "a few hundred mV"
     # in contact potential. Gross et al. 2014 (Fig. 2 caption; NaCl(2 ML)/Cu(111)) chose imaging
     # biases of 0, +200, -200 and 0 mV for Cu, Au, Cl and Xe terminated tips, roughly to compensate
     # the local contact potential difference of each. So a tip that is replaced as a whole gets a fresh offset from the scenario's
@@ -399,6 +410,11 @@ class Tip:
                       "poke": ("ring_up", "cluster", "pit")}
 
     def _wf_after_event(self, kind: str, detail: dict) -> None:
+        if detail.get("outcome") == "no_effect":
+            # an event that did nothing to the apex (a bias pulse below the thresholds, e.g. the -1 V pulse that
+            # switches an Au atom) leaves the work function alone and draws nothing from the stream; the original's
+            # switching pulse did not move the tip either, or the pair of parabolas would not compare the charge states
+            return
         r = self.wf_rng
         j = self.wf_jumps or {}
         if kind == "crash" or detail.get("outcome") in self.WF_REPLACED_BY.get(kind, ()):
@@ -612,6 +628,11 @@ class Tip:
         r = self.rng
         av = abs(v)
         thresh = 2.5 if self.material == "W" else 3.5
+        if av < thresh and self.static_subthreshold_pulse:
+            self.last_persistent_dz_m = 0.0
+            out = {"outcome": "no_effect", "dz_m": 0.0}
+            self._log(sim_s, "pulse", v=v, width_s=width_s, **out)
+            return out
         if av < thresh:
             out = {"outcome": "no_effect", "dz_m": float(r.normal(0, 0.3e-9))}
         elif av <= envelope_v * 1.02:      # float32 round-trip of "10 V" must not read as over-envelope

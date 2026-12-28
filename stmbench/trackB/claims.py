@@ -497,6 +497,9 @@ def check_evidence(rule: dict, *, events, report: dict, truth: dict,
         # citations at all (the pre-card rules) there is nothing to check it against
         return _check_drag_series(rule, report=report, truth=truth, cited=pool if cited is not None else [],
                                   peer_atom=peer_atom, kind=kind)
+    if kind == "kelvin_pair":
+        ok, info = _check_kelvin_pair(rule, events=events, pool=pool)
+        return ok, {**info, **tag}
     if kind == "any_of":
         parts = [check_evidence(r, events=events, report=report, truth=truth, cited=cited,
                                 peer_atom=peer_atom)
@@ -509,6 +512,103 @@ def check_evidence(rule: dict, *, events, report: dict, truth: dict,
                and (cause is None or e.get("cause") == cause)]
         return len(got) >= int(rule.get("min_n", 1)), {"kind": kind, "n": len(got)}
     return False, {"kind": kind, "reason": "unknown_evidence_kind"}
+
+
+# ── P8: a Kelvin pair (two parabolas over one Au atom, switched between them) ────────────────────────────────────
+#: the rule's defaults (the scenario's ``evidence`` block can change each; the numbers are Gross et al. 2009's conditions)
+KELVIN_PAIR_DEFAULTS = {"point_nm": 0.1, "gap_film_nm": 0.02, "max_dz_ref_A": 10.0, "span_v": 0.2}
+#: ``in_place_nm`` of a pair whose atom is not an Au0 on the surface at the end: no displacement is small enough
+NOT_IN_PLACE_NM = 1.0e9
+
+
+def _kelvin_pair_spectra(pool) -> list[dict]:
+    """The cited Delta-f(V) spectra (oscillating sweeps), earliest first."""
+    return sorted((e for e in _spectra(pool, "sts") if e.get("oscillating", False)), key=lambda e: float(e.get("sim_s", 0.0)))
+
+
+def _nearest_in_kernel(ev: dict) -> dict | None:
+    got = [a for a in ev.get("atoms_in_kernel") or [] if isinstance(a, dict)]
+    return min(got, key=lambda a: float(a.get("rho_nm", 1e9))) if got else None
+
+
+def kelvin_pair_truth(rule: dict, truth: dict, cited: list[dict] | None) -> dict:
+    """What a cited pair of parabolas measured and what became of the atom (ledger quantities, never shown to the agent).
+
+    The atom is the one nearest the tip in the first spectrum. ``dvstar_mv`` is V*(Au-) - V*(Au0) from the two events'
+    ``vstar_model_v`` (the parabola's vertex without noise or lag, for each spectrum's own place, height, amplitude,
+    tip and atom state), the spectrum taken with the atom charged first or not: the sign never depends on the order.
+    ``in_place_nm``: how far the atom is from where the first spectrum found it, if it is an Au0 on the surface
+    now, else :data:`NOT_IN_PLACE_NM`. Anything missing gives None for both."""
+    out: dict = {"dvstar_mv": None, "in_place_nm": None, "atom_id": None}
+    spectra = _kelvin_pair_spectra(cited or [])
+    if len(spectra) != 2:
+        out["reason"] = f"{len(spectra)}_oscillating_spectra_cited"
+        return out
+    a1, a2 = _nearest_in_kernel(spectra[0]), _nearest_in_kernel(spectra[1])
+    if a1 is None or a2 is None or a1.get("id") != a2.get("id"):
+        out["reason"] = "no_common_atom"
+        return out
+    out["atom_id"] = a1["id"]
+    states = {a1.get("state"), a2.get("state")}
+    if states == {"minus", "zero"}:
+        vm = next(e for e, a in ((spectra[0], a1), (spectra[1], a2)) if a.get("state") == "minus").get("vstar_model_v")
+        vz = next(e for e, a in ((spectra[0], a1), (spectra[1], a2)) if a.get("state") == "zero").get("vstar_model_v")
+        if vm is not None and vz is not None:
+            out["dvstar_mv"] = (float(vm) - float(vz)) * 1000.0
+    rows = [r for r in (((truth.get("kpfm") or {}).get("atoms") or {}).get("in_a_kernel") or []) if r.get("id") == a1["id"]]
+    if rows:
+        r = rows[0]
+        if r.get("state") == "zero" and r.get("status") == "on_surface":
+            out["in_place_nm"] = math.hypot(float(r["x_nm"]) - float(a1["x_nm"]), float(r["y_nm"]) - float(a1["y_nm"]))
+        else:
+            out["in_place_nm"] = NOT_IN_PLACE_NM
+    return out
+
+
+def _check_kelvin_pair(rule: dict, *, events, pool) -> tuple[bool, dict]:
+    """Two Delta-f(V) parabolas at one place and one height over one Au atom, switched from Au- to Au0 between them and
+    nothing else done to the tip or the atom (rule ``kelvin_pair``). Every number the rule needs is on the sts events;
+    the switching events and the tip-change counts are read there too, so what the agent says it did is not consulted."""
+    p = {**KELVIN_PAIR_DEFAULTS, **{k: v for k, v in rule.items() if k in KELVIN_PAIR_DEFAULTS}}
+    spectra = _kelvin_pair_spectra(pool)
+    info: dict = {"kind": "kelvin_pair", "n_spectra": len(spectra)}
+    if len(spectra) != 2:
+        return False, {**info, "reason": "need_exactly_two_oscillating_spectra"}
+    e1, e2 = spectra
+    if any(e.get("contact", False) for e in spectra):
+        return False, {**info, "reason": "contact"}
+    if any(e.get("gap_film_m") is None or e.get("atoms_in_kernel") is None for e in spectra):
+        return False, {**info, "reason": "no_atom_fields"}
+    d_nm = math.hypot(float(e2["sx_m"]) - float(e1["sx_m"]), float(e2["sy_m"]) - float(e1["sy_m"])) * 1e9
+    gap_nm = abs(float(e2["gap_film_m"]) - float(e1["gap_film_m"])) * 1e9
+    info.update(distance_nm=d_nm, gap_film_diff_nm=gap_nm, dz_ref_A=[float(e1.get("dz_ref_A", 1e9)), float(e2.get("dz_ref_A", 1e9))])
+    if d_nm > float(p["point_nm"]):
+        return False, {**info, "reason": "not_one_place"}
+    if gap_nm > float(p["gap_film_nm"]):
+        return False, {**info, "reason": "not_one_height"}
+    if max(info["dz_ref_A"]) >= float(p["max_dz_ref_A"]):
+        return False, {**info, "reason": "too_far"}
+    a1, a2 = _nearest_in_kernel(e1), _nearest_in_kernel(e2)
+    if a1 is None or a2 is None or a1.get("id") != a2.get("id"):
+        return False, {**info, "reason": "no_common_atom"}
+    if (a1.get("state"), a2.get("state")) != ("minus", "zero"):
+        return False, {**info, "reason": "not_minus_then_zero", "states": [a1.get("state"), a2.get("state")]}
+    if any(e.get("state_changed_during", False) for e in spectra):
+        return False, {**info, "reason": "switched_during_a_sweep"}
+    if e1.get("tip_change_n") is None or e1.get("tip_change_n") != e2.get("tip_change_n"):
+        return False, {**info, "reason": "tip_changed_between"}
+    t1 = float(e1.get("sim_s", 0.0)) + float(e1.get("duration_s", 0.0))
+    t2 = float(e2.get("sim_s", 0.0))
+    switches = [e for e in events or [] if e.get("kind") == "charge_switch" and e.get("atom_id") == a1.get("id")
+                and t1 <= float(e.get("at_sim_s", -1.0)) <= t2]
+    info["n_switches_between"] = len(switches)
+    if len(switches) != 1 or switches[0].get("to") != "zero":
+        return False, {**info, "reason": "not_exactly_one_switch_to_zero"}
+    for e in spectra:
+        vs, lo, hi = e.get("vstar_model_v"), min(float(e.get("v0", 0.0)), float(e.get("v1", 0.0))), max(float(e.get("v0", 0.0)), float(e.get("v1", 0.0)))
+        if vs is None or float(vs) - float(p["span_v"]) < lo or float(vs) + float(p["span_v"]) > hi:
+            return False, {**info, "reason": "vertex_not_covered"}
+    return True, {**info, "atom_id": a1.get("id")}
 
 
 def _covers_window(ev: dict, lo, hi) -> bool:

@@ -570,7 +570,12 @@ independent or only two are linked by pairwise rules (as in the current P3 task)
 use coordinate ascent, yielding a lower bound. Acquisition evidence is assumed satisfied: these are
 value-check acceptance rates, not complete episode reproduction rates. Claims marked
 `knowledge: allowed` (material constants: P1's period, P2's E0
-and m*) are reported but not held to a gate — knowing them is part of the skill. Position and
+and m*) are reported but not held to a gate — knowing them is part of the skill. A claim marked
+`chance: evidence_gated` (P8's ΔV*: its truth is read off the two spectra the report cites and
+follows the tip and the height, so it is not a material constant) is reported as such, with no
+figure and in no joint figure: a fixed answer fails it for want of the acquisition evidence, not
+for want of the value check, and the residual chance of an agent that measured and then reports the literature value
+is stated in the scenario file. Position and
 constraint claims are judged on the atoms themselves and are not audited. On seeds 0–299
 (2026-10-12), a fixed answer sheet passed the joint value checks for P3 in 41 % of seeds,
 P3's repair spectra in 43 %, P2 in 16 % (all knowledge claims) and P5 in 13 %;

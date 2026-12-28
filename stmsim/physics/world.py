@@ -229,6 +229,7 @@ class World:
         self.drag_records: list[dict] = []
         self.force = None                       # ForceParams (P5) or None
         self.kpfm = None                        # KpfmParams (``electrostatics``) or None; see attach_kpfm
+        self.au = None                          # AtomParams (Au atoms on NaCl islands) or None; see attach_atoms
         self.pll = None                         # PLLState when the rig loads the PLL module
         self.z_sweep_m = float(self.rig.get("spectroscopy.z_sweep_m", 0.2e-9))
         if "PLL" in (self.rig.modules_loaded or ()):
@@ -687,6 +688,8 @@ class World:
         """An apex that came back clean no longer holds the atom the tip had picked up: a poke
         (:meth:`Tip.poke`) leaves it in the deposit, a pulse that re-forms the apex clean
         (:meth:`Tip.pulse`) takes it with the old apex. Lost, and the tip can move atoms again."""
+        if self.au is not None and self.tip.carried is None:
+            self._au_lose_carried(cause)             # an Au atom the tip had picked up goes with the old apex
         reg = self.surface.site.adatoms
         if reg is None or reg.carried is None or self.tip.carried is not None:
             return
@@ -698,7 +701,9 @@ class World:
                     xy_nm=[x * 1e9, y * 1e9], radius_nm=0.0)
 
     def _lose_adatoms(self, x: float, y: float, radius: float, *, cause: str) -> None:
-        """A crash / poke / pulse takes the adatoms it lands on with it."""
+        """A crash / poke / pulse takes the adatoms it lands on with it (and the Au atoms on a NaCl island)."""
+        if self.au is not None:
+            self.lose_au_atoms(x, y, radius, cause)
         reg = self.surface.site.adatoms
         if reg is None:
             return
@@ -751,7 +756,7 @@ class World:
         return self.tip_height_m() - self.surface_height_here() < 2e-9
 
     def tunnel_interval(self, dt_s: float, *, current_a: float | None = None,
-                        bias_v: float | None = None) -> list:
+                        bias_v: float | None = None, atoms: bool = True) -> list:
         """Instrument time ``dt_s`` spent in tunnelling outside a scan or a drag: spectroscopy,
         waiting, navigating, the settling after a setting. Returns the tip events it drew.
 
@@ -775,6 +780,10 @@ class World:
         measurement after it. The interval lies ahead of the clock (the action advances it
         afterwards), as the row times of a frame do."""
         sw = self.physics
+        if atoms and self.au is not None and dt_s > 0.0 and self.tunnelling_now():
+            # an Au atom under the tip may charge or discharge whatever the tip itself does (``atoms=False``: the
+            # caller has already integrated it, as a bias sweep does point by point)
+            self._atoms_stationary(float(dt_s), self.bias_v if bias_v is None else float(bias_v), "wait")
         if dt_s <= 0.0 or not (sw.tip_changes_outside_scans or sw.tip_recovery) or not self.tunnelling_now():
             return []
         with self.lock:
@@ -806,13 +815,13 @@ class World:
                     tip.recover(tip.pick_recovery(rates, float(self.rng_recovery.random())), t, self.rng_recovery)
             return tip.events[first:]
 
-    def navigation_interval(self, dt_s: float) -> list:
+    def navigation_interval(self, dt_s: float, atoms: bool = True) -> list:
         """A move that drags nothing, ``dt_s`` long: the tip tunnels, at the setpoint, all along
         (:meth:`tunnel_interval`) — unless the loop is pressing it into the sample, in which case
         the move ploughs (:meth:`_plough_if_pressed`)."""
         if dt_s > 0.0 and self._plough_if_pressed():
             return []
-        return self.tunnel_interval(dt_s)
+        return self.tunnel_interval(dt_s, atoms=atoms)
 
     def move_xy(self, x: float, y: float) -> None:
         with self.lock:
@@ -890,8 +899,11 @@ class World:
                 dt = math.hypot(x - x0, y - y0) / max(speed_m_s, 1e-12)
                 self.tip.maybe_change(dt, self.clock.sim(), current_a=self.zctrl.setpoint_a,
                                       bias_v=self.bias_v)
+            if self.au is not None:
+                self._au_path(x0, y0, x, y, speed_m_s)           # the tip passes over the atoms on its way
             if not active:
-                self.navigation_interval(math.hypot(x - x0, y - y0) / max(speed_m_s, 1e-12))
+                self.navigation_interval(math.hypot(x - x0, y - y0) / max(speed_m_s, 1e-12),
+                                         atoms=self.au is None)
             if rec:
                 movetrace.changed(rec, self)
             self.move_xy(x, y)
@@ -1080,11 +1092,28 @@ class World:
             self.rng_sts_bwd = np.random.default_rng([seed, STS_BWD_STREAM])
             self.tip.wf_offset_ev = float(params.tip_wf_offset_ev)
             self.tip.wf_rng = self.rng_tip_wf
+            self.tip.static_subthreshold_pulse = True      # the original's switching pulse did not move the tip
             self.tip.wf_jumps = {"range_ev": tuple(params.tip_wf_range_ev),
                                  "local_max_ev": float(params.wf_local_max_ev),
                                  "pickup_vstar_shift_v": dict(params.pickup_vstar_shift_v)}
             if self.pll is not None:
                 self.pll.phas_bw_hz = float(params.pll_bandwidth_hz)
+
+    def attach_atoms(self, params) -> None:
+        """Give the world Au atoms on its NaCl islands (:mod:`stmsim.physics.atoms`): their parameters and the two
+        generators of their dynamics, made here and nowhere else so that a world without atoms has none of them."""
+        from .atoms import SWITCH_STREAM, TRAP_STREAM
+        with self.lock:
+            self.surface.configure_atoms(params)
+            self.au = params
+            self.surface.au_ref_current = lambda: self.zctrl.setpoint_a
+            self.rng_au_switch = np.random.default_rng([self.seed, SWITCH_STREAM])
+            self.rng_au_trap = np.random.default_rng([self.seed, TRAP_STREAM])
+            self.atom_events: list[dict] = []
+
+    def atom_registry(self):
+        """The Au atoms of the site under the tip (None in a world without atoms)."""
+        return self.surface.atom_registry() if self.au is not None else None
 
     def vstar_bare_v(self) -> float:
         """The contact potential over bare metal: V* = -(φ_tip − φ_sample)/e (sample-bias convention)."""
@@ -1100,13 +1129,69 @@ class World:
             lay = self.surface.nacl_layout()
             sx, sy = self.sample_xy()
             chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
+            shift = prm.h_app_m(self.bias_v) * chi_c
+            charges = ()
+            if self.au is not None:
+                shift += self.atom_lift_here()               # the apparent surface under the tip, atoms included
+                charges = self.atom_charges(sx, sy)
             cpd = IslandCpd(chi_fn=self.surface.island_chi,
                             apex_xy=tuple((sx + a.dx, sy + a.dy) for a in self.tip.apexes),
                             vstar_bare_v=self.vstar_bare_v(), dphi_v=float(self.kpfm.dphi_nacl_ev),
                             coverage=lay.coverage_realised(), thickness_m=prm.thickness_m,
-                            eps_r=prm.eps_r, shift_m=prm.h_app_m(self.bias_v) * chi_c)
+                            eps_r=prm.eps_r, shift_m=shift)
+            if charges:
+                return ElectrostaticModel(self.kpfm, self.tip.radius_m, self.force.z0_m,
+                                          [(a.dz, a.w) for a in self.tip.apexes], cpd=cpd, charges=charges,
+                                          image_range_m=self.IMAGE_RANGE_M)
         return ElectrostaticModel(self.kpfm, self.tip.radius_m, self.force.z0_m,
                                   [(a.dz, a.w) for a in self.tip.apexes], cpd=cpd)
+
+    #: the image force of a charge further than this from the tip's axis is dropped (it falls off within ~nm)
+    IMAGE_RANGE_M = 8.0e-9
+
+    def atom_lift_here(self) -> float:
+        """How far the Au atoms under the tip raise the apparent surface at its centre (m)."""
+        sx, sy = self.sample_xy()
+        return float(self.surface.atom_height(np.array([sx]), np.array([sy]))[0])
+
+    def atom_lift_in_height_here(self) -> float:
+        """What the Au atoms add to :meth:`surface_height_here` (m): each apex sees the atom at its own place, and the
+        apexes enter at the weights :meth:`Tip.height_parts` gives them (a centred single apex: the atom's height at
+        the tip's centre, exactly :meth:`atom_lift_here`). Only the film is left when it is taken off."""
+        sx, sy = self.sample_xy()
+        apexes = self.tip.apexes
+        wsum = sum(a.w for a in apexes) or 1.0
+        out = 0.0
+        for a in apexes:
+            out = out + (a.w / wsum) * float(self.surface.atom_height(np.array([sx + a.dx]), np.array([sy + a.dy]))[0])
+        return out
+
+    def film_height_here(self) -> float:
+        """The apparent surface under the tip with no Au atom on it (m), the tip's apexes weighted as in
+        :meth:`surface_height_here`: the film reference of the judge's height."""
+        return self.surface_height_here() - self.atom_lift_in_height_here()
+
+    def _au_force_term(self, sx: float, sy: float):
+        """The Au atoms' own short-range force under the tip's centre: (F_a, lam_a, sum of the lateral Gaussians, offset)."""
+        fp = self.au.force
+        reg = self.surface.atom_registry()
+        sig = fp.sigma_a_nm * 1e-9
+        idx = reg.near(sx, sy, 4.0 * sig)
+        if idx.size == 0:
+            return None
+        rho2 = (reg.xy[idx, 0] - sx) ** 2 + (reg.xy[idx, 1] - sy) ** 2
+        weight = float(np.sum(np.exp(-0.5 * rho2 / sig ** 2)))
+        return (fp.f_a_n, fp.lam_a_a * 1e-10, weight, fp.dz_offset_a * 1e-10)
+
+    def atom_charges(self, sx: float, sy: float) -> tuple:
+        """The point charges of the Au⁻ atoms in the tip's kernels (within the body's footprint of (sx, sy))."""
+        from .charges import PointCharge
+        reg = self.surface.atom_registry()
+        radius = self.kpfm.body_radius_m * math.cos(self.kpfm.cone_half_angle_rad)
+        ch = self.au.charge
+        idx = reg.near(sx, sy, radius)
+        idx = idx[reg.minus[idx]]
+        return tuple(PointCharge(float(reg.xy[k, 0]), float(reg.xy[k, 1]), ch.q_eff_c, ch.h_e_m, ch.z_c_m) for k in idx)
 
     def _kpfm_truth(self) -> dict:
         out = {"tip_wf_offset_ev": float(self.tip.wf_offset_ev),
@@ -1115,7 +1200,31 @@ class World:
                "params": self.kpfm.as_truth()}
         if self.surface.nacl is not None:
             out["nacl"] = self._nacl_truth()
+        if self.au is not None:
+            out["atoms"] = self._au_truth()
         return out
+
+    NEAR_TIP_TRUTH_M = 200e-9
+
+    def _au_truth(self) -> dict:
+        """The Au atoms as the judge and the replay see them (ledger only; never in an action reply or a data header):
+        counts, those within 200 nm of the tip, those that ever changed, and every atom inside a sweep's tip footprint."""
+        reg = self.surface.atom_registry()
+        sx, sy = self.sample_xy()
+
+        def row(j: int) -> dict:
+            a = reg.atoms[j]
+            return {"id": int(a.id), "island": int(a.island), "state": a.state, "state0": a.state0, "status": a.status,
+                    "x_nm": float(a.x * 1e9), "y_nm": float(a.y * 1e9), "x0_nm": float(a.x0 * 1e9), "y0_nm": float(a.y0 * 1e9),
+                    "moved_nm": float(a.moved_m * 1e9), "n_events": len(a.history)}
+
+        near = reg.near(sx, sy, self.NEAR_TIP_TRUTH_M)
+        changed = [j for j, a in enumerate(reg.atoms) if a.history]
+        seen = sorted({e["id"] for ev in self.events if "atoms_in_kernel" in ev for e in ev["atoms_in_kernel"]})
+        idx = {int(a.id): j for j, a in enumerate(reg.atoms)}
+        return {**reg.counts(), "example_dvstar_mv": self.example_dvstar_mv(),
+                "near_tip": [row(int(j)) for j in near], "changed": [row(j) for j in changed],
+                "in_a_kernel": [row(idx[i]) for i in seen if i in idx]}
 
     def _nacl_truth(self) -> dict:
         """The islands as the judge and the replay see them (ledger only)."""
@@ -1150,8 +1259,10 @@ class World:
                 prm = self.surface.nacl[0]
                 h_app = prm.h_app_m(self.bias_v)
                 chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
-                law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m)
-                shift = h_app * chi_c
+                lift = self.atom_lift_here() if self.au is not None else 0.0
+                term = self._au_force_term(sx, sy) if self.au is not None else None
+                law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m, lift, term)
+                shift = h_app * chi_c + lift
             law = BodyVdwLaw(law, self.force.hamaker_j, p.body_radius_m, p.tip_protrusion_m + shift, self.force.z0_m)
             law = ElectrostaticLaw(law, self.electrostatic_model(), self.bias_v, self.vstar_bare_v())
         return law
@@ -1360,6 +1471,7 @@ class World:
                 pass
             self._plough_if_pressed()        # a scan with the loop pressing the tip into the sample ploughs
             n_tip0 = len(self.tip.events)
+            n_atom0 = len(self.atom_events) if self.au is not None else 0
             fr = self.renderer.render(st, self.clock.sim())
             # rendering is instantaneous in sim time: the frame starts when the call returns
             now = self.clock.sim()
@@ -1373,7 +1485,8 @@ class World:
             # know they belong to this frame to place them.
             self._event("scan_start", w_nm=st.w * 1e9, px=st.nx, line_s=st.line_time_fwd_s,
                         per_row_s=st.line_time_fwd_s + st.line_time_bwd_s, scan_dir=st.scan_dir,
-                        tip_events=[n_tip0, len(self.tip.events)])
+                        tip_events=[n_tip0, len(self.tip.events)],
+                        **({"atom_events": [n_atom0, len(self.atom_events)]} if self.au is not None else {}))
 
     def scan_stop(self) -> None:
         with self.lock:
@@ -1557,12 +1670,16 @@ class World:
     def bias_pulse(self, width_s: float, v: float, z_hold: bool, rel_abs: bool) -> None:
         with self.lock:
             vv = self.bias_v + v if rel_abs == 0 and False else v
+            if self.au is not None:
+                self._atoms_stationary(width_s, vv, "pulse")        # the atom under the apex sees the pulse first
             envelope = float(self.rig.get("tip.pulse_v_operator", 10.0))
             outcome = self.tip.pulse(self.clock.sim(), vv, width_s, envelope_v=max(envelope, 10.0))
             # spatter / crater on the surface — and the adatoms they land on
             sx, sy = self.sample_xy()
             self._bury_carried(sx, sy, cause="pulse")
             if outcome["outcome"] != "no_effect":
+                if self.au is not None:
+                    self.lose_au_atoms(sx, sy, 1.5e-9, "pulse")
                 self._lose_adatoms(sx, sy, 1.5e-9, cause="pulse")        # the field under the apex
                 for _ in range(int(self.rng.integers(2, 7))):
                     f = self.surface.add_feature(Feature(sx + self.rng.normal(0, 40e-9), sy + self.rng.normal(0, 40e-9),
@@ -1687,6 +1804,12 @@ class World:
             i_clean = self.spectrum_current(vs, gap, rho_s)
             wall0 = self.clock.wall()
             t_pt = settle_s + integ_s
+            sweep_t0 = self.clock.sim() + 0.3          # the controller's 0.3 s of pre-stabilisation comes first
+            au = None
+            if self.au is not None:
+                au = self._au_sweep_prepare(vs, n, backward, gap, h, rho_s, t_pt)
+                if au is not None:
+                    i_clean = np.where(au["minus_f"], au["i_minus"], au["i_zero"])
             t = np.arange(n) * t_pt
             i = self.preamp.clamp(self.noise.current_series(i_clean, wall0 + t))
             jump, jump_k, jump_f = False, 0, 1.0
@@ -1711,12 +1834,11 @@ class World:
             tau = 1.0 / (2.0 * math.pi * float(self.pll.phas_bw_hz)) if osc else 0.0
             y_end = 0.0
             if osc:
-                law = self.force_law_here()          # an ElectrostaticLaw in this world
-                z_close = np.array([max(gap - amp_free, 0.02e-9)])
-                f0, k_n = float(self.tip.qplus_f0_hz), float(self.tip.qplus_k_n_per_m)
-                base = float(delta_f(law.base.F, z_close, amp_free, f0, k_n)[0])
-                par = df_parabola(law.model, law.vstar, z_close, amp_free, f0, k_n)
-                x_phys = base + float(par["d0"][0]) * vs * vs - 2.0 * float(par["d1"][0]) * vs + float(par["d2"][0])
+                if au is None:
+                    x_phys = self._sts_x_phys(vs, gap, amp_free)
+                else:                                 # an atom under the tip: the parabola of the state in force at each point
+                    x_zero, x_minus = au["states"](lambda s_gap, mn: self._sts_x_phys(vs, s_gap, amp_free))
+                    x_phys = np.where(au["minus_f"], x_minus, x_zero)
                 df_lag, y_end = pll_lag(x_phys, settle_s, integ_s, tau, float(x_phys[0]))
                 sigma_df = self._sts_df_sigma(amp_free, t_int)
                 df = df_lag + self.rng_sts_df.normal(0, sigma_df, n)
@@ -1736,8 +1858,13 @@ class World:
                     df = np.maximum(50.0, np.abs(df) + 50.0)
             bwd: dict = {}
             if backward:
-                bwd = self._sts_backward(vs, i_clean, n, settle_s, integ_s, wall0, jump, jump_f, df_jump,
-                                         didv_ok, t_int, osc, x_phys, tau, y_end, sigma_df, contact)
+                i_cb, x_pb = i_clean, x_phys
+                if au is not None:                    # the retrace is visited after the sweep: the state timeline goes on
+                    i_cb = np.where(au["minus_b"], au["i_minus"], au["i_zero"])
+                    if osc:
+                        x_pb = np.where(au["minus_b"], x_minus, x_zero)
+                bwd = self._sts_backward(vs, i_cb, n, settle_s, integ_s, wall0, jump, jump_f, df_jump,
+                                         didv_ok, t_int, osc, x_pb, tau, y_end, sigma_df, contact)
             self.sts_counter += 1
             near_kind, near_m = self.surface.nearest_scatterer(sx, sy)
             centre_nm = self.surface.corral_centre_distance_nm(sx, sy)
@@ -1760,6 +1887,7 @@ class World:
                 # what the parabola is, without noise or lag: what the judge compares a report to
                 vm, dm, cm = self.expected_kelvin_now(gap, amp_free)
                 truth_model = {"vstar_model_v": vm, "dfstar_model_hz": dm, "curv_model_hz_v2": cm}
+            au_fields = self._au_sweep_fields(au, sx, sy, t_pt, n, backward) if self.au is not None else {}
             self._event("sts", n=n, v0=v_start, v1=v_end, z_off_m=z_offset_m, jump=jump,
                         phi_ev=self.phi_junction(), idx=self.sts_counter,
                         x_m=self.tip_x, y_m=self.tip_y, sx_m=sx, sy_m=sy,
@@ -1775,8 +1903,444 @@ class World:
                         oscillating=bool(osc), amplitude_m=float(amp_free), backward=bool(backward),
                         settle_s=float(settle_s), integ_s=float(integ_s),
                         pll_bw_hz=float(self.pll.phas_bw_hz) if self.pll is not None else 0.0,
-                        contact=bool(contact), gap_m=float(gap), **truth_model)
+                        contact=bool(contact), gap_m=float(gap), **truth_model, **au_fields,
+                        # the height reference of the papers is the film, not the atom's top: gap_film_m does not change
+                        # with the atom's charge state at one real height (gap_m includes the atom's apparent height);
+                        # the judge uses it for "the same height". dz_ref_A and tip_change_n are ledger-only as well
+                        **self._au_height_fields(z_tip + z_offset_m - h))
+            if au is not None:
+                au["order_v"] = vs[au["order"]]
+                self._au_apply_events(au, "sweep", self.bias_v, t0=sweep_t0, dt=t_pt)
             return self.sts_last
+
+    # ── Au atoms under the tip (stmsim.physics.atoms) ──
+    AU_REACH_M = 2.5e-9          # an atom further from the tip's axis than this takes part in nothing that happens to it
+
+    def _sts_x_phys(self, vs, gap: float, amp_free: float):
+        """The physical Δf(V) of a sweep at the gap to the apparent surface ``gap`` (no lag, no noise): the parabola of
+        the world's force law in its present state plus the V-independent base."""
+        from .electrostatics import df_parabola
+        from .forces import delta_f
+        law = self.force_law_here()          # an ElectrostaticLaw in this world
+        z_close = np.array([max(gap - amp_free, 0.02e-9)])
+        f0, k_n = float(self.tip.qplus_f0_hz), float(self.tip.qplus_k_n_per_m)
+        base_f = law.base.F
+        if law.model.charges:                  # the V-independent force of the charges' images is base
+            base_f = (lambda zz, b=law.base.F, m=law.model: b(zz) + m.image_force(zz))
+        base = float(delta_f(base_f, z_close, amp_free, f0, k_n)[0])
+        par = df_parabola(law.model, law.vstar, z_close, amp_free, f0, k_n)
+        return base + float(par["d0"][0]) * vs * vs - 2.0 * float(par["d1"][0]) * vs + float(par["d2"][0])
+
+    def _au_nearest(self):
+        """(registry, index, rho_m) of the atom on the surface nearest the tip's axis within :attr:`AU_REACH_M`, else None."""
+        reg = self.surface.atom_registry()
+        sx, sy = self.sample_xy()
+        idx = reg.near(sx, sy, self.AU_REACH_M)
+        if idx.size == 0:
+            return None
+        rho = np.hypot(reg.xy[idx, 0] - sx, reg.xy[idx, 1] - sy)
+        j = int(np.argmin(rho))
+        return reg, int(idx[j]), float(rho[j])
+
+    def _au_shapes(self, rho: float):
+        """The atom's apparent height under the tip in each state (zero, minus), and the shares of the current through it."""
+        from .atoms import atom_current_share, atom_profile
+        sh = self.au.shape
+        i_ref = abs(self.zctrl.setpoint_a)
+        h0 = float(atom_profile(rho, False, sh, i_ref))
+        h1 = float(atom_profile(rho, True, sh, i_ref))
+        k = self.kappa_m()
+        return h0, h1, float(atom_current_share(k, h0)), float(atom_current_share(k, h1))
+
+    def _au_sweep_prepare(self, vs, n, backward, gap, h, rho_s, t_pt):
+        """The atom's charge-state timeline over a sweep (and its retrace), or None when no atom is under the tip."""
+        from .atoms import integrate_switching
+        near = self._au_nearest()
+        if near is None:
+            return None
+        reg, k, rho = near
+        h0, h1, s0, s1 = self._au_shapes(rho)
+        minus_now = bool(reg.minus[k])
+        lift_now = h1 if minus_now else h0
+        out = {}
+        for name, lift in (("i_zero", h0), ("i_minus", h1)):
+            gap_s = max(gap + lift_now - lift, 0.02e-9)
+            # one current: the curve carries the loop's current (and the sensor's cycle average) at the set bias
+            out[name] = self.spectrum_current(vs, gap_s, rho_s)
+            out["gap_" + name] = gap_s
+        order = np.concatenate([np.arange(n), np.arange(n)[::-1]]) if backward else np.arange(n)
+        at_start, events = integrate_switching(self.rng_au_switch, minus_now, vs[order], out["i_zero"][order],
+                                               out["i_minus"][order], s0, s1, t_pt, self.au.switching)
+        prm = self.surface.nacl[0]
+        out["dz_a"] = self._trap_d_a(gap + lift_now)                   # the tip's nearest point, fixed during the sweep
+        out.update(reg=reg, k=k, rho=rho, events=events, n=n, backward=backward, minus0=minus_now,
+                   minus_f=at_start[:n], minus_b=(at_start[n:][::-1] if backward else at_start[:n]), order=order)
+
+        def states(compute):
+            """``compute(gap, minus)`` for the atom in each state (zero, minus), the registry set to that state meanwhile."""
+            res = []
+            try:
+                for minus, lift in ((False, h0), (True, h1)):
+                    reg.minus[k] = minus
+                    res.append(compute(max(gap + lift_now - lift, 0.02e-9), minus))
+            finally:
+                reg.minus[k] = minus_now
+            return tuple(res)
+
+        out["states"] = states
+        return out
+
+    #: the set point the rule card gives as the height reference: bare NaCl, 2 pA, 50 mV, not oscillating, Delta z = 5.0 A
+    DZ_REF_CURRENT_A = 2e-12
+    DZ_REF_BIAS_V = 0.05
+    DZ_REF_A = 5.0
+
+    def gap_ref_m(self) -> float:
+        """The gap (m, to the apparent surface of bare NaCl at the reference bias, no atom) at which the *current* tip
+        carries 2 pA at 50 mV: the height the rule card calls Delta z = 5.0 A. Computed from the tip's own work
+        function and the material's, without touching the world's state (the loop's set point, the bias and the
+        lateral place are not read)."""
+        phi = 0.5 * (self.surface.material.phi_ev + self.tip.phi_ev)
+        return float(gap_for_current(self.DZ_REF_CURRENT_A, self.DZ_REF_BIAS_V, phi))
+
+    def _ref_shift_m(self) -> float:
+        """How far the film's apparent surface under the tip has moved, at the present bias, from where it sits at
+        the reference bias (the apparent height depends on the bias)."""
+        prm = self.surface.nacl[0]
+        sx, sy = self.sample_xy()
+        chi = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
+        return (prm.h_app_m(self.bias_v) - prm.h_app_m(self.DZ_REF_BIAS_V)) * chi
+
+    def dz_ref_A(self, gap_film_m: float) -> float:
+        """Delta z in the rule card's reference (A, measured to the centre of the oscillation, as the original's Delta z is
+        -- corrected 2026-12-02): 5.0 A plus how far the tip's centre is above the height the not-oscillating
+        2 pA / 50 mV set point holds it at over bare NaCl. ``gap_film_m`` is the tip's distance to the apparent
+        surface without the atom at the present bias; the apparent surface of the film moves with the bias, which is
+        brought back to the reference bias here so that the physical height is what is compared."""
+        return self.DZ_REF_A + (gap_film_m + self._ref_shift_m() - self.gap_ref_m()) * 1e10
+
+    def dz_ref_A_to_gap_film(self, dz_ref_a: float) -> float:
+        """The inverse of :meth:`dz_ref_A` at the present bias and place."""
+        return self.gap_ref_m() - self._ref_shift_m() + (dz_ref_a - self.DZ_REF_A) * 1e-10
+
+    def tip_change_n(self) -> int:
+        """How many tip events so far changed the tip (a bias pulse that did nothing does not count)."""
+        return int(sum(1 for e in self.tip.events if e.detail.get("outcome") != "no_effect"))
+
+    def _au_height_fields(self, gap_with_atom_m: float) -> dict:
+        """``gap_with_atom_m``: the tip's distance to the apparent surface as the sweep sees it (the atom under the tip
+        included); the film reference is that plus what the atoms add to the height the sweep sees (:meth:`atom_lift_in_height_here`: weighted over the apexes, so that it does not depend on the atom's charge state at one real height)."""
+        if self.au is None:
+            return {}
+        gap_film_m = max(gap_with_atom_m + self.atom_lift_in_height_here(), 0.02e-9)
+        return {"gap_film_m": float(gap_film_m), "dz_ref_A": float(self.dz_ref_A(gap_film_m)),
+                "tip_change_n": self.tip_change_n()}
+
+    EXAMPLE_DZ_REF_A = 5.8
+    EXAMPLE_AMPLITUDE_M = 60e-12
+
+    def example_dvstar_mv(self) -> float | None:
+        """The Delta V* (mV) the ideal protocol would measure in this world: the Au- nearest the origin, tip over it at
+        Delta z (rule card) 5.8 A, A = 60 pm, the same real height in both states, no noise, no lag; V*(Au-) - V*(Au0)
+        from :meth:`expected_kelvin_now`, the function that gives every sts event's ``vstar_model_v``. The state of the
+        registry and the tip's place are put back exactly (nothing is drawn, nothing is logged)."""
+        if self.au is None or self.kpfm is None:
+            return None
+        reg = self.surface.atom_registry()
+        idx = np.flatnonzero(reg.minus & reg.alive)
+        if idx.size == 0:
+            return None
+        ox, oy, _ = self.drift_offset(self.clock.sim())
+        k = int(idx[np.argmin(np.hypot(reg.xy[idx, 0] - ox, reg.xy[idx, 1] - oy))])
+        keep = (self.tip_x, self.tip_y, bool(reg.minus[k]))
+        vals = {}
+        try:
+            self.tip_x, self.tip_y = float(reg.xy[k, 0] - ox), float(reg.xy[k, 1] - oy)
+            gap_film = self.dz_ref_A_to_gap_film(self.EXAMPLE_DZ_REF_A)
+            for state in (True, False):
+                reg.minus[k] = state
+                reg.epoch += 1
+                vals[state] = self.expected_kelvin_now(gap_film - self.atom_lift_in_height_here(), self.EXAMPLE_AMPLITUDE_M)[0]
+        finally:
+            self.tip_x, self.tip_y = keep[0], keep[1]
+            reg.minus[k] = keep[2]
+            reg.epoch += 1
+        return float((vals[True] - vals[False]) * 1e3)
+
+    def _au_sweep_fields(self, au, sx, sy, t_pt, n, backward) -> dict:
+        """The ledger-only fields a sweep's event gains where there are atoms: those in the tip sphere's footprint
+        (id, the state they started in, their place and distance) and whether a state changed during the sweep."""
+        reg = self.surface.atom_registry()
+        r = self.tip.radius_m * math.cos(self.kpfm.cone_half_angle_rad)
+        inside = reg.near(sx, sy, r)
+        def started_minus(j) -> bool:               # the state an atom had when the sweep began
+            return bool(au["minus0"]) if (au is not None and j == au["k"]) else bool(reg.minus[j])
+
+        kernel = [{"id": int(reg.atoms[j].id), "state": "minus" if started_minus(j) else "zero",
+                   "x_nm": float(reg.xy[j, 0] * 1e9), "y_nm": float(reg.xy[j, 1] * 1e9),
+                   "rho_nm": float(math.hypot(reg.xy[j, 0] - sx, reg.xy[j, 1] - sy) * 1e9)} for j in inside]
+        changed = au is not None and len(au["events"]) > 0
+        out = {"atoms_in_kernel": kernel, "state_changed_during": bool(changed)}
+        if changed:
+            out["switch_points"] = [{"visit": int(e[0]), "frac": float(e[1]), "to": "minus" if e[2] else "zero"}
+                                    for e in au["events"]]
+        return out
+
+    def _au_apply_events(self, au, cause: str, bias_v: float, t0: float | None = None, dt: float | None = None) -> None:
+        """Apply a timeline's switches to the registry and log them (the world is where the action ends; each event
+        carries its own time)."""
+        reg, k = au["reg"], au["k"]
+        t0 = self.clock.sim() if t0 is None else t0
+        dt = dt if dt is not None else 0.0
+        for seg, frac, to_minus in au["events"]:
+            t_ev = float(t0 + (seg + frac) * dt)
+            reg.set_state(k, to_minus, t_ev, cause)
+            self._atom_event("charge_switch", atom_id=int(reg.atoms[k].id), at_sim_s=t_ev,
+                             to="minus" if to_minus else "zero", cause=cause, bias_v=float(au["order_v"][seg]) if "order_v" in au else float(bias_v),
+                             rho_nm=float(au["rho"] * 1e9), x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9))
+        # the traps over the same visits (the tip's height is fixed during a sweep). A trap's event takes effect when the
+        # sweep ends (its data show the atom as it was, one sweep being one measurement); it is logged at its own time
+        m = len(au["order"])
+        rho = np.full(m, au["rho"])
+        v = au["order_v"]
+        t_start = t0 + np.arange(m) * dt
+        trap = self._au_trap_draw(bool(reg.minus[k]), rho, np.full(m, dt), v, np.full(m, au["dz_a"]))
+        if trap is not None:
+            sx, sy = self.sample_xy()
+            self._au_trap_apply(reg, k, trap, float(t_start[trap[0]] + trap[1] * dt), float(v[trap[0]]), au["rho"],
+                                np.array([sx, sy]), None, cause)
+
+    def _atom_event(self, kind: str, **detail) -> None:
+        self.atom_events.append({"kind": kind, **detail})
+        self._event(kind, **detail)
+
+    def _iv_point(self, v: float, gap: float) -> float:
+        sx, sy = self.sample_xy()
+        return float(self.spectrum_current(np.array([v]), gap, self.ldos_under_tip(sx, sy))[0])
+
+    def _atoms_stationary(self, dt_s: float, v: float, cause: str) -> None:
+        """What happens to the atom under the tip over ``dt_s`` seconds at the bias ``v``, the tip not moving (a wait, the
+        settling after an action, a pulse): its charge switching and the traps (:meth:`_au_pass`)."""
+        if self.au is None or self.withdrawn or dt_s <= 0.0:
+            return
+        near = self._au_nearest()
+        if near is None:
+            return
+        reg, k, rho = near
+        sx, sy = self.sample_xy()
+        self._au_pass(reg, k, np.array([rho]), np.array([self.clock.sim()]), np.array([float(dt_s)]), v, cause,
+                      tip_xy=np.array([[sx, sy]]))
+
+    def _osc_amplitude_A(self) -> float:
+        """The qPlus oscillation's amplitude now (A), 0 when the sensor is not oscillating."""
+        if self.pll is not None and self.pll.output_on:
+            return float(self.pll.amplitude_now(self.clock.wall())) * 1e10
+        return 0.0
+
+    def _trap_d_a(self, gap_film_m: float) -> float:
+        """What the proximity trap reads (A): the tip's nearest point of the oscillation above the film in the ORIGINAL's reference:
+        our old-convention height of the centre (film top + 1.3 A) plus the scenario's constant frame offset (0.456 A, the median tip's
+        set point 4.544 A vs the original's 5.0 A), minus the amplitude (0 when not oscillating). ``gap_film_m`` is the centre's
+        distance to the apparent surface without the atom. A constant, not this tip's own set point: the hazard follows the real
+        distance, which does not depend on a tip's work function (4a, 2026-12-02); :meth:`dz_ref_A`, the judge's, does use the tip's own."""
+        prm = self.surface.nacl[0]
+        dz_old = (gap_film_m - (prm.thickness_m - prm.h_app_m(self.bias_v))) * 1e10 + 1.3
+        return float(dz_old + self.au.traps.frame_offset_a - self._osc_amplitude_A())
+
+    def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
+        """The nearest point of the oscillation (A, the original's reference, :meth:`_trap_d_a`) the trap reads, at ``rho`` aside.
+        With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off the
+        tip's own height counts. ``extra_m``: a z offset on top.
+
+        This is the tip's real distance from the film, so under the loop it differs by the atom's apparent height between the
+        two charge states (about 0.7 A at one set point): the hazards follow the real distance. It is *not* the height the
+        judge compares (``gap_film_m`` of an open-loop sweep, equal for both states at one real height)."""
+        from .atoms import atom_profile
+        if self.zctrl.on:
+            lift = atom_profile(rho, minus, self.au.shape, abs(self.zctrl.setpoint_a))
+            return self._trap_d_a(self.equilibrium_gap() + extra_m) + np.asarray(lift, float) * 1e10     # d is linear in the gap
+        base = self.film_height_here()
+        return np.full(np.shape(rho), self._trap_d_a(self.tip_height_m() - base + extra_m))
+
+    def _au_trap_draw(self, minus: bool, rho, dt, v, dz_a):
+        """Where the atom meets a trap during a pass (proximity at any bias, push-away of an Au⁻ at positive bias), or None.
+        One exponential random number from the traps' own stream per pass; ``(segment, fraction, proximity rate, push rate)``."""
+        from .atoms import first_arrival, proximity_rate, push_rate
+        pr = self.au.traps
+        r_prox = proximity_rate(dz_a, rho, pr)
+        r_push = push_rate(np.broadcast_to(v, np.shape(rho)), rho, pr) if minus else np.zeros(np.shape(rho))
+        e = float(self.rng_au_trap.exponential())
+        hit = first_arrival(r_prox + r_push, dt, e)
+        if hit is None:
+            return None
+        return hit[0], hit[1], float(r_prox[hit[0]]), float(r_push[hit[0]])
+
+    def _au_trap_apply(self, reg, k: int, trap, t_ev: float, v: float, rho: float, tip_xy, motion, cause: str, **ledger) -> None:
+        """The outcome of a trap: a hop, a switch or a pick-up (see :mod:`stmsim.physics.atoms`)."""
+        _seg, _frac, r_prox, r_push = trap
+        pr = self.au.traps
+        a = reg.atoms[k]
+        u = float(self.rng_au_trap.random())
+        total = r_prox + r_push
+        minus = bool(reg.minus[k])
+        away = np.array([reg.xy[k, 0] - tip_xy[0], reg.xy[k, 1] - tip_xy[1]])
+        if u * total < r_push:                                     # pushed aside, along the tip's own motion
+            how, vec = "push", (np.asarray(motion, float) if motion is not None and float(np.hypot(*motion)) > 0 else away)
+        else:
+            u2 = (u * total - r_push) / max(r_prox, 1e-300)
+            vec = away
+            if not minus:
+                how = "switch" if u2 < 0.5 else "hop"
+            else:
+                how = "switch" if u2 < 1.0 / 3.0 else ("hop" if u2 < 2.0 / 3.0 else "pickup")
+                if how == "pickup" and (v >= pr.v_pickup_max_v or self.tip.carried is not None):
+                    how = "hop"                                       # a pick-up needs a low or negative bias and a free apex
+        common = dict(atom_id=int(a.id), at_sim_s=float(t_ev), cause="push" if how == "push" else "proximity", **ledger)
+        if how == "switch":
+            reg.set_state(k, not minus, t_ev, "proximity")
+            self._atom_event("charge_switch", to="zero" if minus else "minus", bias_v=float(v), rho_nm=float(rho * 1e9),
+                             x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9), **{**common, "cause": "proximity"})
+        elif how == "pickup":
+            self.tip.pick_up(t_ev, "Au")
+            reg.pick_up(k, t_ev)
+            self._atom_event("atom_picked", bias_v=float(v), rho_nm=float(rho * 1e9), **common)
+        else:
+            x0, y0 = float(reg.xy[k, 0]), float(reg.xy[k, 1])
+            moved, (tx, ty) = reg.hop(k, vec, t_ev, common["cause"])
+            self._atom_event("atom_hop", from_nm=[x0 * 1e9, y0 * 1e9], to_nm=[tx * 1e9, ty * 1e9], blocked=not moved,
+                             bias_v=float(v), rho_nm=float(rho * 1e9), **common)
+
+    def _au_pass(self, reg, k: int, rho, t_start, dt, v: float, cause: str, tip_xy=None, motion=None, extra_m: float = 0.0,
+                 **ledger) -> None:
+        """What happens to atom ``k`` over a sequence of samples of the tip's path: ``rho`` (m, the tip's axis to the atom),
+        ``t_start`` (s of sim time each sample begins), ``dt`` (s each lasts), ``tip_xy`` (their sample-frame places) and
+        ``motion`` (the tip's direction of travel at each), at the bias ``v``. The traps come first (one draw of the traps'
+        stream); the charge switching then runs over the samples until the trap, which ends the pass. The loop holds the
+        setpoint current when it is on, else the junction at the held height."""
+        from .atoms import atom_current_share, atom_profile, integrate_switching
+        rho, t_start, dt = np.asarray(rho, float), np.asarray(t_start, float), np.asarray(dt, float)
+        n = len(rho)
+        minus_now = bool(reg.minus[k])
+        dz_a = self._au_dz_a(rho, minus_now, extra_m)
+        trap = self._au_trap_draw(minus_now, rho, dt, v, dz_a)
+        use = n if trap is None else trap[0] + 1
+        dt_use = dt[:use].copy()
+        if trap is not None:
+            dt_use[-1] *= trap[1]
+        rho_u = rho[:use]
+        sh = self.au.shape
+        i_ref = abs(self.zctrl.setpoint_a)
+        h0 = atom_profile(rho_u, False, sh, i_ref)
+        h1 = atom_profile(rho_u, True, sh, i_ref)
+        kap = self.kappa_m()
+        s0, s1 = atom_current_share(kap, h0), atom_current_share(kap, h1)
+        if self.zctrl.on:
+            i0 = i1 = np.full(use, abs(self.zctrl.setpoint_a))
+        else:
+            base = self.film_height_here()
+            z = self.tip_height_m()
+            i0 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h0])
+            i1 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h1])
+        _, events = integrate_switching(self.rng_au_switch, minus_now, np.full(use, v), i0, i1, s0, s1, dt_use,
+                                        self.au.switching)
+        for seg, frac, to_minus in events:
+            t_ev = float(t_start[seg] + frac * dt_use[seg])
+            reg.set_state(k, to_minus, t_ev, cause)
+            self._atom_event("charge_switch", atom_id=int(reg.atoms[k].id), at_sim_s=t_ev,
+                             to="minus" if to_minus else "zero", cause=cause, bias_v=float(v),
+                             rho_nm=float(rho[seg] * 1e9), x_nm=float(reg.xy[k, 0] * 1e9), y_nm=float(reg.xy[k, 1] * 1e9),
+                             **ledger)
+        if trap is not None:
+            seg, frac = trap[0], trap[1]
+            xy = tip_xy[seg] if tip_xy is not None else np.array(self.sample_xy())
+            mo = motion[seg] if motion is not None else None
+            self._au_trap_apply(reg, k, trap, float(t_start[seg] + frac * dt[seg]), v, float(rho[seg]), xy, mo, cause, **ledger)
+
+    def au_scan_row(self, st, row: int, ox: float, oy: float, t_row: float) -> None:
+        """Per-row hook of the renderer (the frame is drawn whole at ``scan_start``): the atoms the tip passes over in
+        this row, forward and back, may switch. The state changes at once, so the rows that follow are drawn with it; the
+        event carries the time of the row (and of the pixel) in which it happened (invariant 7)."""
+        if self.au is None or self.withdrawn:
+            return
+        reg = self.surface.atom_registry()
+        nx = int(st.nx)
+        xs, ys = st.pixel_xy(np.arange(nx, dtype=float), row)
+        xs, ys = np.asarray(xs, float) + ox, np.asarray(ys, float) + oy
+        pad = self.AU_REACH_M
+        cand = reg.near(0.5 * (xs.min() + xs.max()), 0.5 * (ys.min() + ys.max()),
+                        0.5 * float(np.hypot(xs.max() - xs.min(), ys.max() - ys.min())) + pad)
+        if cand.size == 0:
+            return
+        dt_f, dt_b = st.line_time_fwd_s / nx, st.line_time_bwd_s / nx
+        t_f = t_row + (np.arange(nx) + 0.5) * dt_f
+        t_b = t_row + st.line_time_fwd_s + (np.arange(nx)[::-1] + 0.5) * dt_b       # the retrace runs the other way
+        for k in cand:
+            rho = np.hypot(xs - reg.xy[k, 0], ys - reg.xy[k, 1])
+            near = rho <= pad
+            if not near.any():
+                continue
+            order = np.concatenate([np.flatnonzero(near), np.flatnonzero(near)[::-1]])
+            t_start = np.concatenate([t_f[near], t_b[near][::-1]])
+            dts = np.concatenate([np.full(int(near.sum()), dt_f), np.full(int(near.sum()), dt_b)])
+            ax_dir = np.array([xs[-1] - xs[0], ys[-1] - ys[0]])
+            ax_dir = ax_dir / max(float(np.hypot(*ax_dir)), 1e-30)
+            nn = int(near.sum())
+            pos = np.stack([xs[order], ys[order]], axis=1)
+            mot = np.concatenate([np.tile(ax_dir, (nn, 1)), np.tile(-ax_dir, (nn, 1))])      # forward, then back
+            self._au_pass(reg, int(k), rho[order], t_start, dts, self.bias_v, "scan", tip_xy=pos, motion=mot,
+                          row_sim_s=float(t_row))
+
+    def _au_path(self, x0: float, y0: float, x1: float, y1: float, speed_m_s: float) -> None:
+        """The atoms a move passes over: for every atom within reach of the straight path, the tip's samples while it is
+        within reach, with the time it spends in each."""
+        if self.au is None or self.withdrawn:
+            return
+        ox, oy, _ = self.drift_offset(self.clock.sim())
+        p0, p1 = np.array([x0 + ox, y0 + oy]), np.array([x1 + ox, y1 + oy])
+        length = float(np.hypot(*(p1 - p0)))
+        if length <= 0.0:
+            return
+        u = (p1 - p0) / length
+        reg = self.surface.atom_registry()
+        mid = 0.5 * (p0 + p1)
+        cand = reg.near(mid[0], mid[1], 0.5 * length + self.AU_REACH_M)
+        t0 = self.clock.sim()
+        for k in cand:
+            d = reg.xy[k] - p0
+            s_atom = float(d @ u)
+            perp = abs(float(-d[0] * u[1] + d[1] * u[0]))
+            if perp > self.AU_REACH_M:
+                continue
+            half = math.sqrt(max(self.AU_REACH_M ** 2 - perp ** 2, 0.0))
+            s_lo, s_hi = max(s_atom - half, 0.0), min(s_atom + half, length)
+            if s_hi <= s_lo:
+                continue
+            n = max(int(math.ceil((s_hi - s_lo) / 0.25e-9)), 1)
+            s = s_lo + (np.arange(n) + 0.5) * (s_hi - s_lo) / n
+            rho = np.hypot(s - s_atom, perp)
+            pos = p0[None, :] + s[:, None] * u[None, :]
+            self._au_pass(reg, int(k), rho, t0 + s / speed_m_s - 0.5 * (s_hi - s_lo) / n / speed_m_s,
+                          np.full(n, (s_hi - s_lo) / n / speed_m_s), self.bias_v, "move", tip_xy=pos,
+                          motion=np.tile(u, (n, 1)))
+
+    def _au_lose_carried(self, cause: str) -> None:
+        reg = self.surface.atom_registry()
+        k = reg.carried_index
+        if k is None or reg.atoms[k].status != "on_tip":
+            return
+        reg.atoms[k].status = "lost"
+        reg.atoms[k].history.append((float(self.clock.sim()), "lost", {"cause": cause}))
+        reg.carried_index = None
+        self._atom_event("atom_lost", atom_id=int(reg.atoms[k].id), at_sim_s=float(self.clock.sim()), cause=cause)
+
+    def lose_au_atoms(self, x: float, y: float, radius: float, cause: str) -> None:
+        """The Au atoms within ``radius`` of a point are lost (a pulse's field under the apex, a spatter)."""
+        reg = self.atom_registry()
+        for k in reg.near(x, y, radius):
+            reg.atoms[k].status = "lost"
+            reg.alive[k] = False
+            reg.atoms[k].history.append((float(self.clock.sim()), "lost", {"cause": cause}))
+            self._atom_event("atom_lost", atom_id=int(reg.atoms[k].id), at_sim_s=float(self.clock.sim()), cause=cause)
 
     def expected_kelvin_now(self, gap_m: float, amplitude_m: float) -> tuple[float, float, float]:
         """(V*, Δf*, curvature) of the parabola the tip would measure at this mean gap and amplitude,

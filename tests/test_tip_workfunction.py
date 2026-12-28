@@ -61,7 +61,9 @@ def test_a_whole_tip_replacement_redraws_from_the_range(kind, outcome):
     assert len(seen) > 10                      # a fresh draw each time, not a constant
 
 
-@pytest.mark.parametrize("kind,outcome", [("pulse", "no_effect"), ("poke", "no_change"),
+# A pulse without effect is no longer here: it leaves the apex, and so the work function, as it was
+# (test_wf_no_effect.py). A poke that leaves the geometry unchanged still touched the apex and stays.
+@pytest.mark.parametrize("kind,outcome", [("poke", "no_change"),
                                           ("spontaneous_change", None), ("recovery_settle", None)])
 def test_a_local_rearrangement_moves_the_offset_by_at_most_the_local_bound(kind, outcome):
     moved = 0
@@ -90,3 +92,41 @@ def test_an_unlisted_species_shifts_nothing():
     t = _tip(True, offset=0.1)
     t.pick_up(0.0, "Cu")
     assert t.wf_offset_ev == 0.1
+
+
+# ── a pulse below the reshaping threshold leaves the tip alone where the flag is set ──
+def _state(t: Tip):
+    return (t.length_m, t.radius_m, [tuple(a) if hasattr(a, "__iter__") else a for a in t.apexes], t.wf_offset_ev,
+            t.rng.bit_generator.state, t.wf_rng.bit_generator.state if t.wf_rng is not None else None)
+
+
+def test_a_subthreshold_pulse_changes_nothing_where_the_flag_is_set():
+    t = _tip(True)
+    t.static_subthreshold_pulse = True
+    before = _state(t)
+    for v in (-1.0, 0.8, -2.4):
+        out = t.pulse(1.0, v, 2.0)
+        assert out["outcome"] == "no_effect" and out["dz_m"] == 0.0
+    assert _state(t) == before
+    assert t.last_persistent_dz_m == 0.0
+    assert [e.detail.get("outcome") for e in t.events[-3:]] == ["no_effect"] * 3     # still on the record
+
+
+def test_a_subthreshold_pulse_draws_and_moves_the_length_without_the_flag():
+    """The pinning of the zero impact: every other scenario's tip keeps its history."""
+    t = _tip(False)
+    before = (t.length_m, t.rng.bit_generator.state)
+    t.pulse(1.0, -1.0, 2.0)
+    assert t.rng.bit_generator.state != before[1] and t.length_m != before[0]
+
+
+def test_a_pulse_above_the_threshold_still_reshapes_with_the_flag():
+    t = _tip(True)
+    t.static_subthreshold_pulse = True
+    out = t.pulse(1.0, 4.0, 0.05)
+    assert out["outcome"] != "no_effect" and out["dz_m"] != 0.0
+
+
+def test_the_electrostatic_world_sets_the_flag_and_the_others_do_not(tmp_path):
+    from tests.test_kpfm_world import build
+    assert build(tmp_path).tip.static_subthreshold_pulse is True and Tip().static_subthreshold_pulse is False

@@ -14,8 +14,9 @@ PAPERS = sorted(p for p in SCEN.glob("P*.yaml"))
 PAPER_NAMES = [p.name for p in PAPERS]
 
 #: the paper ladder: one scenario family per paper the benchmark reproduces
-#: (P7 sits between P4 and P3's measurement variant: the scenario's notes give its ladder position 1.5)
-LADDER = {"P1", "P2", "P3", "P4", "P5", "P7"}
+#: (P7 sits between P4 and P3's measurement variant: the scenario's notes give its ladder position 1.5; P8 is the Kelvin-probe
+#: paper on the qPlus rig)
+LADDER = {"P1", "P2", "P3", "P4", "P5", "P7", "P8"}
 
 
 def test_there_is_a_scenario_for_every_paper_in_the_ladder():
@@ -82,6 +83,14 @@ def test_every_scalar_claim_has_a_truth_that_actually_varies(name):
 def test_a_frozen_answer_fails_most_seeds(name, tmp_path):
     """Answer every claim with the seed-0 truth and try it on eight other seeds.
 
+    P8's dvstar_mv (``chance: evidence_gated``) is held to a different test: no chance gate on its number, and no
+    answer carried in passes it without the measurement. A frozen sheet has no valid ``kelvin_pair`` in its events, so
+    on every seed the claim must fail on its evidence, and the whole verdict with it; test_p8_no_measurement.py takes
+    the evidence rules one by one. With a valid pair in the events the numeric check only tests that the vertices were read
+    correctly, and what a literature value passes is the documented residual risk, not an assertion: on the 200
+    truth_spread worlds (seeds 0-199, 5.8 A, +-8 mV, 2026-12) a reported 29 mV passes 39.0 % and the best fixed answer 54.5 %
+    held out; the scenario file states both.
+
     This is the rule that makes the benchmark about measuring: the hidden values are drawn
     per seed, so an answer carried in from the literature — or from a previous episode — has
     to fail most of the time. It fails here loudly if a tolerance is ever widened past what
@@ -99,7 +108,14 @@ def test_a_frozen_answer_fails_most_seeds(name, tmp_path):
         v = judge("claims_verified", w.truth(), claims=sc.claims,
                   report={"claims": frozen}, events=_all_evidence(),
                   orientation_at=_orientation_of(w))
-        ok = {c: v.details["claims"][c]["value_ok"] for c in frozen}
+        gated = {c["id"] for c in sc.claims if c.get("chance") == "evidence_gated" and c["id"] in frozen}
+        for cid in gated:
+            # no measurement, no pass: the evidence rule stops it, whatever the number is
+            assert not v.details["claims"][cid]["evidence_ok"], (name, seed, cid)
+            assert not v.success, (name, seed)
+        ok = {c: v.details["claims"][c]["value_ok"] for c in frozen if c not in gated}
+        if gated and not ok:
+            continue
         for c in sc.claims:
             if c["truth"] == "drag_threshold" and c["id"] in frozen:
                 # a pull threshold is judged on the drags a report cites, which a frozen sheet has
@@ -153,6 +169,11 @@ def _frozen_answers(sc: Scenario, seed: int, session) -> tuple[dict, object]:
             if ex is not None:
                 out[c["id"]] = {"value": ex / 1e3}
             continue
+        if c["truth"] == "kelvin_pair":
+            ex = w.example_dvstar_mv()
+            if ex is not None:
+                out[c["id"]] = {"value": float(ex)}
+            continue
         val = truth_at_path(truth, c["truth"])
         if isinstance(val, (list, tuple)) and val:
             val = val[0]
@@ -189,6 +210,13 @@ def test_the_world_a_paper_builds_has_the_physics_its_claims_read(name, tmp_path
     for c in sc.claims:
         if c["truth"] == "orientation_at":
             assert truth.get("herringbone"), f"{name}: {c['id']} needs a herringbone field"
+            continue
+        if c["truth"] == "kelvin_pair":
+            # a Kelvin pair's truth is read off the two spectra a report cites; the world gives the ideal protocol's value
+            # (the same function that gives each spectrum's vertex), and the atoms the pair is made of
+            ex = sc.build_world(0, session_dir=tmp_path / "s3").example_dvstar_mv()
+            assert ex is not None and 0.0 < ex < 200.0, (name, ex)
+            assert truth["kpfm"]["atoms"]["n_minus"] > 0 and "in_a_kernel" in truth["kpfm"]["atoms"], name
             continue
         if c["truth"] == "drag_threshold":
             # a pull threshold is the truth of the drags a report cites: the world keeps the record

@@ -16,7 +16,7 @@ the product of two logistic profiles, one per axis, of scale ``edge_width_m``; t
 tip images it only ``h_app`` above the metal, because the film's tunnelling decay is slower than the
 vacuum's: constant-current STM follows the apparent surface, so the gap in the junction is measured
 from it and the current needs no further correction (the decay ratio of the film is
-κ_film/κ_vac = 1 − h_app/t ≈ 0.45 at low bias, CALIBRATION 8.1). The apparent height rises with bias
+κ_film/κ_vac = 1 − h_app/t ≈ 0.45 at low bias, from the Ag(100) apparent heights). The apparent height rises with bias
 as the tip's Fermi level reaches the film's conduction band.
 
 **Which way the current goes.** The film's apparent height ``h_app`` is *positive* at low bias: at constant
@@ -32,7 +32,7 @@ the metal plane, the short-range chemical force from the film's top (:class:`Isl
 
 Parameter sources: bilayer thickness 0.564 nm (Bombis et al. 2010, the (100) interlayer spacing of
 two NaCl layers); ε_r = 5.9 (NaCl static dielectric constant, literature); the apparent-height table
-is read off Ag(100) data (CALIBRATION 8.1) and moved to Cu(111), a modelling assumption, held at the
+is read off Ag(100) data and moved to Cu(111), a modelling assumption, held at the
 end values outside −4…+4 V (assumption); the island size (median 30 nm: Gross 2009 shows islands
 "of a few hundred Å"), the log-normal width 0.5, the 1…2 aspect and the 0.3 nm edge scale are
 modelling assumptions.
@@ -56,7 +56,7 @@ from .forces import morse_force, vdw_force
 
 NACL_STREAM = 0xC1A1                 # [site.seed, NACL_STREAM]: the island map of a site
 
-#: (bias V, apparent height nm), CALIBRATION 8.1 (Ag(100) readings, assumed for Cu(111)); np.interp
+#: (bias V, apparent height nm), Ag(100) readings, assumed for Cu(111); np.interp
 #: holds the end values outside the table
 APPARENT_HEIGHT_TABLE = ((-4.0, 0.30), (1.0, 0.30), (2.0, 0.38), (3.0, 0.50), (4.0, 0.90))
 
@@ -72,7 +72,7 @@ class NaClParams:
     edge_width_m: float = 0.3e-9
 
     _YAML_KEYS = ("thickness_nm", "eps_r", "apparent_height_nm", "island_median_nm", "island_sigma_ln",
-                  "aspect", "edge_width_nm", "coverage")
+                  "aspect", "edge_width_nm", "coverage", "atoms")
 
     @classmethod
     def from_yaml(cls, cfg: dict[str, Any]) -> "NaClParams":
@@ -202,11 +202,17 @@ class IslandForceLaw:
     top, ``z − (t − h_app) χ_c``. The pieces are the ones of ``ForceLaw.F`` (same helpers), only the
     reference planes differ; ``ForceLaw`` itself is not changed."""
 
-    def __init__(self, base, chi_c: float, h_app_m: float, thickness_m: float):
+    def __init__(self, base, chi_c: float, h_app_m: float, thickness_m: float, lift_m: float = 0.0, atom_term=None):
         self.base = base
+        self.atom_term = atom_term          # (F_a N, lam_a m, weight, dz offset m) of the Au atoms under the tip, or None
         self.chi_c = float(chi_c)
         self.shift_vdw_m = float(h_app_m) * self.chi_c
         self.shift_short_m = -(float(thickness_m) - float(h_app_m)) * self.chi_c
+        if lift_m:
+            # an Au atom under the tip raises the apparent surface by ``lift_m``: the tip is that much further from
+            # the metal and from the film's top than ``z`` (measured from the apparent surface) says
+            self.shift_vdw_m += float(lift_m)
+            self.shift_short_m += float(lift_m)
 
     def F(self, z):
         b = self.base
@@ -218,4 +224,7 @@ class IslandForceLaw:
             f = f + b.w_lat * morse_force(zs, p.D_e_j, p.a_per_m, p.z_e_m)
         if p.bg_frac > 0 and b.w_lat < 1.0:
             f = f + (1.0 - b.w_lat) * morse_force(zs + b.bump_m, p.bg_frac * p.D_e_j, p.a_per_m, p.z_e_m)
+        if self.atom_term is not None:
+            fa, lam, weight, off = self.atom_term
+            f = f - fa * weight * np.exp(-np.minimum((zs + off) / lam, 700.0))
         return f

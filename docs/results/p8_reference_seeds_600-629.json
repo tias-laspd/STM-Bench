@@ -1,0 +1,627 @@
+{
+ "note": "P8 reference solution (stmbench/reference/p8.py, reads the hidden truth to walk to the atom), held-out seeds 600-629: never used to write or tune the baseline or to set the tolerance and budget; run once, 2026-12-28. code ab2e093 (bench/p8-v3); run on khwu, job 82462, 2026-12-28, Python 3.13.12, numpy 2.5.4; scripted solution of P8 (Gross 2009: the Kelvin parabolas of one Au atom before and after it is switched from Au- to Au0), judge run on every seed. The commit's pytest suite, golden comparison and GUI tests ran in the same job. Not run: a MAST episode, any agent or model. Acquisition evidence is checked by the judge (kelvin_pair, atom_switched_in_place); it does not prove the reported number was calculated from the spectra. Judging basis: dvstar_mv is chance: evidence_gated (a measured value, not a material constant, so no chance gate; the kelvin_pair and atom_switched_in_place evidence rules stop a fixed answer); the residual chance of reporting the literature value after a valid pair is stated in the scenario file (29 mV passes 39.0 %, the best fixed answer 54.5 % held out, 200 truth_spread worlds, 5.8 A). Tolerance +-8 mV and budget 6 sim h rest on the measured errors and times of these scripted solutions (see the scenario file). abs_err is the error of the reported dvstar_mv against the truth of the two cited spectra's model vertices; percentiles: numpy, linear. Wilson 95 % interval on the success rate. One row a seed.",
+ "summary": {
+  "n": 30,
+  "success": 30,
+  "success_rate": 1.0,
+  "wilson95": [
+   0.8865,
+   1.0
+  ],
+  "by_tip": {
+   "good": {
+    "success": 6,
+    "n": 6
+   },
+   "dirty": {
+    "success": 3,
+    "n": 3
+   },
+   "double": {
+    "success": 6,
+    "n": 6
+   },
+   "unstable": {
+    "success": 5,
+    "n": 5
+   },
+   "blunt": {
+    "success": 10,
+    "n": 10
+   }
+  },
+  "abs_err_mv_reported_value_of_passing_worlds": {
+   "n": 30,
+   "p50": 0.816,
+   "p90": 2.089,
+   "max": 4.861
+  },
+  "instrument_s_of_passing_worlds": {
+   "median": 1450.2,
+   "p90": 1585.3,
+   "max": 2221.0
+  },
+  "failed_seeds": [],
+  "wire_cmds_max": 151,
+  "instrument_s_first_pair_all_worlds": {
+   "median": 724.7,
+   "p90": 752.1,
+   "max": 948.3
+  },
+  "instrument_s_of_passing_worlds_note": "instrument_s_of_passing_worlds is the whole session (instrument_s_total: conditioning, two pairs); instrument_s_first_pair_all_worlds is the first pair only"
+ },
+ "runs": [
+  {
+   "paper": "P8",
+   "seed": 600,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.8595406947396143
+   },
+   "reported_mv": 33.70627076882507,
+   "instrument_s": 718.9692254114184,
+   "tip_condition": "good",
+   "failures": [],
+   "instrument_s_total": 1441.4164183317107,
+   "wire_cmds": 86
+  },
+  {
+   "paper": "P8",
+   "seed": 601,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.3216393377641751
+   },
+   "reported_mv": 40.54268177625106,
+   "instrument_s": 718.3760975846642,
+   "tip_condition": "dirty",
+   "failures": [],
+   "instrument_s_total": 1433.9172880675274,
+   "wire_cmds": 82
+  },
+  {
+   "paper": "P8",
+   "seed": 602,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.7722492042363562
+   },
+   "reported_mv": 18.288489703628684,
+   "instrument_s": 713.4026613934358,
+   "tip_condition": "double",
+   "failures": [],
+   "instrument_s_total": 1429.9975848773558,
+   "wire_cmds": 78
+  },
+  {
+   "paper": "P8",
+   "seed": 603,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 2.209264034319844
+   },
+   "reported_mv": 46.579951492847854,
+   "instrument_s": 731.6111760467697,
+   "tip_condition": "good",
+   "failures": [],
+   "instrument_s_total": 1465.1976542957916,
+   "wire_cmds": 90
+  },
+  {
+   "paper": "P8",
+   "seed": 604,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.41657924216079323
+   },
+   "reported_mv": 36.14674128105086,
+   "instrument_s": 722.5140350543911,
+   "tip_condition": "good",
+   "failures": [],
+   "instrument_s_total": 1445.8213950023398,
+   "wire_cmds": 88
+  },
+  {
+   "paper": "P8",
+   "seed": 605,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.7447416640360061
+   },
+   "reported_mv": 49.89947212355238,
+   "instrument_s": 736.927866105645,
+   "tip_condition": "unstable",
+   "failures": [],
+   "instrument_s_total": 1460.1441183339969,
+   "wire_cmds": 94
+  },
+  {
+   "paper": "P8",
+   "seed": 606,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.1989137878788192
+   },
+   "reported_mv": 17.299490035008297,
+   "instrument_s": 720.6790587111268,
+   "tip_condition": "double",
+   "failures": [],
+   "instrument_s_total": 1441.7223464897734,
+   "wire_cmds": 84
+  },
+  {
+   "paper": "P8",
+   "seed": 607,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.5844847847188035
+   },
+   "reported_mv": 36.27717272863312,
+   "instrument_s": 723.6261220942163,
+   "tip_condition": "good",
+   "failures": [],
+   "instrument_s_total": 1447.2744536247983,
+   "wire_cmds": 88
+  },
+  {
+   "paper": "P8",
+   "seed": 608,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 2.944202803428304
+   },
+   "reported_mv": 19.49091504580383,
+   "instrument_s": 750.1566131119893,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1603.841922957649,
+   "wire_cmds": 110
+  },
+  {
+   "paper": "P8",
+   "seed": 609,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.38809756553256136
+   },
+   "reported_mv": 8.794953270881692,
+   "instrument_s": 948.3077685825127,
+   "tip_condition": "unstable",
+   "failures": [],
+   "instrument_s_total": 1664.9399573478404,
+   "wire_cmds": 96
+  },
+  {
+   "paper": "P8",
+   "seed": 610,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.3874383750606114
+   },
+   "reported_mv": 24.548456736715295,
+   "instrument_s": 738.0504949525173,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1564.7932929293877,
+   "wire_cmds": 96
+  },
+  {
+   "paper": "P8",
+   "seed": 611,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.3427490902984118
+   },
+   "reported_mv": 35.62696659712261,
+   "instrument_s": 719.7836182027297,
+   "tip_condition": "dirty",
+   "failures": [],
+   "instrument_s_total": 1442.9948135580862,
+   "wire_cmds": 86
+  },
+  {
+   "paper": "P8",
+   "seed": 612,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.563496628829121
+   },
+   "reported_mv": 47.725067108757386,
+   "instrument_s": 722.2252633239779,
+   "tip_condition": "good",
+   "failures": [],
+   "instrument_s_total": 1445.0299080786804,
+   "wire_cmds": 88
+  },
+  {
+   "paper": "P8",
+   "seed": 613,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.534145327670565
+   },
+   "reported_mv": 38.723369030316206,
+   "instrument_s": 723.4301297107179,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1447.70751068834,
+   "wire_cmds": 88
+  },
+  {
+   "paper": "P8",
+   "seed": 614,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.10578511596069262
+   },
+   "reported_mv": 35.634994625608186,
+   "instrument_s": 718.8525775750106,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1438.356392927318,
+   "wire_cmds": 84
+  },
+  {
+   "paper": "P8",
+   "seed": 615,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 4.860929962123116
+   },
+   "reported_mv": 33.1697898725164,
+   "instrument_s": 719.3167240293599,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1442.4602038689466,
+   "wire_cmds": 86
+  },
+  {
+   "paper": "P8",
+   "seed": 616,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.4069431029061974
+   },
+   "reported_mv": 38.136007204934785,
+   "instrument_s": 723.6053733160057,
+   "tip_condition": "good",
+   "failures": [],
+   "instrument_s_total": 1447.7156703246994,
+   "wire_cmds": 88
+  },
+  {
+   "paper": "P8",
+   "seed": 617,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.1678498893494691
+   },
+   "reported_mv": 41.217588091433456,
+   "instrument_s": 727.5896657542318,
+   "tip_condition": "unstable",
+   "failures": [],
+   "instrument_s_total": 1454.0448085646447,
+   "wire_cmds": 88
+  },
+  {
+   "paper": "P8",
+   "seed": 618,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.6317419395073642
+   },
+   "reported_mv": 38.50292994602557,
+   "instrument_s": 723.2457812545895,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1497.457759155706,
+   "wire_cmds": 108
+  },
+  {
+   "paper": "P8",
+   "seed": 619,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 2.0752811596237724
+   },
+   "reported_mv": 11.594465093289124,
+   "instrument_s": 733.8829322496844,
+   "tip_condition": "double",
+   "failures": [
+    "no_switch"
+   ],
+   "instrument_s_total": 2221.005153400644,
+   "wire_cmds": 151
+  },
+  {
+   "paper": "P8",
+   "seed": 620,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.1190431437554338
+   },
+   "reported_mv": 33.23008663796975,
+   "instrument_s": 769.1508006372949,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1484.4382883945873,
+   "wire_cmds": 82
+  },
+  {
+   "paper": "P8",
+   "seed": 621,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.9776273968532543
+   },
+   "reported_mv": 24.755174195968454,
+   "instrument_s": 782.6881500425924,
+   "tip_condition": "dirty",
+   "failures": [],
+   "instrument_s_total": 1583.258708149063,
+   "wire_cmds": 89
+  },
+  {
+   "paper": "P8",
+   "seed": 622,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.6646688944855441
+   },
+   "reported_mv": 34.25261096773211,
+   "instrument_s": 736.5379964645904,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1466.647222679427,
+   "wire_cmds": 85
+  },
+  {
+   "paper": "P8",
+   "seed": 623,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.6782357116348408
+   },
+   "reported_mv": 55.991259598125566,
+   "instrument_s": 730.7449932948333,
+   "tip_condition": "unstable",
+   "failures": [],
+   "instrument_s_total": 1452.7570541701657,
+   "wire_cmds": 92
+  },
+  {
+   "paper": "P8",
+   "seed": 624,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.8566622695587327
+   },
+   "reported_mv": 11.792255777132691,
+   "instrument_s": 711.3343910697369,
+   "tip_condition": "double",
+   "failures": [],
+   "instrument_s_total": 1422.6759595205829,
+   "wire_cmds": 76
+  },
+  {
+   "paper": "P8",
+   "seed": 625,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.19284019600718239
+   },
+   "reported_mv": 24.406297276866383,
+   "instrument_s": 737.7339012329712,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1523.3994291850913,
+   "wire_cmds": 90
+  },
+  {
+   "paper": "P8",
+   "seed": 626,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.508654291265259
+   },
+   "reported_mv": 28.59537475327259,
+   "instrument_s": 734.8587123195169,
+   "tip_condition": "blunt",
+   "failures": [],
+   "instrument_s_total": 1465.823091703932,
+   "wire_cmds": 87
+  },
+  {
+   "paper": "P8",
+   "seed": 627,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 0.5197402925845118
+   },
+   "reported_mv": 20.8379608318797,
+   "instrument_s": 711.408247654603,
+   "tip_condition": "double",
+   "failures": [],
+   "instrument_s_total": 1430.3032729136553,
+   "wire_cmds": 80
+  },
+  {
+   "paper": "P8",
+   "seed": 628,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.6820847367871892
+   },
+   "reported_mv": 19.06843222429808,
+   "instrument_s": 725.7264552788312,
+   "tip_condition": "double",
+   "failures": [],
+   "instrument_s_total": 1446.4364934568655,
+   "wire_cmds": 80
+  },
+  {
+   "paper": "P8",
+   "seed": 629,
+   "success": true,
+   "partial": 1.0,
+   "claims_ok": {
+    "dvstar_mv": true,
+    "atom_switched_in_place": true
+   },
+   "abs_err": {
+    "dvstar_mv": 1.2335582431039782
+   },
+   "reported_mv": 50.33204723075181,
+   "instrument_s": 732.4229178167532,
+   "tip_condition": "unstable",
+   "failures": [],
+   "instrument_s_total": 1455.8021712168024,
+   "wire_cmds": 92
+  }
+ ]
+}

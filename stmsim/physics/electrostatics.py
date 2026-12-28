@@ -17,9 +17,9 @@ Three capacitive pieces ``j`` carry the force (all C' < 0, i.e. attractive):
 * the **cone** behind it (Hudlet et al., Eur. Phys. J. B 2, 5 (1998)), standing on the body;
 * the **body**: a mesoscopic sphere of radius ``body_radius_m`` set back by ``tip_protrusion_m``
   (the tip's sharpness, h_p) behind the apex, so its gap is d + h_p. It replaces the constant-
-  curvature background of milestone 1 (gross2009 note 29, CALIBRATION 4.2: the sharper the tip,
+  curvature background of milestone 1 (read off Gross 2009: the sharper the tip,
   the smaller the background and the larger the shift a charge causes; Fig. 4B needs a strong
-  mesoscopic average, CALIBRATION 3.3). The same h_p sets the body's van der Waals force
+  mesoscopic average). The same h_p sets the body's van der Waals force
   (:class:`BodyVdwLaw`), so one parameter fixes both backgrounds.
 
 The force is written through the moments of C'_j(d) and V*_j so that a later milestone can give each
@@ -37,7 +37,7 @@ forces M0/2, M1/2 and M2/2
 (The coefficient convention: D1 is the Δf of the force **M1/2**, so the linear term is −2·D1·V and the
 vertex reads D1/D0. With one V* for every piece, D1 = V*·D0 and the vertex is V* exactly.)
 
-The sphere, cone and body constants are modelling assumptions (FEASIBILITY §2.1); h_p is a hidden
+The sphere, cone and body constants are modelling assumptions; h_p is a hidden
 draw, calibrated against the curvature and the Fig. 4B differences of Gross et al., Science 324,
 1428 (2009).
 
@@ -52,6 +52,7 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
+from .charges import PointCharge, image_force, linear_term
 from .forces import delta_f, vdw_force
 
 EPS0 = 8.8541878128e-12             # vacuum permittivity (F/m)
@@ -224,13 +225,24 @@ class ElectrostaticModel:
     body and the cone belong to the tip as a whole (the cone stands on the body)."""
 
     def __init__(self, params: KpfmParams, radius_m: float, z0_m: float,
-                 apexes: Sequence[tuple[float, float]] = ((0.0, 1.0),), cpd: IslandCpd | None = None):
+                 apexes: Sequence[tuple[float, float]] = ((0.0, 1.0),), cpd: IslandCpd | None = None,
+                 charges: Sequence[PointCharge] = (), image_range_m: float | None = None):
         self.p = params
         self.radius_m = float(radius_m)
         self.z0_m = float(z0_m)
         self.apexes = tuple((float(dz), float(w)) for dz, w in apexes)
         self.cpd = cpd                       # None: one V* everywhere, the closed forms of milestone 1
         self._grids: dict | None = None
+        # point charges on the sample (:mod:`stmsim.physics.charges`); none: every number is the one of
+        # phase 1, bit for bit. They need positions, so a contact-potential map (apex_xy) is required
+        self.charges = tuple(charges)
+        if self.charges and cpd is None:
+            raise ValueError("point charges need a contact-potential map (IslandCpd) for their positions")
+        #: the V-independent image force is summed over the charges within this lateral distance of the tip's axis
+        #: only (it falls off within a few nm); None = all of them. The linear term always takes every charge
+        #: inside a kernel
+        self.image_range_m = image_range_m
+        self._q = None
 
     def c_prime(self, d):
         """(C'_apex sphere, C'_cone, C'_body sphere) at gap-plus-offset ``d`` (arrays). The body
@@ -297,8 +309,63 @@ class ElectrostaticModel:
         v_cone = c.vstar_bare_v - c.dphi_v * c.coverage          # a wide average: the site's coverage
         curv_b, da_b, vs_b = self._grids["body"]
         body = self._quad(db, curv_b, da_b, np.zeros_like(da_b), vs_b)
+        if self.charges:
+            tip, body = self._with_charges(D, db, tip, body)
         out = [tuple(tip), (cone0, cone0 * v_cone, cone0 * v_cone * v_cone), body]
         return [tuple(a.reshape(shape) for a in part) for part in out]
+
+    def _with_charges(self, D, db, tip, body):
+        """Add the linear term of the point charges to M1 and M2 of the apex spheres and of the body (the cone
+        is left out, see :mod:`stmsim.physics.charges`). ``D`` is the distance of the apex to the metal plane,
+        ``db`` the body's. M0 is untouched: a charge adds no capacitance."""
+        c, p = self.cpd, self.p
+        tip = list(tip)
+        body = list(body)
+        if self._q is None:                                   # the charges as arrays, and the potential under each
+            qx = np.array([q.x for q in self.charges], float)
+            qy = np.array([q.y for q in self.charges], float)
+            chi = np.asarray(c.chi_fn(qx, qy), float)
+            self._q = (qx, qy, np.array([q.p_eff for q in self.charges], float), chi, c.vstar_bare_v - c.dphi_v * chi)
+        qx, qy, pe, chi, v_loc = self._q
+        rho_c_tip = self.radius_m * math.cos(p.cone_half_angle_rad)
+        rho_c_body = p.body_radius_m * math.cos(p.cone_half_angle_rad)
+        for (dz, w), (ax, ay) in zip(self.apexes, c.apex_xy):
+            rho = np.hypot(qx - ax, qy - ay)
+            sel = rho <= rho_c_tip
+            if sel.any():
+                g = np.maximum(D[:, None] - dz + (rho[sel] ** 2 / (2.0 * self.radius_m))[None, :]
+                               - c.film_gap_m * chi[sel][None, :], 0.05e-9)
+                term = pe[sel][None, :] / (g * g)             # linear_term(p_eff, g) for every charge and gap
+                tip[1] = tip[1] + w * term.sum(axis=1)
+                tip[2] = tip[2] + w * (2.0 * v_loc[sel][None, :] * term).sum(axis=1)
+        ax, ay = c.apex_xy[0]
+        rho = np.hypot(qx - ax, qy - ay)
+        sel = rho <= rho_c_body
+        if sel.any():
+            g = db[:, None] + (rho[sel] ** 2 / (2.0 * p.body_radius_m))[None, :]
+            term = pe[sel][None, :] / (g * g)
+            body[1] = body[1] + term.sum(axis=1)
+            body[2] = body[2] + (2.0 * v_loc[sel][None, :] * term).sum(axis=1)
+        return tip, tuple(body)
+
+    def image_force(self, z):
+        """The V-independent force (N, negative = attractive) of the charges' induced images on the tip at closest
+        approach ``z``: the sum over the charges of :func:`stmsim.physics.charges.image_force` for the leading
+        apex's sphere. The distance of the apex to the metal plane is z + z0 plus the film's apparent height."""
+        z = np.asarray(z, float)
+        D = (z + self.z0_m + self.cpd.shift_m).ravel()
+        ax, ay = self.cpd.apex_xy[0]
+        out = np.zeros_like(D)
+        for q in self.charges:
+            rho = math.hypot(q.x - ax, q.y - ay)
+            if self.image_range_m is not None and rho > self.image_range_m:
+                continue
+            # a tip pushed (almost) into contact would put the charge inside its sphere, where the image series is not
+            # defined: the force is held at its value at the lowest height at which the charge is still 0.1 % outside
+            r_sph = self.radius_m * 1.001
+            d_min = q.h + math.sqrt(max(r_sph * r_sph - rho * rho, 0.0)) - self.radius_m if rho < r_sph else -1.0
+            out = out + image_force(q.q_eff, q.h, np.maximum(D, d_min), self.radius_m, rho)
+        return out.reshape(z.shape)
 
     def moments(self, d, vstar: VStar | Sequence[VStar] = None):
         """(M0, M1, M2). ``vstar`` is one V* for every piece, or one entry per piece
@@ -321,7 +388,10 @@ class ElectrostaticModel:
     def force(self, z, bias_v: float, vstar: VStar | Sequence[VStar]):
         """F_el (N) at closest approach ``z``: ½ (M0 V² − 2 M1 V + M2)."""
         m0, m1, m2 = self.moments(np.asarray(z, float) + self.z0_m, vstar)
-        return 0.5 * (m0 * bias_v * bias_v - 2.0 * m1 * bias_v + m2)
+        f = 0.5 * (m0 * bias_v * bias_v - 2.0 * m1 * bias_v + m2)
+        if self.charges:
+            f = f + self.image_force(z)
+        return f
 
     def moment_force(self, which: int, vstar: VStar | Sequence[VStar]) -> Callable:
         """The force ½·M_which(z) as a function of z, so that the (linear) Δf integral can be taken
@@ -394,6 +464,10 @@ def expected_kelvin(model: ElectrostaticModel, vstar, base_force, z_close, ampli
     z = np.atleast_1d(np.asarray(z_close, float))
     par = df_parabola(model, vstar, z, amplitude_m, f0_hz, k_n_per_m)
     d0, d1, d2 = (float(par[k][0]) for k in ("d0", "d1", "d2"))
+    if model.charges:
+        # the V-independent force of the charges' images belongs with the base force
+        inner = base_force
+        base_force = (lambda zz: model.image_force(zz)) if inner is None else (lambda zz: inner(zz) + model.image_force(zz))
     base = float(delta_f(base_force, z, amplitude_m, f0_hz, k_n_per_m)[0]) if base_force is not None else 0.0
     return d1 / d0, base + d2 - d1 * d1 / d0, d0
 
