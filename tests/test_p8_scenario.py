@@ -1,4 +1,4 @@
-"""The P8 scenario: in the benchmark's own folder (it was a development scenario under ``scenarios/dev/`` until P2-M3), the
+"""The P8 scenario: in the benchmark's own folder (it was a development scenario under ``scenarios/dev/`` until 2026-12-02), the
 only scenario with the electrostatics switch on, with the hidden values it had as a development scenario."""
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def test_the_scenario_loads_from_the_benchmark_folder_and_builds_a_world_with_th
 
 def test_the_hidden_values_are_the_ones_the_development_scenario_drew(tmp_path):
     """Promotion changed no hidden stream (same id, same schema): the values recorded when it was still under dev/. The tip
-    protrusion's range was then re-fitted in the height frame of the original (P2-M3: [7.0, 12.0] -> [7.371, 10.999] nm), so its
+    protrusion's range was then re-fitted in the height frame of the original (2026-12-02: [7.0, 12.0] -> [7.371, 10.999] nm), so its
     values are the new range's (they were 8.2718, 7.4350, 7.1879, 7.8582 nm); every other draw is bit for bit what it was."""
     sc = Scenario.load(SCENARIO_DIR / f"{NAME}.yaml")
     want = {0: (8.34383434167253, -0.1667166425963693, 47.74476309254814, "dirty"),

@@ -1092,7 +1092,7 @@ class World:
             self.rng_sts_bwd = np.random.default_rng([seed, STS_BWD_STREAM])
             self.tip.wf_offset_ev = float(params.tip_wf_offset_ev)
             self.tip.wf_rng = self.rng_tip_wf
-            self.tip.static_subthreshold_pulse = True      # design page 21.1
+            self.tip.static_subthreshold_pulse = True      # the original's switching pulse did not move the tip
             self.tip.wf_jumps = {"range_ev": tuple(params.tip_wf_range_ev),
                                  "local_max_ev": float(params.wf_local_max_ev),
                                  "pickup_vstar_shift_v": dict(params.pickup_vstar_shift_v)}
@@ -1146,7 +1146,7 @@ class World:
         return ElectrostaticModel(self.kpfm, self.tip.radius_m, self.force.z0_m,
                                   [(a.dz, a.w) for a in self.tip.apexes], cpd=cpd)
 
-    #: the image force of a charge further than this from the tip's axis is dropped (P2-M1: it falls off within ~nm)
+    #: the image force of a charge further than this from the tip's axis is dropped (it falls off within ~nm)
     IMAGE_RANGE_M = 8.0e-9
 
     def atom_lift_here(self) -> float:
@@ -1168,7 +1168,7 @@ class World:
 
     def film_height_here(self) -> float:
         """The apparent surface under the tip with no Au atom on it (m), the tip's apexes weighted as in
-        :meth:`surface_height_here`: the film reference of the judge's height (design page 21.2)."""
+        :meth:`surface_height_here`: the film reference of the judge's height."""
         return self.surface_height_here() - self.atom_lift_in_height_here()
 
     def _au_force_term(self, sx: float, sy: float):
@@ -2013,7 +2013,7 @@ class World:
 
     def dz_ref_A(self, gap_film_m: float) -> float:
         """Delta z in the rule card's reference (A, measured to the centre of the oscillation, as the original's Delta z is
-        -- 2c's correction of 2026-12-02): 5.0 A plus how far the tip's centre is above the height the not-oscillating
+        -- corrected 2026-12-02): 5.0 A plus how far the tip's centre is above the height the not-oscillating
         2 pA / 50 mV set point holds it at over bare NaCl. ``gap_film_m`` is the tip's distance to the apparent
         surface without the atom at the present bias; the apparent surface of the film moves with the bias, which is
         brought back to the reference bias here so that the physical height is what is compared."""

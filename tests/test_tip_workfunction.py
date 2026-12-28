@@ -94,7 +94,7 @@ def test_an_unlisted_species_shifts_nothing():
     assert t.wf_offset_ev == 0.1
 
 
-# ── design page 21.1: a pulse below the reshaping threshold leaves the tip alone where the flag is set ──
+# ── a pulse below the reshaping threshold leaves the tip alone where the flag is set ──
 def _state(t: Tip):
     return (t.length_m, t.radius_m, [tuple(a) if hasattr(a, "__iter__") else a for a in t.apexes], t.wf_offset_ev,
             t.rng.bit_generator.state, t.wf_rng.bit_generator.state if t.wf_rng is not None else None)

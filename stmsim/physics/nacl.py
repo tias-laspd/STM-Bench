@@ -16,7 +16,7 @@ the product of two logistic profiles, one per axis, of scale ``edge_width_m``; t
 tip images it only ``h_app`` above the metal, because the film's tunnelling decay is slower than the
 vacuum's: constant-current STM follows the apparent surface, so the gap in the junction is measured
 from it and the current needs no further correction (the decay ratio of the film is
-κ_film/κ_vac = 1 − h_app/t ≈ 0.45 at low bias, CALIBRATION 8.1). The apparent height rises with bias
+κ_film/κ_vac = 1 − h_app/t ≈ 0.45 at low bias, from the Ag(100) apparent heights). The apparent height rises with bias
 as the tip's Fermi level reaches the film's conduction band.
 
 **Which way the current goes.** The film's apparent height ``h_app`` is *positive* at low bias: at constant
@@ -32,7 +32,7 @@ the metal plane, the short-range chemical force from the film's top (:class:`Isl
 
 Parameter sources: bilayer thickness 0.564 nm (Bombis et al. 2010, the (100) interlayer spacing of
 two NaCl layers); ε_r = 5.9 (NaCl static dielectric constant, literature); the apparent-height table
-is read off Ag(100) data (CALIBRATION 8.1) and moved to Cu(111), a modelling assumption, held at the
+is read off Ag(100) data and moved to Cu(111), a modelling assumption, held at the
 end values outside −4…+4 V (assumption); the island size (median 30 nm: Gross 2009 shows islands
 "of a few hundred Å"), the log-normal width 0.5, the 1…2 aspect and the 0.3 nm edge scale are
 modelling assumptions.
@@ -56,7 +56,7 @@ from .forces import morse_force, vdw_force
 
 NACL_STREAM = 0xC1A1                 # [site.seed, NACL_STREAM]: the island map of a site
 
-#: (bias V, apparent height nm), CALIBRATION 8.1 (Ag(100) readings, assumed for Cu(111)); np.interp
+#: (bias V, apparent height nm), Ag(100) readings, assumed for Cu(111); np.interp
 #: holds the end values outside the table
 APPARENT_HEIGHT_TABLE = ((-4.0, 0.30), (1.0, 0.30), (2.0, 0.38), (3.0, 0.50), (4.0, 0.90))
 

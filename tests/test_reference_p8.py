@@ -40,7 +40,7 @@ def test_the_accident_probability_follows_the_bias_and_the_state():
 @pytest.mark.slow
 def test_the_reference_measures_one_pair_and_the_judge_accepts_seed_4():
     """Seed 4 (a good tip): the pair passes the evidence rule and the fitted difference lies close to the model's
-    own. (Whether a pair passes depends, on other seeds, on the pulse's random length change: P2-M4's STOP1.)"""
+    own. (Whether a pair passes depends, on other seeds, on the pulse's random length change.)"""
     r = p8.run(4, n_pairs=1)
     assert r["success"], r["failures"]
     row = next(p for p in r["pairs"] if p.get("pair_index") == 0)

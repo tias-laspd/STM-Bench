@@ -11,7 +11,7 @@ along the island's long axis and centred on the island's centre (the Au atom sit
 Only an island whose inscribed radius is at least ``min_edge + 2 nm`` can hold one, and an atom keeps
 ``min_edge`` (10 nm) from every island edge: at 10 nm the gradient of the contact potential from the
 edge, ~4 mV/nm in the model, times the 0.1 nm pair tolerance is 0.4 mV, far below the 1 mV pair
-scatter (P8 design page, section 1). Two atoms are at least ``min_sep`` (4 nm) apart so that one's charge
+scatter (a modelling assumption of the layout). Two atoms are at least ``min_sep`` (4 nm) apart so that one's charge
 stays out of the other's kernel. With overlapping islands the distance to the edge is measured against
 the single rectangle that holds the atom (conservative: the edge of the union is never nearer than that). Numbers of atoms: ``density`` per 100 nm² of the placeable area,
 a Poisson count per island; the initial charge state is Au⁻ with probability ``frac_minus``. Density and
@@ -19,11 +19,10 @@ fraction are scenario constants (modelling assumptions).
 
 **Apparent height** (:class:`ShapeParams`, :func:`atom_profile`). In a constant-current image at −50 mV and 2 pA an
 Au⁰ is a Gaussian bump, 2.16 Å high with a FWHM of 8.9 Å, and an Au⁻ a lower, narrower one (1.42 Å, 6.1 Å) with a
-ring of depression around it, a "Mexican hat" (Gross et al. 2009, Fig. 1; the numbers are read off the figure,
-CALIBRATION 10.5, 10.7): the ring's lowest point is 0.55 nm from the centre, ≈0.45 Å below the background. The model's
+ring of depression around it, a "Mexican hat" (Gross et al. 2009, Fig. 1; the numbers are read off the figure): the ring's lowest point is 0.55 nm from the centre, ≈0.45 Å below the background. The model's
 Au⁻ is a Gaussian core minus a Gaussian ring. The five Au⁻ numbers (core 1.4345 Å high, σ 3.276 Å; ring 0.7865 Å deep,
 at 0.5239 nm, σ 0.1432 nm) are a least-squares fit to the full digitised vector profile of Fig. 1B (718 points, both sides
-folded, rms 0.106 Å; briefs/kpfm/p8/p2m2/fig1B_profile_fit.py, 2c's extraction): the profile is 1.43 Å high, 5.97 Å wide at
+folded, rms 0.106 Å; digitised from the figure by hand, 2026-11/12): the profile is 1.43 Å high, 5.97 Å wide at
 half maximum and has its minimum of −0.43 Å at 0.57 nm, i.e. it reproduces the three read-off numbers (1.42 Å, 6.1 Å,
 −0.45 Å at 0.55 nm) without the very narrow ring (σ 0.057 nm) that a fit to those three alone forced. The Au⁰ Gaussian
 stays at the figure's own extremum and FWHM (2.16 Å, 8.9 Å): a least-squares Gaussian to the whole profile gives 2.31 Å and
@@ -41,7 +40,7 @@ Y⁻(V) = Y₀·exp((|V| − 1 V)/λ_d). The current that matters is the part th
 1 − exp(−2κ h_atom), h_atom the atom's apparent height under the tip. The rate is integrated piecewise over the segments
 of an action (the points of a sweep, a pulse, a wait): one exponential random number per switch, the event at the segment
 where the accumulated hazard crosses it. (Y_a, λ_c) and (Y₀, λ_d) are in the scenario; how they were calibrated is in the
-scenario's comments (P2-M2 report).
+scenario's comments.
 
 **Traps** (:class:`TrapParams`; every number is a modelling assumption, only the qualitative statements of the papers
 anchor them). Gross et al. 2009 (p. 1429): closer than the 4.8 Å of Fig. 2, charge switches and lateral hops of the atom
@@ -56,10 +55,10 @@ f(ρ) = (ρ/σ)² exp(1 − (ρ/σ)²) (zero straight under the tip, where the f
 a hop along the tip's lateral motion (away from the tip when it stands still). A hop is one lattice step (0.399 nm) along
 the nearest of the island's four lattice directions; it is refused when it would leave the island or land on another atom.
 
-**Charge** (:class:`ChargeParams`): the screened point charge of P2-M1's registered model: a dipole
+**Charge** (:class:`ChargeParams`): the screened point charge of the registered model: a dipole
 p = q_eff·h_e at the geometric height z_c above the metal. The values in the P8 scenario are the ones of the
-re-calibration of section 17.10 of the phase-2 design page (p from Fig. 3's +29 mV, q_eff from its
-Δ(Δf*) = −0.142 Hz), made after the validation of section 17.8.
+re-calibration of the charge split (p from Fig. 3's +29 mV, q_eff from its
+Δ(Δf*) = −0.142 Hz), made after the first split was checked against the ratios of Figs. 3 and 4B.
 """
 from __future__ import annotations
 
@@ -85,7 +84,7 @@ def _only_known(cfg: dict, keys: tuple[str, ...], where: str) -> None:
 @dataclass(frozen=True)
 class ChargeParams:
     """The charge of an Au⁻: effective charge (units of e, negative), electrical height of the dipole and
-    geometric height above the metal. Defaults: the split of section 17.10 refitted in the height frame of the original (P2-M3,
+    geometric height above the metal. Defaults: the split refitted in the height frame of the original (2026-12-02,
     p = −e × 0.03996 nm from Fig. 3's +29 mV, q_eff from Fig. 3's ΔΔf* = −0.142 Hz, both with the refitted blunt tip, h_p 7.371 nm;
     z_c = t + 0.28 nm from Repp's DFT geometry). Before the refit: −0.2300 e, 0.2016 nm, p = −e × 0.0464 nm."""
     q_eff_e: float = -0.19950
@@ -121,7 +120,7 @@ class ChargeParams:
 
 @dataclass(frozen=True)
 class AtomLayoutParams:
-    density_per_100nm2: float = 0.5       # modelling assumption (phase-2 design page, section 1)
+    density_per_100nm2: float = 0.5       # modelling assumption
     frac_minus: float = 0.5               # modelling assumption
     lattice_nm: float = 0.399             # NaCl(100) Cl-Cl distance (Bombis et al. 2010)
     min_edge_nm: float = 10.0             # see the module docstring
@@ -196,7 +195,7 @@ class SwitchParams:
     # Y⁻ at -v_discharge_v. Anchor: 0.5 /s at -1 V, 5.8 A over an Au⁻, loop open (Gross 2009: "a few seconds"), with the world model's
     # own current (seed 0, 50 mV / 2 pA set point). 2026-12-23, after the v3 merge (one current per junction, World.spectrum_current):
     # that current at the anchor fell from 132.1 pA to 62.9 pA, so y0 went from 6.42e-10 to 1.348e-9 (= 0.5 e / (I share), share 0.945;
-    # procedure of briefs/kpfm/p8/p2m2/switch_cal.py through spectrum_current). Other tips carry less current (seeds 1-4: 49.0 pA, 0.39 /s).
+    # computed through World.spectrum_current). Other tips carry less current (seeds 1-4: 49.0 pA, 0.39 /s).
     y0: float = 1.348e-9
     v_discharge_v: float = 1.0
     lam_d_v: float = 0.070            # modelling assumption (the largest value with < 0.05 % accidental discharge)
@@ -350,8 +349,8 @@ class AtomForceParams:
     the same for both charge states (so it touches neither the vertex of the Kelvin parabola nor the force difference
     that fixes the charge split). ``dz`` is the papers' convention (height above the film's top + 1.3 A).
     F_a, lam_a: least-squares fit of the model's own FM integral to Gross 2009 supplement Fig. S1A, Au0 minus NaCl, nine
-    points 4.8-7.0 A (2c's reading, +-0.02 Hz; V = -2 mV, A = 0.22 A, f0 = 23 kHz, k = 1800 N/m): rms 0.016 Hz,
-    chi2 5.66 for 9 points (briefs/kpfm/p8/p2m3/refit_chain.py step 4). The original's dz of those points is the oscillation's
+    points 4.8-7.0 A (read off the figure, +-0.02 Hz; V = -2 mV, A = 0.22 A, f0 = 23 kHz, k = 1800 N/m): rms 0.016 Hz,
+    chi2 5.66 for 9 points (2026-12-02 refit). The original's dz of those points is the oscillation's
     CENTRE relative to the 2 pA / 50 mV set point (our height = original - 0.456 A for the median tip), so the closest approach
     of the term's argument is original - 0.456 A - A. (The first fit, F_a 5.275e-8 N, took the original dz as the closest
     approach, a misreading; lam_a does not depend on it.) sigma_a: modelling assumption, Fig. 1D's Au0 FWHM 6.6 A at

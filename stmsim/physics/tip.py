@@ -115,7 +115,7 @@ class Tip:
     #: and never reaches the snapshot
     wf_rng: np.random.Generator | None = field(default=None, repr=False)
     #: a pulse below the reshaping threshold changes nothing about the tip: no Z jump drawn, no length change, no
-    #: random number (P8, design page 21.1: the original's switching pulse did not move the tip, so two parabolas
+    #: random number (P8: the original's switching pulse did not move the tip, so two parabolas
     #: around it can be at one height). Off, the sub-threshold pulse draws its Z jump and keeps 12 % of it as before,
     #: so every other scenario's tip history is unchanged. The world sets it with the electrostatic model.
     static_subthreshold_pulse: bool = False
@@ -400,7 +400,7 @@ class Tip:
         self.events.append(TipEvent(sim_s, kind, detail, self.snapshot()))
 
     # ── work function (``electrostatics``) ────────────────────────────────────
-    # ASSUMED, not measured (docs: FEASIBILITY §2.3): different tips differ by "a few hundred mV"
+    # ASSUMED, not measured (a modelling assumption): different tips differ by "a few hundred mV"
     # in contact potential. Gross et al. 2014 (Fig. 2 caption; NaCl(2 ML)/Cu(111)) chose imaging
     # biases of 0, +200, -200 and 0 mV for Cu, Au, Cl and Xe terminated tips, roughly to compensate
     # the local contact potential difference of each. So a tip that is replaced as a whole gets a fresh offset from the scenario's

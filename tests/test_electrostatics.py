@@ -119,7 +119,7 @@ def test_delta_f_through_the_law_is_the_parabola_the_coefficients_describe():
 
 
 def test_magnitude_of_the_curvature_for_an_r_2nm_tip_at_0p3nm_closest_approach():
-    """FEASIBILITY 2.1: R = 2 nm, d = 0.6 nm, f0 = 30 kHz, k = 1800 N/m, sphere alone, untruncated:
+    """R = 2 nm (a sphere-over-plane estimate), d = 0.6 nm, f0 = 30 kHz, k = 1800 N/m, sphere alone, untruncated:
     -f0/(4k) * 2 pi eps0 R / d^2 = -1.29 Hz/V^2 (the table's 1.3). The truncated sphere is 15 % lower
     and the cone and the body make up the difference in the full model: with the body 5 nm behind the
     apex (R_b 150 nm) it adds about as much curvature again, -2.2 Hz/V^2 in all, the order of the

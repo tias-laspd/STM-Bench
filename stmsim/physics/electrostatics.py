@@ -17,9 +17,9 @@ Three capacitive pieces ``j`` carry the force (all C' < 0, i.e. attractive):
 * the **cone** behind it (Hudlet et al., Eur. Phys. J. B 2, 5 (1998)), standing on the body;
 * the **body**: a mesoscopic sphere of radius ``body_radius_m`` set back by ``tip_protrusion_m``
   (the tip's sharpness, h_p) behind the apex, so its gap is d + h_p. It replaces the constant-
-  curvature background of milestone 1 (gross2009 note 29, CALIBRATION 4.2: the sharper the tip,
+  curvature background of milestone 1 (read off Gross 2009: the sharper the tip,
   the smaller the background and the larger the shift a charge causes; Fig. 4B needs a strong
-  mesoscopic average, CALIBRATION 3.3). The same h_p sets the body's van der Waals force
+  mesoscopic average). The same h_p sets the body's van der Waals force
   (:class:`BodyVdwLaw`), so one parameter fixes both backgrounds.
 
 The force is written through the moments of C'_j(d) and V*_j so that a later milestone can give each
@@ -37,7 +37,7 @@ forces M0/2, M1/2 and M2/2
 (The coefficient convention: D1 is the Δf of the force **M1/2**, so the linear term is −2·D1·V and the
 vertex reads D1/D0. With one V* for every piece, D1 = V*·D0 and the vertex is V* exactly.)
 
-The sphere, cone and body constants are modelling assumptions (FEASIBILITY §2.1); h_p is a hidden
+The sphere, cone and body constants are modelling assumptions; h_p is a hidden
 draw, calibrated against the curvature and the Fig. 4B differences of Gross et al., Science 324,
 1428 (2009).
 
@@ -239,7 +239,7 @@ class ElectrostaticModel:
         if self.charges and cpd is None:
             raise ValueError("point charges need a contact-potential map (IslandCpd) for their positions")
         #: the V-independent image force is summed over the charges within this lateral distance of the tip's axis
-        #: only (it falls off within a few nm, P2-M1); None = all of them. The linear term always takes every charge
+        #: only (it falls off within a few nm); None = all of them. The linear term always takes every charge
         #: inside a kernel
         self.image_range_m = image_range_m
         self._q = None
