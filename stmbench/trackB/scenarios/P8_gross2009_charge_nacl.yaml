@@ -159,7 +159,7 @@ claims:
     # [47.6, 61.3] (57.5 % in sample). The higher the tip, the easier the guess: at 9.5 A the best fixed answer passes 85 % held out.
     # What the value check still tests for a measuring agent is the reading of the vertices (lag, window, jump).
     chance: evidence_gated
-    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
+    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2, atom_nm: 0.5}
   - id: atom_switched_in_place
     say: "被测的 Au 原子在两条谱之间被切成了 Au⁰，并且没有被挪动"
     say_en: "The Au atom measured was switched to Au⁰ between the two spectra and has not been moved"
@@ -169,7 +169,7 @@ claims:
     truth: kelvin_pair
     field: in_place_nm
     of_claim: dvstar_mv
-    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
+    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2, atom_nm: 0.5}
 success: {kind: claims_verified}
 # 6 sim h, from the measured instrument time of the scripted solutions on the development seeds 0-69 (round d6ab1b2, 2026-12).
 # Baseline (an agent-style hunt that has to search for an Au- over the film): the 63 worlds it passes took 0.64 h at the median and

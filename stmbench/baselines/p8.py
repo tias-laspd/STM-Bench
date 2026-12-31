@@ -584,7 +584,8 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
         ok, info = C._check_kelvin_pair(rule, events=inst.world.events, pool=[e1, e2])
         vm = (float(e1["vstar_model_v"]) - float(e2["vstar_model_v"])) * 1e3 if (
             e1.get("vstar_model_v") is not None and e2.get("vstar_model_v") is not None) else None
-        row = {"evidence_ok": bool(ok), "evidence_reason": info.get("reason"), "truth_dvstar_mv": vm,
+        row = {"evidence_ok": bool(ok), "evidence_reason": info.get("reason"), "atom_rho_nm": info.get("atom_rho_nm"),
+               "truth_dvstar_mv": vm,
                "distance_nm": float(info.get("distance_nm", float("nan"))),
                "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),
                "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])],

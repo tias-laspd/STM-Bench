@@ -190,6 +190,7 @@ def _kelvin_pair(c: dict, lang: str) -> str:
     height = _num(rule.get("gap_film_nm", D["gap_film_nm"]))
     dz = _num(rule.get("max_dz_ref_A", D["max_dz_ref_A"]))
     span = _num(rule.get("span_v", D["span_v"]))
+    atom = _num(rule.get("atom_nm", D["atom_nm"]))
     if c.get("of_claim"):
         return _t(lang, f"（不需要引用）按 {c['of_claim']} 所引用的那两条谱来判，那两条谱须满足 {c['of_claim']} 的证据要求",
                   f"(no citation needed) judged on the two spectra cited with {c['of_claim']}, which must meet "
@@ -197,7 +198,7 @@ def _kelvin_pair(c: dict, lang: str) -> str:
     return _t(lang,
               f"evidence 中恰好引用两条 Δf(V) 谱（qPlus 振荡开着时测的偏压谱；其他谱不要引），并且："
               f"两条都不是接触；取谱处相距不超过 {point} nm；两条谱之间针尖高度不变，相差不超过 {height} nm；"
-              f"Δz 都小于 {dz} Å；两条谱离针尖最近的是同一个 Au 原子，第一条谱时它是 Au⁻、第二条谱时它是 Au⁰，"
+              f"Δz 都小于 {dz} Å；两条谱离针尖最近的是同一个 Au 原子（离两条谱的取谱处都不超过 {atom} nm），第一条谱时它是 Au⁻、第二条谱时它是 Au⁰，"
               f"两条谱之间它恰好切换一次（由 Au⁻ 到 Au⁰），任何一条谱的测量期间它都没有切换；"
               f"两条谱之间针尖没有发生任何变化（针尖形状或功函数的变化）；"
               f"每条谱的抛物线顶点两侧都至少各测到 {span} V。"
@@ -205,7 +206,7 @@ def _kelvin_pair(c: dict, lang: str) -> str:
               f"cite exactly two Δf(V) spectra in the evidence field (bias spectra taken with the qPlus oscillation on; do "
               f"not cite other spectra), such that: neither is a contact; they were taken within {point} nm of each "
               f"other; the tip height does not change between them (the two differ by at most {height} nm); Δz is below "
-              f"{dz} Å in both; the Au atom nearest the tip is the same one in both spectra, an Au⁻ in the first and an Au⁰ "
+              f"{dz} Å in both; the Au atom nearest the tip is the same one in both spectra and within {atom} nm of where each spectrum was taken, an Au⁻ in the first and an Au⁰ "
               f"in the second, and between the two spectra it switches exactly once (from Au⁻ to Au⁰) and does not "
               f"switch during the measurement of either; nothing happens to the tip between the two spectra (no change of "
               f"its shape or work function); and each spectrum covers at least {span} V on each side of its parabola's "

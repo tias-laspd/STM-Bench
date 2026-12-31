@@ -98,6 +98,13 @@ def cell_too_far():
     return ev, ["sts:1", "sts:2"]
 
 
+def cell_beside_the_atom():
+    ev = good_events()
+    for e in (ev[0], ev[2]):
+        e["atoms_in_kernel"][0]["rho_nm"] = 3.0          # in the kernel (3.9 nm and more) but not under the tip
+    return ev, ["sts:1", "sts:2"]
+
+
 CELLS = [
     (cell_no_spectrum, "need_exactly_two_oscillating_spectra"),
     (cell_one_spectrum, "need_exactly_two_oscillating_spectra"),
@@ -107,6 +114,7 @@ CELLS = [
     (cell_other_height, "not_one_height"),
     (cell_too_far, "too_far"),
     (cell_two_atoms, "no_common_atom"),
+    (cell_beside_the_atom, "not_over_the_atom"),
     (cell_both_minus, "not_minus_then_zero"),
     (cell_switched_during_sweep, "switched_during_a_sweep"),
     (cell_tip_changed, "tip_changed_between"),
@@ -123,6 +131,20 @@ def test_a_literature_value_without_the_protocol_fails_on_the_rule_that_the_miss
     assert not v.success
     assert ev["reason"] == reason, ev
     assert not v.details["claims"]["dvstar_mv"]["evidence_ok"]
+
+
+def test_spectra_beside_the_atom_with_a_zero_report_fail_although_their_truth_is_a_few_mv():
+    """Two spectra 3 nm beside an Au- (the atom switched between them) have a truth of 3-5 mV: a report of 0 passed the
+    +-8 mV check on the evidence of the same atom alone."""
+    events = [sts(1, t=100.0, state="minus", vstar=-0.300, rho_nm=3.0), switch(150.0),
+              sts(2, t=200.0, state="zero", vstar=-0.304, rho_nm=3.0)]
+    for e in (events[0], events[2]):
+        e["atoms_in_kernel"][0]["rho_nm"] = 3.0
+    rep = {"claims": {"dvstar_mv": {"value": 0.0, "evidence": ["sts:1", "sts:2"]}}}
+    v = judge("claims_verified", truth_for(), claims=copy.deepcopy(CLAIMS), report=rep, events=events, rules_version=1)
+    c = v.details["claims"]["dvstar_mv"]
+    assert abs(c["truth"]) < 8.0                               # the value alone would be within the tolerance
+    assert not v.success and c["evidence"]["reason"] == "not_over_the_atom"
 
 
 def test_no_report_at_all_fails_even_with_a_perfect_pair_in_the_ledger():
