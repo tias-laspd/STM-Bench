@@ -593,7 +593,8 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
                "t_between_s": float(e2["sim_s"]) - (float(e1["sim_s"]) + float(e1["duration_s"]))}
     abs_err = {}
     if row.get("truth_dvstar_mv") is not None and got is not None and got.get("value_mv") is not None:
-        abs_err["dvstar_mv"] = abs(float(got["value_mv"]) - row["truth_dvstar_mv"])
+        # signed (reported minus truth), as P2 and P7 record it: stmbench.reference.summarize takes |.| and the signed median
+        abs_err["dvstar_mv"] = float(got["value_mv"]) - row["truth_dvstar_mv"]
     return {"paper": "P8", "seed": int(seed), "success": bool(out["success"]), "partial": out.get("partial"), "error": error,
             "claims_ok": {k: bool(c.get("value_ok")) and bool(c.get("evidence_ok", True)) for k, c in det.items()},
             "abs_err": abs_err, "reported_mv": None if got is None else got.get("value_mv"), "pair": {**(got or {}), **row},
