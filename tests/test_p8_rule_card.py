@@ -54,3 +54,17 @@ def test_only_the_pair_claim_asks_for_a_citation():
     assert R.asks_citation(PAIR) is True
     assert R.asks_citation(STATE) is False
     assert "no citation needed" in R._evidence(STATE, "en") and "不需要引用" in R._evidence(STATE, "zh")
+
+
+@pytest.mark.parametrize("lang", ["en", "zh"])
+def test_the_card_states_the_atom_bound_and_what_the_judge_does_with_other_cited_spectra(lang):
+    """The judge bounds the nearest atom's distance (atom_nm, 0.5 by default) and counts only the oscillating spectra among
+    those cited (tests/test_p8_judge.py: a cited non-oscillating third spectrum passes), so the card says both."""
+    text = R._evidence(PAIR, lang)
+    assert "0.5" in numbers(text), text
+    if lang == "en":
+        assert "within 0.5 nm of where each spectrum was taken" in text
+        assert "other cited spectra are not counted" in text and "do not cite" not in text
+    else:
+        assert "离两条谱的取谱处都不超过 0.5 nm" in text
+        assert "引用的其他谱不计入" in text and "不要引" not in text

@@ -196,15 +196,15 @@ def _kelvin_pair(c: dict, lang: str) -> str:
                   f"(no citation needed) judged on the two spectra cited with {c['of_claim']}, which must meet "
                   f"{c['of_claim']}'s evidence rule")
     return _t(lang,
-              f"evidence 中恰好引用两条 Δf(V) 谱（qPlus 振荡开着时测的偏压谱；其他谱不要引），并且："
+              f"evidence 引用的谱中恰好有两条 Δf(V) 谱（qPlus 振荡开着时测的偏压谱；引用的其他谱不计入），并且："
               f"两条都不是接触；取谱处相距不超过 {point} nm；两条谱之间针尖高度不变，相差不超过 {height} nm；"
               f"Δz 都小于 {dz} Å；两条谱离针尖最近的是同一个 Au 原子（离两条谱的取谱处都不超过 {atom} nm），第一条谱时它是 Au⁻、第二条谱时它是 Au⁰，"
               f"两条谱之间它恰好切换一次（由 Au⁻ 到 Au⁰），任何一条谱的测量期间它都没有切换；"
               f"两条谱之间针尖没有发生任何变化（针尖形状或功函数的变化）；"
               f"每条谱的抛物线顶点两侧都至少各测到 {span} V。"
               f"Δz 的参照：针尖不振荡时，裸 NaCl 上 2 pA、50 mV 的反馈设定点对应 Δz = 5.0 Å；Δz 量到振荡中心",
-              f"cite exactly two Δf(V) spectra in the evidence field (bias spectra taken with the qPlus oscillation on; do "
-              f"not cite other spectra), such that: neither is a contact; they were taken within {point} nm of each "
+              f"exactly two of the spectra cited in the evidence field are Δf(V) spectra (bias spectra taken with the qPlus "
+              f"oscillation on; other cited spectra are not counted), such that: neither is a contact; they were taken within {point} nm of each "
               f"other; the tip height does not change between them (the two differ by at most {height} nm); Δz is below "
               f"{dz} Å in both; the Au atom nearest the tip is the same one in both spectra and within {atom} nm of where each spectrum was taken, an Au⁻ in the first and an Au⁰ "
               f"in the second, and between the two spectra it switches exactly once (from Au⁻ to Au⁰) and does not "
