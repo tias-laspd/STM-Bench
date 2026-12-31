@@ -2652,3 +2652,15 @@ def test_the_manual_says_what_the_flatten_modes_do_in_the_windows_language(open_
     text = shots.widget(open_window(lang), "manual.text").toPlainText()
     mine, other = (FLATTEN_NOTE[0], FLATTEN_NOTE[1]) if lang == "en" else (FLATTEN_NOTE[1], FLATTEN_NOTE[0])
     assert mine in text and other not in text
+
+
+def test_the_viewer_offers_each_retrace_channel_as_a_curve_of_its_own():
+    from stmbench.gui import center
+    v = np.linspace(-0.5, 0.5, 16)
+    spec = {"name": "sts0001.dat", "kind": "sts", "tip_nm": [0.0, 0.0], "t_s": 1.0, "v": v, "i": v, "didv": v ** 2, "df": v,
+            "amp": v, "i_bwd": v, "didv_bwd": v, "df_bwd": v}
+    xs, ys = center.axis_columns(spec)
+    assert {"i_bwd", "didv_bwd", "df_bwd"} <= set(ys) and center.default_axes(spec) == ("v", "didv")
+    assert center.column_label("df_bwd", "en") == "Δf retrace (Hz)" and center.column_label("df_bwd", "zh") == "Δf 回扫 retrace (Hz)"
+    forward = {k: spec[k] for k in ("name", "kind", "tip_nm", "t_s", "v", "i", "didv")}
+    assert center.axis_columns(forward) == (["v", "i", "didv"], ["v", "i", "didv"])

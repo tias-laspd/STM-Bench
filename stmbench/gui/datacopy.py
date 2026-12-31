@@ -30,7 +30,7 @@ FRAME_KEYS = ("source", "kind", "channel", "direction", "slow_axis", "unit", "ce
               "angle_deg", "line_time_s", "start_time_s", "start_time", "bias_v", "setpoint_pa", "values", "pixel_mapping",
               "rows", "columns")
 SPECTRUM_KEYS = ("source", "kind", "tip_x_nm", "tip_y_nm", "time_s", "time", "sweep", "v_start_v", "v_end_v", "sweep_nm",
-                 "bias_v", "setpoint_pa", "points")
+                 "bias_v", "setpoint_pa", "retrace", "points")
 TRACE_KEYS = ("source", "kind", "from_x_nm", "from_y_nm", "to_x_nm", "to_y_nm", "speed_nm_s", "bias_v", "setpoint_pa",
               "feedback", "time_s", "time", "points")
 HEADER_KEYS = frozenset(FRAME_KEYS) | frozenset(SPECTRUM_KEYS) | frozenset(TRACE_KEYS)
@@ -41,6 +41,7 @@ COLUMNS = {
     "v": ("V", 1.0, "V"), "i": ("I", 1e12, "pA"), "didv": ("dI/dV", 1e9, "nS"), "z_rel": ("z rel", 1e12, "pm"),
     "z_abs": ("z", 1e9, "nm"), "df": ("Δf", 1.0, "Hz"), "amp": ("amplitude", 1e12, "pm"),
     "dist": ("distance", 1e9, "nm"), "t": ("time", 1.0, "s"),
+    "i_bwd": ("I retrace", 1e12, "pA"), "didv_bwd": ("dI/dV retrace", 1e9, "nS"), "df_bwd": ("Δf retrace", 1.0, "Hz"),
 }
 #: a frame channel's unit in the window and the factor from its stored SI unit (z in m, current and lock-in X in A)
 FRAME_UNITS = {"z": ("pm", 1e12), "current": ("pA", 1e12), "didv": ("pA", 1e12)}
@@ -103,6 +104,9 @@ def spectrum_text(spec: dict, junction: dict | None = None) -> str:
             if field in j:
                 lines.append((key, _num(j[field])))
         allowed = SPECTRUM_KEYS
+    if kind != "move" and any(k.endswith("_bwd") for k in cols):
+        # the sweep back is stored in bias order, so that row k is the same bias in both directions
+        lines.append(("retrace", "columns marked retrace were taken sweeping back, on the same bias grid as V (row k is the same bias)"))
     lines += [("time_s", _num(spec["t_s"])), ("time", fmt.hms(spec["t_s"])), ("points", n)]
     names = ",".join(f"{COLUMNS[k][0]} ({COLUMNS[k][2]})" if COLUMNS[k][0] != COLUMNS[k][2] else COLUMNS[k][0] for k in cols)
     data = np.column_stack([np.asarray(spec[k], float) * COLUMNS[k][1] for k in cols]) if cols else np.zeros((0, 0))
