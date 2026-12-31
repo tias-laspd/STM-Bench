@@ -196,3 +196,95 @@ def test_the_sweeps_own_time_is_not_integrated_twice(tmp_path):
     assert calls == []                                               # the sweep integrated its atom point by point
     inst.act("wait", seconds=0.5)
     assert len(calls) == 1 and calls[0][2] == "wait"
+
+
+def _pulse_currents(w, loop_on: bool, z_hold: bool, v: float = -1.0):
+    """(i_zero, i_minus) that a pulse hands to the switching integral, with the loop on or off at one held Z."""
+    import stmsim.physics.atoms as atoms
+    seen = {}
+
+    def spy(rng, minus0, vs, i0, i1, s0, s1, dt, p):
+        seen["i"] = (np.array(i0, float), np.array(i1, float))
+        return np.array([minus0]), []
+
+    real = atoms.integrate_switching
+    atoms.integrate_switching = spy
+    try:
+        w.zctrl.on = loop_on
+        w.rng_au_trap = Fake(1e9)
+        w.bias_pulse(0.05, v, z_hold, 1)
+    finally:
+        atoms.integrate_switching = real
+    return seen["i"]
+
+
+def test_a_pulse_with_z_held_sees_the_current_at_the_held_height_whether_or_not_the_loop_was_on(tmp_path):
+    """bias_pulse draws the transient as a Z held during the pulse, but the atom saw the setpoint current when the loop
+    was on: at 10 pA the switching rate was 8.4 times lower than at the same height with the loop off."""
+    w = _world(tmp_path)
+    reg, k = _nearest(w, True)
+    _place(w, *reg.xy[k])
+    w.set_setpoint(10e-12)
+    off = _pulse_currents(w, False, True)
+    on_held = _pulse_currents(w, True, True)
+    np.testing.assert_allclose(on_held[0], off[0], rtol=1e-12, atol=0.0)
+    np.testing.assert_allclose(on_held[1], off[1], rtol=1e-12, atol=0.0)
+    assert not np.allclose(off[1], 10e-12, rtol=0.05, atol=0.0)                 # a junction at that height is not the setpoint
+    # the loop holds the current when Z is not held: unchanged
+    on_free = _pulse_currents(w, True, False)
+    assert on_free[0] == pytest.approx(10e-12) and on_free[1] == pytest.approx(10e-12)
+
+
+def test_a_loop_off_pass_gives_the_atom_the_currents_of_one_integral_per_sample(tmp_path):
+    """The old loop-off pass called _iv_point (one I(V) integral and one LDOS lookup) per sample and charge state, 250 s
+    for a 5 nm, 256 px constant-height scan over an atom. The vectorised pass must give the same currents, and draw
+    the same random numbers."""
+    from stmsim.physics.atoms import atom_profile
+    import stmsim.physics.atoms as atoms
+    w = _world(tmp_path)
+    reg, k = _nearest(w, True)
+    _place(w, *reg.xy[k])
+    w.zctrl.on = False
+    w.set_setpoint(10e-12)
+    seen = {}
+
+    def spy(rng, minus0, vs, i0, i1, s0, s1, dt, p):
+        seen["i"] = (np.array(i0, float), np.array(i1, float))
+        return np.array([minus0] * len(i0)), []
+
+    real = atoms.integrate_switching
+    atoms.integrate_switching = spy
+    rho = np.abs(np.linspace(-1.2e-9, 1.2e-9, 61))
+    try:
+        for v in (-1.0, 0.4, 1.0):
+            w.rng_au_trap = Fake(1e9)
+            w._au_pass(reg, k, rho, np.zeros(len(rho)), np.full(len(rho), 1e-3), v, "scan")
+            i_new = seen["i"]
+            # the oracle: the per-sample loop of the base
+            sh, i_ref = w.au.shape, abs(w.zctrl.setpoint_a)
+            base, z = w.film_height_here(), w.tip_height_m()
+            old = [np.array([abs(w._iv_point(v, max(z - (base + h), 0.02e-9))) for h in atom_profile(rho, s, sh, i_ref)])
+                   for s in (False, True)]
+            for new, ref in zip(i_new, old):
+                assert new.shape == ref.shape
+                assert np.array_equal(new, ref)                                  # the same arithmetic, so the same bits
+            assert w.rng_au_trap.n == 1                                    # still one trap draw per pass
+    finally:
+        atoms.integrate_switching = real
+
+
+def test_the_trap_distance_of_a_pulse_with_z_held_is_the_held_tips_own_height(tmp_path):
+    """With Z frozen the traps read the tip's own height, as with the loop off, not the loop-on setpoint gap plus the
+    atom's apparent height."""
+    w = _world(tmp_path)
+    reg, k = _nearest(w, True)
+    _place(w, *reg.xy[k])
+    w.set_setpoint(10e-12)
+    rho = np.array([0.0, 0.3e-9])
+    w.zctrl.on = False
+    off = w._au_dz_a(rho, True)
+    w.zctrl.on = True
+    held = w._au_dz_a(rho, True, 0.0, True)
+    free = w._au_dz_a(rho, True)
+    np.testing.assert_allclose(held, off, rtol=1e-12, atol=0.0)
+    assert not np.allclose(free, off, rtol=1e-6, atol=0.0)             # the loop-on value is kept when Z is not held
