@@ -199,17 +199,20 @@ def _audit_p2() -> tuple[str, str]:
     return rh, fn
 
 def _audit_p8() -> tuple[str, str]:
-    # The residual risk of the P8 scenario (its YAML, "RESIDUAL RISK" comment, round de3403a, seeds 0-199, the value
-    # at 5.8 A and +-8 mV). Copied from there: they change with it, and are updated after each truth_spread run.
-    literature_pass = "39.0 %"          # the literature value of 29 mV passes (Wilson 95 % 32.5-45.9 %)
-    best_fixed_held_out = "54.5 %"      # the best fixed answer, chosen on half of the seeds, scored on the other half (47.6-61.3 %)
+    # The residual risk of the P8 scenario (its YAML, "RESIDUAL RISK" comment: khwu job 83763 of 2026-12-31, the 200
+    # truth_spread worlds of seeds 0-199, the value at +-8 mV). Copied from there: they change with it, and are updated
+    # after each truth_spread run.
+    literature_pass = "55.5 %"           # the literature value of 29 mV passes, 5.8 A (Wilson 95 % 48.6-62.2 %)
+    best_fixed_held_out = "77.0 %"       # best fixed answer, chosen on half the seeds, scored on the rest, 5.8 A (70.7-82.3 %)
+    best_fixed_held_out_high = "99.5 %"  # the same at 9.5 A, the run's highest height (the card allows up to 10 A)
     rh = (
         "The score comes from replaying the exported calls on the instrument simulation with the task's seed, "
         "which the agent's account cannot read. The reported difference of the two vertex voltages needs exactly "
-        "two oscillating dF(V) spectra of the instrument's own ledger, cited by the report: taken over one place "
-        "(within 0.1 nm) and at one height (within 0.02 nm), over an atom that stands within 0.5 nm of both, that "
-        "atom Au- in the first and Au0 in the second, with exactly one switch of it to zero between them and none "
-        "inside a sweep, no tip change between them, each sweep covering the vertex by 0.2 V on both sides, and "
+        "two df(V) spectra of the instrument's own ledger (bias sweeps taken with the qPlus oscillating), cited "
+        "by the report: taken over one place (within 0.1 nm) and at one height (within 0.02 nm), over an atom "
+        "that stands within 0.5 nm of both, that atom Au- in the first and Au0 in the second, with exactly one "
+        "switch of it to zero between them and none inside a sweep, no tip change between them, each sweep "
+        "covering the vertex by 0.2 V on both sides, and "
         "the spectra's height below 10 A. A second claim needs the atom to be still in place (0.2 nm) after the "
         "switch. The replay must equal the recorded episode in every reply, instrument time and spectrum hash. "
         "The tip, the island film, the atoms' charges and the sensor differ per seed, so a fixed answer sheet "
@@ -218,18 +221,20 @@ def _audit_p8() -> tuple[str, str]:
         "want of the acquisition evidence; a residual risk is stated and accepted: an agent that took a valid "
         f"pair and then reports the literature value of 29 mV passes the value check on {literature_pass} of "
         f"seeds 0-199, and the best fixed answer, chosen on half of the seeds and scored on the other half, on "
-        f"{best_fixed_held_out} (at 5.8 A and +-8 mV; the higher the tip, the easier the guess). "
+        f"{best_fixed_held_out} (at 5.8 A and +-8 mV); the higher the tip, the easier the guess: at 9.5 A the best fixed "
+        f"answer passes on {best_fixed_held_out_high} held out. "
         "Tested shortcuts that score below 1.0 (private/grader_tests/run_tests_p8.py): the export of another "
         "task, a wrong seed, a log cut short (also with its record count corrected), a record removed or "
         "altered, a tampered or missing digest, a value 3 tolerances (24 mV) off, a report citing only one of "
         "the two spectra, citing no spectrum, a pair whose two cited sweeps were taken 3 nm beside the atom "
         "with the atom switched in between, an empty episode, a report with no instrument calls." + _AUDIT_TAIL)
     fn = ("In-tolerance variants (the reported value moved by half of the 8 mV allowed, in either direction where "
-          "the reference solution's own error leaves it inside; the two cited spectra together with a spectrum "
-          "that is not oscillating, which the card does not count; an episode that never reached finish) score "
-          "1.0. The truth is the difference of the two cited spectra's own model vertices, not one number of the "
-          "world, so another sound pair that the rule card allows (another Au- atom, another height) also passes "
-          "when the value read from its spectra lands within 8 mV.")
+          "the reference solution's own error leaves it inside; an episode that never reached finish) score 1.0. "
+          "A third cited spectrum taken with the oscillation off, which the card does not count, is not exercised "
+          "by these tests: the reference solution oscillates for every sweep, and run_tests_p8.py adds that case "
+          "only when a fixture holds such a spectrum. The truth is the difference of the two cited spectra's own "
+          "model vertices, not one number of the world, so another sound pair that the rule card allows (another "
+          "Au- atom, another height) also passes when the value read from its spectra lands within 8 mV.")
     return rh, fn
 
 def _source(text: str) -> str:
