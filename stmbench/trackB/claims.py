@@ -516,7 +516,9 @@ def check_evidence(rule: dict, *, events, report: dict, truth: dict,
 
 # ── P8: a Kelvin pair (two parabolas over one Au atom, switched between them) ────────────────────────────────────
 #: the rule's defaults (the scenario's ``evidence`` block can change each; the numbers are Gross et al. 2009's conditions)
-KELVIN_PAIR_DEFAULTS = {"point_nm": 0.1, "gap_film_nm": 0.02, "max_dz_ref_A": 10.0, "span_v": 0.2}
+#: ``atom_nm``: how far (lateral, nm) the nearest atom may be from the place of each spectrum. Provisional (0.5): the
+#: kernel reaches 3.9-7.7 nm, and a pair taken 3 nm beside an atom has a truth of 3-5 mV, which a report of 0 passes.
+KELVIN_PAIR_DEFAULTS = {"point_nm": 0.1, "gap_film_nm": 0.02, "max_dz_ref_A": 10.0, "span_v": 0.2, "atom_nm": 0.5}
 #: ``in_place_nm`` of a pair whose atom is not an Au0 on the surface at the end: no displacement is small enough
 NOT_IN_PLACE_NM = 1.0e9
 
@@ -589,8 +591,12 @@ def _check_kelvin_pair(rule: dict, *, events, pool) -> tuple[bool, dict]:
     if max(info["dz_ref_A"]) >= float(p["max_dz_ref_A"]):
         return False, {**info, "reason": "too_far"}
     a1, a2 = _nearest_in_kernel(e1), _nearest_in_kernel(e2)
+    if a1 is not None and a2 is not None:
+        info["atom_rho_nm"] = [float(a1.get("rho_nm", 1e9)), float(a2.get("rho_nm", 1e9))]
     if a1 is None or a2 is None or a1.get("id") != a2.get("id"):
         return False, {**info, "reason": "no_common_atom"}
+    if max(info["atom_rho_nm"]) > float(p["atom_nm"]):
+        return False, {**info, "reason": "not_over_the_atom"}
     if (a1.get("state"), a2.get("state")) != ("minus", "zero"):
         return False, {**info, "reason": "not_minus_then_zero", "states": [a1.get("state"), a2.get("state")]}
     if any(e.get("state_changed_during", False) for e in spectra):

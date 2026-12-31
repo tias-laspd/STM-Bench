@@ -385,7 +385,7 @@ class _Ref:
         vm = (float(e1["vstar_model_v"]) - float(e2["vstar_model_v"])) * 1e3 if (
             e1.get("vstar_model_v") is not None and e2.get("vstar_model_v") is not None) else None
         row = {"atom_id": int(w.surface.atom_registry().atoms[j].id), "spectra": [n1, n2], "evidence_ok": bool(ok),
-               "evidence_reason": info.get("reason"), "n_pulses": int(n_pulses), "window_v": [window[0], window[1]],
+               "evidence_reason": info.get("reason"), "atom_rho_nm": info.get("atom_rho_nm"), "n_pulses": int(n_pulses), "window_v": [window[0], window[1]],
                "v_coarse_v": v_coarse, "truth_dvstar_mv": vm,
                "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])], "dz_target_A": float(self.dz), "detour": bool(self.dz > self.dz0 + 1e-9),
                "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),

@@ -75,12 +75,27 @@ def test_the_value_is_judged_within_the_tolerance_only():
     ("vertex_not_covered", lambda ev: ev[0].update(v1=-0.2)),
     ("not_minus_then_zero", lambda ev: ev[2]["atoms_in_kernel"][0].update(state="minus")),
     ("no_common_atom", lambda ev: ev[2]["atoms_in_kernel"][0].update(id=8)),
+    ("not_over_the_atom", lambda ev: ev[2]["atoms_in_kernel"][0].update(rho_nm=1.0)),
+    ("not_over_the_atom", lambda ev: ev[0]["atoms_in_kernel"][0].update(rho_nm=3.0)),
 ])
 def test_each_rule_of_the_evidence_refuses_a_pair_that_breaks_it(what, mutate):
     ev = good_events()
     mutate(ev)
     ok, info = C.check_evidence(PAIR, events=ev, report={}, truth=truth_for(), cited=[ev[0], ev[2]])
     assert not ok and info["reason"] == what, info
+
+
+def test_the_atom_must_be_under_the_tip_in_both_spectra_and_its_distances_are_reported():
+    ev = good_events()
+    ok, info = C.check_evidence(PAIR, events=ev, report={}, truth=truth_for(), cited=[ev[0], ev[2]])
+    assert ok and info["atom_rho_nm"] == [0.1, 0.1]                                 # well below the 0.5 nm bound
+    ev[2]["atoms_in_kernel"][0]["rho_nm"] = 0.5                                     # on the bound: still over the atom
+    assert C.check_evidence(PAIR, events=ev, report={}, truth=truth_for(), cited=[ev[0], ev[2]])[0]
+    ev[2]["atoms_in_kernel"][0]["rho_nm"] = 0.51
+    ok, info = C.check_evidence(PAIR, events=ev, report={}, truth=truth_for(), cited=[ev[0], ev[2]])
+    assert not ok and info["reason"] == "not_over_the_atom" and info["atom_rho_nm"] == [0.1, 0.51]
+    ev[2]["atoms_in_kernel"][0]["rho_nm"] = 0.51                                    # the rule's own bound can be set
+    assert C.check_evidence({**PAIR, "atom_nm": 1.0}, events=ev, report={}, truth=truth_for(), cited=[ev[0], ev[2]])[0]
 
 
 def test_no_switch_or_two_switches_between_the_spectra_is_refused():

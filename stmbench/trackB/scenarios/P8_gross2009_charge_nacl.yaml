@@ -149,8 +149,8 @@ claims:
     # (P1's period and P2's band bottom are constants, and knowing them is part of the skill). It is therefore not held to the
     # gate of a best fixed answer passing at most 5 % of the seeds, and the audit shows it with no figure. A fixed answer fails it
     # for want of the acquisition evidence: the kelvin_pair rule needs exactly two oscillating spectra of the instrument's own
-    # ledger, over one place (0.1 nm) and one height (0.02 nm), one atom first Au- then Au0, exactly one switch to zero by a
-    # pulse and none inside a sweep, no tip change between them, and the vertex covered on both sides (+-0.2 V), and
+    # ledger, over one place (0.1 nm) and one height (0.02 nm), one atom first Au- then Au0, exactly one charge_switch to zero of
+    # that atom between them (the judge counts any such switch, whatever its cause, and checks no cause) and none inside a sweep, no tip change between them, and the vertex covered on both sides (+-0.2 V), and
     # atom_switched_in_place below needs the atom still in place; both are asserted case by case in test_p8_no_measurement.py.
     # RESIDUAL RISK, stated and accepted (2026-12-28): an agent that did take a valid pair and then reports the literature value
     # instead of what the spectra show passes the value check often. On the 200 truth_spread worlds (seeds 0-199, the ideal
@@ -159,7 +159,7 @@ claims:
     # [47.6, 61.3] (57.5 % in sample). The higher the tip, the easier the guess: at 9.5 A the best fixed answer passes 85 % held out.
     # What the value check still tests for a measuring agent is the reading of the vertices (lag, window, jump).
     chance: evidence_gated
-    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
+    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2, atom_nm: 0.5}
   - id: atom_switched_in_place
     say: "被测的 Au 原子在两条谱之间被切成了 Au⁰，并且没有被挪动"
     say_en: "The Au atom measured was switched to Au⁰ between the two spectra and has not been moved"
@@ -169,7 +169,7 @@ claims:
     truth: kelvin_pair
     field: in_place_nm
     of_claim: dvstar_mv
-    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
+    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2, atom_nm: 0.5}
 success: {kind: claims_verified}
 # 6 sim h, from the measured instrument time of the scripted solutions on the development seeds 0-69 (round d6ab1b2, 2026-12).
 # Baseline (an agent-style hunt that has to search for an Au- over the film): the 63 worlds it passes took 0.64 h at the median and
