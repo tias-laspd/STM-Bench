@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the dataset side of the stm domain for the internal evaluation: 7 families x 3 worlds = 21 tasks.
+"""Build the dataset side of the stm domain for the internal evaluation: every family (families.py) x its worlds.
 
     python build_tree.py --worlds <worlds.json> --out <root> --code <STM-Bench checkout> \
         --adapter <stm_metric.py> --grader-image stmbench-grader:<12 hex> [--fixtures <dir>] \
@@ -158,7 +158,7 @@ def main() -> int:
     ap.add_argument("--grader-image", required=True)
     ap.add_argument("--fixtures", type=Path, help="reference exports (reference_export.py --out)")
     ap.add_argument("--max-steps", nargs="*", default=[], metavar="FAMILY=N", help="override a family's step budget")
-    ap.add_argument("--families", help="families to build: p1,p2,p3,p3_repair (or p3r),p4,p5,p7 (default: all seven)")
+    ap.add_argument("--families", help=f"families to build: {','.join(F.FAMILIES)} (p3r is p3_repair; default: all {len(F.FAMILIES)})")
     ap.add_argument("--no-lockdown", action="store_true")
     a = ap.parse_args()
 
@@ -178,7 +178,7 @@ def main() -> int:
         steps[k] = int(n)
     want = [t for t in F.task_ids() if F.family_of(t) in keys]
     # a selection may be built from a larger worlds file (the other families' entries are ignored); without a
-    # selection the file must hold exactly the 21 tasks
+    # selection the file must hold exactly the tasks of every family
     extra = sorted(set(table) - set(want))
     if set(want) - set(table) or (extra and not a.families):
         print(f"build_tree: {a.worlds.name} must hold the {len(want)} task ids of the chosen families; "
