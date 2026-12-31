@@ -252,6 +252,28 @@ def iv_curve(vs: np.ndarray, gap_m: float, phi_ev: float, rho_s: LDOSTemplate = 
     return out
 
 
+def iv_at_gaps(v: float, gaps_m: np.ndarray, phi_ev: float, rho_s: LDOSTemplate = FLAT,
+               rho_t: LDOSTemplate = FLAT, g_contact: float = G_CONTACT_A_PER_V,
+               n_grid: int = 200) -> np.ndarray:
+    """:func:`iv_curve` at one bias ``v`` for a 1-D array of gaps: the same arithmetic per gap (so the same bits), with
+    the two densities of states, which do not depend on the gap, evaluated once. For a loop-off atom pass this replaces
+    one LDOS lookup and one full set of density evaluations per sample."""
+    gaps = np.asarray(gaps_m, float)
+    out = np.zeros(gaps.shape)
+    if abs(v) < 1e-6:
+        return out
+    k = kappa_per_m(phi_ev)
+    e = np.linspace(0.0, v, n_grid)
+    corr = np.sqrt(np.clip(1.0 - (e - v / 2.0) / max(phi_ev, 0.1) * 0.5, 0.2, 2.0))
+    dos = rho_s.rho(e) * rho_t.rho(e - v)
+    for j, g in enumerate(gaps):
+        t0 = math.exp(-2.0 * k * float(g))
+        if t0 == 0.0:                        # beyond about 34 nm: no current (0 ** a negative power is not a number)
+            continue
+        out[j] = g_contact * t0 * np.trapezoid(dos * t0 ** (corr - 1.0), e)
+    return out
+
+
 def didv_curve(vs: np.ndarray, gap_m: float, phi_ev: float, rho_s: LDOSTemplate = FLAT,
                rho_t: LDOSTemplate = FLAT, mod_amp_v: float = 0.01) -> np.ndarray:
     """Lock-in style dI/dV: finite difference over ±mod_amp."""

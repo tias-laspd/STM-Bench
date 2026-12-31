@@ -21,7 +21,7 @@ import numpy as np
 from .clock import Clock
 from .coarse import AutoApproach, CoarseStage
 from .feedback import Loop, LoopParams
-from .junction import ParallelLDOS, Preamp, current_metal, gap_for_current, iv_curve, kappa_per_m
+from .junction import ParallelLDOS, Preamp, current_metal, gap_for_current, iv_at_gaps, iv_curve, kappa_per_m
 from .noise import NoiseModel
 from .paths import default_session_dir
 from .rig import RigProfile
@@ -309,6 +309,20 @@ class World:
         if ref == 0.0:                       # beyond about 34 nm there is no current at all
             return np.zeros_like(shape)
         return shape * (float(self.junction_current(gap_m, bias_v=v_ref)) / ref)
+
+    def spectrum_current_gaps(self, v: float, gaps_m, rho_s) -> np.ndarray:
+        """:meth:`spectrum_current` at the one bias ``v`` for many mean gaps (a 1-D array), bit for bit what one call per
+        gap gives, with the densities of states evaluated once (:func:`~stmsim.physics.junction.iv_at_gaps`)."""
+        gaps = np.asarray(gaps_m, float)
+        v_ref = math.copysign(max(abs(self.bias_v), 1e-3), self.bias_v)
+        phi = self.phi_junction()
+        shape = iv_at_gaps(v, gaps, phi, rho_s, self.tip.ldos)
+        ref = iv_at_gaps(v_ref, gaps, phi, rho_s, self.tip.ldos)
+        scale = np.asarray(self.junction_current(gaps, bias_v=v_ref, phi_ev=phi), float)
+        out = np.zeros(gaps.shape)
+        ok = ref != 0.0                      # as spectrum_current: no current at all beyond about 34 nm
+        out[ok] = shape[ok] * (scale[ok] / ref[ok])
+        return out
 
     def equilibrium_gap(self) -> float:
         """Where the loop holds the tip above the surface (m): the gap at which the junction
@@ -2248,8 +2262,12 @@ class World:
         else:
             base = self.film_height_here()
             z = self.tip_height_m()
-            i0 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h0])
-            i1 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h1])
+            # one LDOS lookup and one set of density evaluations for the whole pass (the tip does not move between its
+            # samples' gaps); a per-sample _iv_point cost 250 s for a 5 nm, 256 px constant-height scan over an atom
+            sx, sy = self.sample_xy()
+            gaps = np.array([max(z - (base + h), 0.02e-9) for h in np.concatenate([h0, h1])])
+            cur = np.abs(self.spectrum_current_gaps(v, gaps, self.ldos_under_tip(sx, sy)))
+            i0, i1 = cur[:use], cur[use:]
         _, events = integrate_switching(self.rng_au_switch, minus_now, np.full(use, v), i0, i1, s0, s1, dt_use,
                                         self.au.switching)
         for seg, frac, to_minus in events:
