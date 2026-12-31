@@ -145,7 +145,9 @@ ACTIONS: dict[str, ActionSpec] = {s.name: s for s in (
                 _P("bias_v", "number", "bias during the indentation (V); omit to keep the current bias", lo=-10.0, hi=10.0),
                 _P("dwell_s", "number", "time held at depth (s)", True, lo=0.0, hi=10.0))),
     ActionSpec("sts", "Take a bias-spectroscopy sweep (I(V) and dI/dV) at the tip's position and save it. "
-                      "Returns the spectrum's file name, which reports cite.",
+                      "With the qPlus oscillating, the spectrum also has the frequency shift Δf and the amplitude; "
+                      "with backward on, it adds the retrace of each channel (i_bwd, didv_bwd, and df_bwd when "
+                      "oscillating), on the same bias grid. Returns the spectrum's file name, which reports cite.",
                (_P("v_start", "number", "sweep start (V)", True, lo=-10.0, hi=10.0),
                 _P("v_end", "number", "sweep end (V)", True, lo=-10.0, hi=10.0),
                 _P("points", "integer", "points", default=200, lo=8, hi=4096),

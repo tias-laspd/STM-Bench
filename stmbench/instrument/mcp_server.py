@@ -87,6 +87,9 @@ class EpisodeServer:
                                   "down-sampled by means over blocks of block_px × block_px pixels (pixels past "
                                   "the last whole block are left out); row 0 = top.", values_schema, self._frame_values)
         self._add("get_spectrum", "A saved spectrum's data (V, A, dI/dV in A/V; or z in m, A, Δf in Hz, m). "
+                                  "With the qPlus oscillating, a bias spectrum also has Δf (df, Hz) and the "
+                                  "amplitude (amp, m); one taken with backward on adds the retrace of each "
+                                  "channel (i_bwd, didv_bwd, df_bwd), on the same bias grid as the forward sweep. "
                                   "A move trace, named in the reply of move_tip, holds up to 1000 samples of "
                                   "t (s since the move began), dist (m along its path), z_abs (m, the Z "
                                   "controller's output: a larger value is a higher tip) and i (A).",

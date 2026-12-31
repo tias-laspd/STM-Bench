@@ -20,6 +20,7 @@ import pytest
 
 from stmbench.cli import main as cli_main
 from stmbench.instrument import API_VERSION, ActionError, Instrument, replay
+from stmbench.instrument.codedigest import replay_code_digest
 from stmbench.instrument.core import replay_records
 from stmbench.instrument.export import EXPORT_VERSION, ExportDamaged, ExportWriter, read_export
 from stmbench.instrument.grade import _digest_mismatches, damaged_result, grade_export
@@ -1039,3 +1040,53 @@ def test_a_count_above_the_log_is_still_damaged_and_a_torn_last_line_still_left_
     both = grade_export(snap, P4, 0)
     assert both["replay"]["torn"] and both["replay"]["consistent"] and both["replay"]["records"] == 1
     assert "cut off" in both["note"] and "beyond the count" in both["note"]
+
+
+# ── the code digest: an export written by other simulator code is a wrong pairing, not a 0 ──
+def _inconsistent_wait_export(path: Path, **session) -> Path:
+    """A one-wait P4 export whose reply was edited (so its replay differs), with ``session`` edits."""
+    _wait_export(path)
+    _rewrite(path, lambda recs: recs[0]["result"].update(waited_s=recs[0]["result"]["waited_s"] + 1.0))
+    if session:
+        _edit_session(path, **session)
+    return path
+
+
+def test_an_inconsistent_replay_of_an_export_from_other_code_is_a_mismatch_of_setup(tmp_path):
+    other = "0" * 64
+    p = _inconsistent_wait_export(tmp_path / "other", code_digest=other)
+    with pytest.raises(ValueError, match="other simulator code") as err:
+        grade_export(p, P4, 0)
+    msg = str(err.value)
+    assert not isinstance(err.value, ExportDamaged)
+    assert other[:12] in msg and replay_code_digest()[:12] in msg and "built from one commit" in msg
+    assert cli_main(["grade", str(p), "--scenario", P4, "--seed", "0"]) == 2          # not a score: the adapter says pending
+    # the same export with the digest as written: a real 0, exit 0, as before
+    same = _inconsistent_wait_export(tmp_path / "same")
+    assert read_export(same)["session"]["code_digest"] == replay_code_digest()
+    res = grade_export(same, P4, 0)
+    assert res["score"] == 0.0 and res["replay"]["consistent"] is False
+    assert cli_main(["grade", str(same), "--scenario", P4, "--seed", "0"]) == 0
+    # an older version-3 export has no digest: graded as before
+    old = _inconsistent_wait_export(tmp_path / "old")
+    s = json.loads((old / "session.json").read_text(encoding="utf-8"))
+    del s["code_digest"]
+    (old / "session.json").write_text(json.dumps(s), encoding="utf-8")
+    assert grade_export(old, P4, 0)["score"] == 0.0 and read_export(old)["session"].get("code_digest") is None
+
+
+def test_a_consistent_replay_is_graded_whatever_the_digests(tmp_path):
+    p = tmp_path / "ok"
+    _wait_export(p)
+    _edit_session(p, code_digest="f" * 64)
+    res = grade_export(p, P4, 0)
+    assert res["replay"]["consistent"] is True and res["actions"] == 1
+
+
+def test_the_adapter_reports_an_export_from_other_code_as_pending(tmp_path, monkeypatch):
+    mod = _adapter()
+    p = _inconsistent_wait_export(tmp_path / "other", code_digest="0" * 64)
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv(mod.CMD_ENV, f"{shlex.quote(Path(sys.executable).as_posix())} -m stmbench.cli")
+    got = mod.grade_episode(str(p / "actions.jsonl"), _oracle(tmp_path, scenario=P4))
+    assert "other simulator code" in _pending(got) and got["score"] == 0.0

@@ -144,3 +144,13 @@ def test_frame_values_reports_the_block_it_averaged():
     assert vals["block_px"] == 2 and vals["shape"] == [48, 48]
     z = np.asarray(srv.inst.frame(facts["frame"])["array"], float) * 1e12
     assert abs(vals["values"][5][7] - z[10:12, 14:16].mean()) < 0.01
+
+
+def test_the_tool_texts_say_what_an_oscillating_or_swept_back_spectrum_adds():
+    """Δf, the amplitude and the retrace used to be in a spectrum without a word about them in the tool texts."""
+    from stmbench.instrument import ACTIONS
+    srv = EpisodeServer(Instrument(P4, 0))
+    tools = {t["name"]: t for t in srv.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]}
+    for text in (tools["get_spectrum"]["description"], ACTIONS["sts"].doc):
+        assert "oscillating" in text and "Δf" in text and "amplitude" in text
+        assert "retrace" in text and "df_bwd" in text and "i_bwd" in text

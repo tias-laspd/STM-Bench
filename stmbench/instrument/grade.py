@@ -27,6 +27,7 @@ from pathlib import Path
 from stmsim.scenario import Scenario
 
 from ..trackB.rules import RULES_VERSION
+from .codedigest import replay_code_digest
 from .core import RTOL, SCENARIO_DIR, Instrument, compare_fingerprints, replay_records, require_api_version
 from .export import ExportDamaged, read_export
 
@@ -198,7 +199,10 @@ def grade_export(export_dir: str | Path, scenario: Scenario | str | Path, seed: 
     saw, and they stay out of the result as unknown, not zero. Without it the replay's own grade
     stands and the divergence is reported beside it.
 
-    Three kinds of input that cannot be graded. A **damaged submission** (a file missing, not JSON,
+    Three kinds of input that cannot be graded. (An export whose ``code_digest`` differs from this code's
+    and whose replay is not consistent is a fourth: a plain :class:`ValueError`, since the replay disagrees because
+    another simulator wrote it, :mod:`~stmbench.instrument.codedigest`; a consistent replay is graded whatever the digests,
+    and an export without the key is graded as before.) A **damaged submission** (a file missing, not JSON,
     not the shape of an export, a record missing or out of order, a log shorter than ``session.json``
     counts) raises :class:`~stmbench.instrument.export.ExportDamaged`, a :class:`ValueError` subclass:
     an export that cannot be verified is not a reproduction, so the grade command scores it 0
@@ -250,6 +254,13 @@ def grade_export(export_dir: str | Path, scenario: Scenario | str | Path, seed: 
     inst, result_mismatches = replay_records(sc, seed, records)
     digest_mismatches, rounded = _digest_check(inst, digests, records)
     consistent = not result_mismatches and not digest_mismatches
+    theirs = session.get("code_digest")
+    if not consistent and isinstance(theirs, str) and theirs != replay_code_digest():
+        # the replay differs, and the export was written by other simulator code: that is the pairing,
+        # not the agent's episode, so it is no 0 (exit 2, the adapter reports pending)
+        raise ValueError(f"the export was written by other simulator code (code digest {_clip(theirs)[:12]}, this "
+                         f"grader {replay_code_digest()[:12]}) and its replay differs: the guest and the grader must "
+                         "be built from one commit")
     judged = consistent or not strict                         # whether the replay's own judgement is the grade
     summary = inst.finish()                                   # finished by the replay: its judged summary
     keys = ("partial", "claims_verified", "instrument_time_s", "actions")
