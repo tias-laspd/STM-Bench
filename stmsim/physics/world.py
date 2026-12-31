@@ -1132,7 +1132,9 @@ class World:
             shift = prm.h_app_m(self.bias_v) * chi_c
             charges = ()
             if self.au is not None:
-                shift += self.atom_lift_here()               # the apparent surface under the tip, atoms included
+                # the apparent surface under the tip, atoms included: the height surface_height_here() contains
+                # (apex-weighted), so that the CPD planes and the force-law planes agree with the gap that is measured
+                shift += self.atom_lift_in_height_here()
                 charges = self.atom_charges(sx, sy)
             cpd = IslandCpd(chi_fn=self.surface.island_chi,
                             apex_xy=tuple((sx + a.dx, sy + a.dy) for a in self.tip.apexes),
@@ -1259,7 +1261,10 @@ class World:
                 prm = self.surface.nacl[0]
                 h_app = prm.h_app_m(self.bias_v)
                 chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
-                lift = self.atom_lift_here() if self.au is not None else 0.0
+                # IslandForceLaw's z is the closest approach above the apparent surface, which Tip.height_parts built
+                # from the apex-weighted atom height; the planes it moves out by `lift` must use that same height
+                # (the height at the tip's centre differs for a second apex or an off-centre one)
+                lift = self.atom_lift_in_height_here() if self.au is not None else 0.0
                 term = self._au_force_term(sx, sy) if self.au is not None else None
                 law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m, lift, term)
                 shift = h_app * chi_c + lift
