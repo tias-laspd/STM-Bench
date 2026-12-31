@@ -126,7 +126,7 @@ and exits 0. A file that is there but that the grader's account cannot read (per
 not damage: exit 2, pending, with the file's name and the error class. So is an export that holds a `fault`
 record: the instrument itself failed during a call (a `MemoryError` in the renderer, say), which says nothing
 about the agent, and the episode has to be run again (the record is written with the error's class
-only). Rule: damaged submission -> 0; mismatch of setup or grader fault -> pending. The result carries no seed, truth or per-claim detail.
+only). So is an export whose replay differs and whose `code_digest` (in `session.json`, a hash of the simulator, instrument and scenario files, see `stmbench/instrument/codedigest.py`) is not the grader's: another simulator wrote it, so the guest and the grader must be built from one commit; a consistent replay is graded whatever the digests, and an export without the key is graded as before. Rule: damaged submission -> 0; mismatch of setup or grader fault -> pending. The result carries no seed, truth or per-claim detail.
 
 Bit-identity needs the same code and numerics on both sides: the same STM-Bench commit, Python
 3.13, and numpy, scipy and PyYAML at the versions in `grader/requirements.txt` (the machine's
