@@ -1676,7 +1676,9 @@ class World:
         with self.lock:
             vv = self.bias_v + v if rel_abs == 0 and False else v
             if self.au is not None:
-                self._atoms_stationary(width_s, vv, "pulse")        # the atom under the apex sees the pulse first
+                # the atom under the apex sees the pulse first; with Z held the junction carries what the held height
+                # gives, whether or not the loop was on when the pulse began
+                self._atoms_stationary(width_s, vv, "pulse", z_held=bool(z_hold))
             envelope = float(self.rig.get("tip.pulse_v_operator", 10.0))
             outcome = self.tip.pulse(self.clock.sim(), vv, width_s, envelope_v=max(envelope, 10.0))
             # spatter / crater on the surface — and the adatoms they land on
@@ -2123,9 +2125,10 @@ class World:
         sx, sy = self.sample_xy()
         return float(self.spectrum_current(np.array([v]), gap, self.ldos_under_tip(sx, sy))[0])
 
-    def _atoms_stationary(self, dt_s: float, v: float, cause: str) -> None:
+    def _atoms_stationary(self, dt_s: float, v: float, cause: str, z_held: bool = False) -> None:
         """What happens to the atom under the tip over ``dt_s`` seconds at the bias ``v``, the tip not moving (a wait, the
-        settling after an action, a pulse): its charge switching and the traps (:meth:`_au_pass`)."""
+        settling after an action, a pulse): its charge switching and the traps (:meth:`_au_pass`). ``z_held``: the Z is
+        frozen for the duration (a pulse with Z held), so the loop does not hold the setpoint current."""
         if self.au is None or self.withdrawn or dt_s <= 0.0:
             return
         near = self._au_nearest()
@@ -2134,7 +2137,7 @@ class World:
         reg, k, rho = near
         sx, sy = self.sample_xy()
         self._au_pass(reg, k, np.array([rho]), np.array([self.clock.sim()]), np.array([float(dt_s)]), v, cause,
-                      tip_xy=np.array([[sx, sy]]))
+                      tip_xy=np.array([[sx, sy]]), z_held=z_held)
 
     def _osc_amplitude_A(self) -> float:
         """The qPlus oscillation's amplitude now (A), 0 when the sensor is not oscillating."""
@@ -2216,12 +2219,13 @@ class World:
                              bias_v=float(v), rho_nm=float(rho * 1e9), **common)
 
     def _au_pass(self, reg, k: int, rho, t_start, dt, v: float, cause: str, tip_xy=None, motion=None, extra_m: float = 0.0,
-                 **ledger) -> None:
+                 z_held: bool = False, **ledger) -> None:
         """What happens to atom ``k`` over a sequence of samples of the tip's path: ``rho`` (m, the tip's axis to the atom),
         ``t_start`` (s of sim time each sample begins), ``dt`` (s each lasts), ``tip_xy`` (their sample-frame places) and
         ``motion`` (the tip's direction of travel at each), at the bias ``v``. The traps come first (one draw of the traps'
         stream); the charge switching then runs over the samples until the trap, which ends the pass. The loop holds the
-        setpoint current when it is on, else the junction at the held height."""
+        setpoint current when it is on, else (loop off, or ``z_held``: Z frozen for a pulse) the junction at the held height.
+        The traps' distance (:meth:`_au_dz_a`) is not changed by ``z_held``."""
         from .atoms import atom_current_share, atom_profile, integrate_switching
         rho, t_start, dt = np.asarray(rho, float), np.asarray(t_start, float), np.asarray(dt, float)
         n = len(rho)
@@ -2239,7 +2243,7 @@ class World:
         h1 = atom_profile(rho_u, True, sh, i_ref)
         kap = self.kappa_m()
         s0, s1 = atom_current_share(kap, h0), atom_current_share(kap, h1)
-        if self.zctrl.on:
+        if self.zctrl.on and not z_held:
             i0 = i1 = np.full(use, abs(self.zctrl.setpoint_a))
         else:
             base = self.film_height_here()
