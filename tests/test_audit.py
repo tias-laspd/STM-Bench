@@ -282,6 +282,16 @@ def test_an_evidence_gated_claim_is_shown_as_such_and_invents_no_figure():
             Scenario.load(_with_chance(SCEN, bad))
 
 
+def test_the_holdout_does_not_apply_to_a_scenario_without_a_measure_claim_and_prints_no_figure():
+    """P8 has no claim judged on the value alone: --holdout once printed 'in-sample 100.00%' and 'held-out 2/2 = 100.00%'
+    from the empty search."""
+    res = A.audit_scenario(SCEN / "P8_gross2009_charge_nacl.yaml", 4, holdout=True)
+    assert res["holdout"]["applicable"] is False
+    text = A.format_report(res)
+    assert "hold-out: does not apply" in text
+    assert "100.00%" not in text and "in-sample" not in text and "held-out:" not in text
+
+
 def _with_chance(scen, value):
     import tempfile
     src = (scen / "P8_gross2009_charge_nacl.yaml").read_text(encoding="utf-8").replace("chance: evidence_gated", f"chance: {value}")

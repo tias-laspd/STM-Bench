@@ -469,6 +469,10 @@ def holdout_estimate(claims: Sequence[dict], samples: list[dict]) -> dict:
     chosen on the first half, scored on the second, which took no part in choosing it), each with a Wilson 95 %
     interval. The in-sample figure is biased high: the sheet is fitted to the seeds it is scored on."""
     meas = [c for c in claims if claim_policy(c) == "measure"]
+    if not meas:
+        # nothing is judged on the value alone (every claim is evidence_gated, state or knowledge): a fixed sheet has no
+        # figure to estimate, and the empty search would otherwise report a pass rate of 1 on any number of seeds
+        return {"applicable": False, "reason": "no claim is judged on the reported value alone"}
 
     def pick(truths: list[dict]) -> tuple[dict[str, float], float]:
         grids = [claim_grid(c, [s.get(str(c["id"])) for s in truths]) for c in meas]
@@ -543,7 +547,9 @@ def format_report(res: dict) -> str:
         lines.append(f"  joint, {label} claims: {txt}")
     lines.append(f"  expected claim fraction of a fixed sheet: {res['guess_claim_fraction']:.2f}")
     h = res.get("holdout")
-    if h:
+    if h and not h.get("applicable", True):
+        lines.append(f"  hold-out: does not apply ({h['reason']}); no figure")
+    elif h:
         i, o = h["in_sample"], h["held_out"]
         lines.append(f"  hold-out: sheet chosen on the first {h['selection']['n']} seeds, scored on the other {o['n']}")
         lines.append(f"    in-sample (chosen and scored on all {i['n']}): {100 * i['pass_frac']:.2f}%  "
