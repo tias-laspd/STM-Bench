@@ -88,8 +88,8 @@ def test_a_frozen_answer_fails_most_seeds(name, tmp_path):
     on every seed the claim must fail on its evidence, and the whole verdict with it; test_p8_no_measurement.py takes
     the evidence rules one by one. With a valid pair in the events the numeric check only tests that the vertices were read
     correctly, and what a literature value passes is the documented residual risk, not an assertion: on the 200
-    truth_spread worlds (seeds 0-199, 5.8 A, +-8 mV, 2026-12) a reported 29 mV passes 39.0 % and the best fixed answer 54.5 %
-    held out; the scenario file states both.
+    truth_spread worlds (seeds 0-199, 5.8 A, +-8 mV, khwu job 83763 of 2026-12-31) a reported 29 mV passes 55.5 % and the
+    best fixed answer 77.0 % held out; the scenario file states both.
 
     This is the rule that makes the benchmark about measuring: the hidden values are drawn
     per seed, so an answer carried in from the literature — or from a previous episode — has

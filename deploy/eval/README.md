@@ -1,6 +1,6 @@
 # deploy/eval: the task tree of the internal evaluation
 
-Builds the `stm` domain of the internal evaluation version: 7 families x 3 worlds = 21 tasks, in the layout of the
+Builds the `stm` domain of the internal evaluation version: 8 families x 3 worlds = 24 tasks, in the layout of the
 OSWorld-Science data tree (`stm/tasks`, `stm/private/reference_private/<id>`, `stm/private/grader_tests`), plus the
 private `tasks.json` for the guest image and a MANIFEST fragment. The OSWorld delivery's own builder
 (`output/osworld-p3/trackC`) is untouched.
@@ -14,6 +14,7 @@ private `tasks.json` for the guest image and a MANIFEST fragment. The OSWorld de
 | p4 | `P4_atom_positioning_cu111` | `stm_eval_p4_atom` | 250 | `run_tests_p4.py` |
 | p5 | `P5_sader_jarvis_qplus` | `stm_eval_p5_force` | 250 | `run_tests_p5.py` |
 | p7 | `P7_pull_threshold_cu111` | `stm_eval_p7_pull` | 400 | `run_tests_p7.py` |
+| p8 | `P8_gross2009_charge_nacl` | `stm_eval_p8_charge` | 600 | `run_tests_p8.py` |
 
 Every task id starts with `stm_eval_` (for example `stm_eval_p5_force_01`), so that none shares a name with a task of the
 OSWorld delivery; the ids still match the launcher's pattern `[a-z][a-z0-9_]{0,47}`.
@@ -28,7 +29,7 @@ only the chosen families (`p3r` is `p3_repair`); the first batch of 9 tasks is t
 Public (this directory): `families.py`, `build_tree.py`, `make_tasks_json.py`, `make_fragment.py`, `tree_src/`.
 
 Private (never committed): the **worlds file**, `{"tasks": {<task id>: {"scenario", "seed", "note"}}}`. It must hold
-exactly the 21 ids (or the families chosen with `--families`), each with its family's scenario, all seeds distinct.
+exactly the 24 ids (or the families chosen with `--families`), each with its family's scenario, all seeds distinct.
 `note` is free text for the maintainers (starting tip class, what the world was checked for) and goes only into that
 task's private README. The repository holds no seed, no world value and no mapping from task id to tip class.
 
@@ -46,8 +47,10 @@ python make_fragment.py <root> <fragment.json>    # after anything is added to t
 
 The reference exports (the fixtures of the grader tests) are made on khwu, never on the desktop:
 `tree_src/grader_tests/reference_export.py --private <root>/stm/private --out fixtures --code <checkout> --tasks <id>`
-(add `--variant unrepaired|incomplete` for the repair tasks' two negative episodes), then build again with
-`--fixtures`. `STMBENCH_GRADER_CMD="<python 3.13> -m stmbench.cli"` makes the adapter grade without Docker.
+(add `--variant unrepaired|incomplete` for the repair tasks' two negative episodes, or `--variant beside` for P8's:
+the pair measured 3 nm beside the atom). P8's reference runs one pair only (`n_pairs=1`): its default second pair is a
+calibration extra that switches the instrument-time budget off, which is not an episode the rule card's budget rule
+describes. Then build again with `--fixtures`. `STMBENCH_GRADER_CMD="<python 3.13> -m stmbench.cli"` makes the adapter grade without Docker.
 
 ## What the builder guarantees
 

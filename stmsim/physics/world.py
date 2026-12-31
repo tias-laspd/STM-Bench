@@ -21,7 +21,7 @@ import numpy as np
 from .clock import Clock
 from .coarse import AutoApproach, CoarseStage
 from .feedback import Loop, LoopParams
-from .junction import ParallelLDOS, Preamp, current_metal, gap_for_current, iv_curve, kappa_per_m
+from .junction import ParallelLDOS, Preamp, current_metal, gap_for_current, iv_at_gaps, iv_curve, kappa_per_m
 from .noise import NoiseModel
 from .paths import default_session_dir
 from .rig import RigProfile
@@ -309,6 +309,20 @@ class World:
         if ref == 0.0:                       # beyond about 34 nm there is no current at all
             return np.zeros_like(shape)
         return shape * (float(self.junction_current(gap_m, bias_v=v_ref)) / ref)
+
+    def spectrum_current_gaps(self, v: float, gaps_m, rho_s) -> np.ndarray:
+        """:meth:`spectrum_current` at the one bias ``v`` for many mean gaps (a 1-D array), bit for bit what one call per
+        gap gives, with the densities of states evaluated once (:func:`~stmsim.physics.junction.iv_at_gaps`)."""
+        gaps = np.asarray(gaps_m, float)
+        v_ref = math.copysign(max(abs(self.bias_v), 1e-3), self.bias_v)
+        phi = self.phi_junction()
+        shape = iv_at_gaps(v, gaps, phi, rho_s, self.tip.ldos)
+        ref = iv_at_gaps(v_ref, gaps, phi, rho_s, self.tip.ldos)
+        scale = np.asarray(self.junction_current(gaps, bias_v=v_ref, phi_ev=phi), float)
+        out = np.zeros(gaps.shape)
+        ok = ref != 0.0                      # as spectrum_current: no current at all beyond about 34 nm
+        out[ok] = shape[ok] * (scale[ok] / ref[ok])
+        return out
 
     def equilibrium_gap(self) -> float:
         """Where the loop holds the tip above the surface (m): the gap at which the junction
@@ -1132,7 +1146,9 @@ class World:
             shift = prm.h_app_m(self.bias_v) * chi_c
             charges = ()
             if self.au is not None:
-                shift += self.atom_lift_here()               # the apparent surface under the tip, atoms included
+                # the apparent surface under the tip, atoms included: the height surface_height_here() contains
+                # (apex-weighted), so that the CPD planes and the force-law planes agree with the gap that is measured
+                shift += self.atom_lift_in_height_here()
                 charges = self.atom_charges(sx, sy)
             cpd = IslandCpd(chi_fn=self.surface.island_chi,
                             apex_xy=tuple((sx + a.dx, sy + a.dy) for a in self.tip.apexes),
@@ -1259,7 +1275,10 @@ class World:
                 prm = self.surface.nacl[0]
                 h_app = prm.h_app_m(self.bias_v)
                 chi_c = float(self.surface.island_chi(np.array([sx]), np.array([sy]))[0])
-                lift = self.atom_lift_here() if self.au is not None else 0.0
+                # IslandForceLaw's z is the closest approach above the apparent surface, which Tip.height_parts built
+                # from the apex-weighted atom height; the planes it moves out by `lift` must use that same height
+                # (the height at the tip's centre differs for a second apex or an off-centre one)
+                lift = self.atom_lift_in_height_here() if self.au is not None else 0.0
                 term = self._au_force_term(sx, sy) if self.au is not None else None
                 law = IslandForceLaw(law, chi_c, h_app, prm.thickness_m, lift, term)
                 shift = h_app * chi_c + lift
@@ -1671,7 +1690,9 @@ class World:
         with self.lock:
             vv = self.bias_v + v if rel_abs == 0 and False else v
             if self.au is not None:
-                self._atoms_stationary(width_s, vv, "pulse")        # the atom under the apex sees the pulse first
+                # the atom under the apex sees the pulse first; with Z held the junction carries what the held height
+                # gives, whether or not the loop was on when the pulse began
+                self._atoms_stationary(width_s, vv, "pulse", z_held=bool(z_hold))
             envelope = float(self.rig.get("tip.pulse_v_operator", 10.0))
             outcome = self.tip.pulse(self.clock.sim(), vv, width_s, envelope_v=max(envelope, 10.0))
             # spatter / crater on the surface — and the adatoms they land on
@@ -2118,9 +2139,10 @@ class World:
         sx, sy = self.sample_xy()
         return float(self.spectrum_current(np.array([v]), gap, self.ldos_under_tip(sx, sy))[0])
 
-    def _atoms_stationary(self, dt_s: float, v: float, cause: str) -> None:
+    def _atoms_stationary(self, dt_s: float, v: float, cause: str, z_held: bool = False) -> None:
         """What happens to the atom under the tip over ``dt_s`` seconds at the bias ``v``, the tip not moving (a wait, the
-        settling after an action, a pulse): its charge switching and the traps (:meth:`_au_pass`)."""
+        settling after an action, a pulse): its charge switching and the traps (:meth:`_au_pass`). ``z_held``: the Z is
+        frozen for the duration (a pulse with Z held), so the loop does not hold the setpoint current."""
         if self.au is None or self.withdrawn or dt_s <= 0.0:
             return
         near = self._au_nearest()
@@ -2129,7 +2151,7 @@ class World:
         reg, k, rho = near
         sx, sy = self.sample_xy()
         self._au_pass(reg, k, np.array([rho]), np.array([self.clock.sim()]), np.array([float(dt_s)]), v, cause,
-                      tip_xy=np.array([[sx, sy]]))
+                      tip_xy=np.array([[sx, sy]]), z_held=z_held)
 
     def _osc_amplitude_A(self) -> float:
         """The qPlus oscillation's amplitude now (A), 0 when the sensor is not oscillating."""
@@ -2147,16 +2169,16 @@ class World:
         dz_old = (gap_film_m - (prm.thickness_m - prm.h_app_m(self.bias_v))) * 1e10 + 1.3
         return float(dz_old + self.au.traps.frame_offset_a - self._osc_amplitude_A())
 
-    def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
+    def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0, z_held: bool = False):
         """The nearest point of the oscillation (A, the original's reference, :meth:`_trap_d_a`) the trap reads, at ``rho`` aside.
-        With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off the
-        tip's own height counts. ``extra_m``: a z offset on top.
+        With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off, or
+        with Z frozen for a pulse (``z_held``), the tip's own height counts. ``extra_m``: a z offset on top.
 
         This is the tip's real distance from the film, so under the loop it differs by the atom's apparent height between the
         two charge states (about 0.7 A at one set point): the hazards follow the real distance. It is *not* the height the
         judge compares (``gap_film_m`` of an open-loop sweep, equal for both states at one real height)."""
         from .atoms import atom_profile
-        if self.zctrl.on:
+        if self.zctrl.on and not z_held:
             lift = atom_profile(rho, minus, self.au.shape, abs(self.zctrl.setpoint_a))
             return self._trap_d_a(self.equilibrium_gap() + extra_m) + np.asarray(lift, float) * 1e10     # d is linear in the gap
         base = self.film_height_here()
@@ -2211,17 +2233,18 @@ class World:
                              bias_v=float(v), rho_nm=float(rho * 1e9), **common)
 
     def _au_pass(self, reg, k: int, rho, t_start, dt, v: float, cause: str, tip_xy=None, motion=None, extra_m: float = 0.0,
-                 **ledger) -> None:
+                 z_held: bool = False, **ledger) -> None:
         """What happens to atom ``k`` over a sequence of samples of the tip's path: ``rho`` (m, the tip's axis to the atom),
         ``t_start`` (s of sim time each sample begins), ``dt`` (s each lasts), ``tip_xy`` (their sample-frame places) and
         ``motion`` (the tip's direction of travel at each), at the bias ``v``. The traps come first (one draw of the traps'
         stream); the charge switching then runs over the samples until the trap, which ends the pass. The loop holds the
-        setpoint current when it is on, else the junction at the held height."""
+        setpoint current when it is on, else (loop off, or ``z_held``: Z frozen for a pulse) the junction at the held height.
+        The traps' distance (:meth:`_au_dz_a`) follows ``z_held`` the same way: a frozen Z is the tip's own height."""
         from .atoms import atom_current_share, atom_profile, integrate_switching
         rho, t_start, dt = np.asarray(rho, float), np.asarray(t_start, float), np.asarray(dt, float)
         n = len(rho)
         minus_now = bool(reg.minus[k])
-        dz_a = self._au_dz_a(rho, minus_now, extra_m)
+        dz_a = self._au_dz_a(rho, minus_now, extra_m, z_held)
         trap = self._au_trap_draw(minus_now, rho, dt, v, dz_a)
         use = n if trap is None else trap[0] + 1
         dt_use = dt[:use].copy()
@@ -2234,13 +2257,17 @@ class World:
         h1 = atom_profile(rho_u, True, sh, i_ref)
         kap = self.kappa_m()
         s0, s1 = atom_current_share(kap, h0), atom_current_share(kap, h1)
-        if self.zctrl.on:
+        if self.zctrl.on and not z_held:
             i0 = i1 = np.full(use, abs(self.zctrl.setpoint_a))
         else:
             base = self.film_height_here()
             z = self.tip_height_m()
-            i0 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h0])
-            i1 = np.array([abs(self._iv_point(v, max(z - (base + h), 0.02e-9))) for h in h1])
+            # one LDOS lookup and one set of density evaluations for the whole pass (the tip does not move between its
+            # samples' gaps); a per-sample _iv_point cost 250 s for a 5 nm, 256 px constant-height scan over an atom
+            sx, sy = self.sample_xy()
+            gaps = np.array([max(z - (base + h), 0.02e-9) for h in np.concatenate([h0, h1])])
+            cur = np.abs(self.spectrum_current_gaps(v, gaps, self.ldos_under_tip(sx, sy)))
+            i0, i1 = cur[:use], cur[use:]
         _, events = integrate_switching(self.rng_au_switch, minus_now, np.full(use, v), i0, i1, s0, s1, dt_use,
                                         self.au.switching)
         for seg, frac, to_minus in events:

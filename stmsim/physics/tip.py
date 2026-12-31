@@ -410,10 +410,12 @@ class Tip:
                       "poke": ("ring_up", "cluster", "pit")}
 
     def _wf_after_event(self, kind: str, detail: dict) -> None:
-        if detail.get("outcome") == "no_effect":
+        if detail.get("outcome") == "no_effect" and self.static_subthreshold_pulse:
             # an event that did nothing to the apex (a bias pulse below the thresholds, e.g. the -1 V pulse that
             # switches an Au atom) leaves the work function alone and draws nothing from the stream; the original's
-            # switching pulse did not move the tip either, or the pair of parabolas would not compare the charge states
+            # switching pulse did not move the tip either, or the pair of parabolas would not compare the charge states.
+            # Only that static pulse is exempt (the sole no_effect outcome of the world that sets wf_rng, P8): a no_effect
+            # event of a tip that did take a Z draw is an event like any other, so a later scenario keeps its jumps
             return
         r = self.wf_rng
         j = self.wf_jumps or {}

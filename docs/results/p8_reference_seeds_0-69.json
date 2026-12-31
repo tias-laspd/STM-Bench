@@ -1,5 +1,5 @@
 {
- "note": "P8 reference solution (stmbench/reference/p8.py, reads the hidden truth to walk to the atom), development seeds 0-69: the tolerance (+-8 mV) and the budget (6 sim h) were set on these, so they are development numbers and not held-out. code ab2e093 (bench/p8-v3); run on khwu, job 82462, 2026-12-28, Python 3.13.12, numpy 2.5.4; scripted solution of P8 (Gross 2009: the Kelvin parabolas of one Au atom before and after it is switched from Au- to Au0), judge run on every seed. The commit's pytest suite, golden comparison and GUI tests ran in the same job. Not run: a MAST episode, any agent or model. Acquisition evidence is checked by the judge (kelvin_pair, atom_switched_in_place); it does not prove the reported number was calculated from the spectra. Judging basis: dvstar_mv is chance: evidence_gated (a measured value, not a material constant, so no chance gate; the kelvin_pair and atom_switched_in_place evidence rules stop a fixed answer); the residual chance of reporting the literature value after a valid pair is stated in the scenario file (29 mV passes 39.0 %, the best fixed answer 54.5 % held out, 200 truth_spread worlds, 5.8 A). Tolerance +-8 mV and budget 6 sim h rest on the measured errors and times of these scripted solutions (see the scenario file). abs_err is the error of the reported dvstar_mv against the truth of the two cited spectra's model vertices; percentiles: numpy, linear. Wilson 95 % interval on the success rate. One row a seed.",
+ "note": "P8 reference solution (stmbench/reference/p8.py, reads the hidden truth to walk to the atom), development seeds 0-69: the tolerance (+-8 mV), the budget (6 sim h) and the atom bound (0.5 nm) were set on these, so they are development numbers and not held-out. code 92335a2 (bench/review-fixes-1231); run on khwu, job 83831, 2026-12-31, Python 3.13.12, numpy 2.5.4; scripted solution of P8 (Gross 2009: the Kelvin parabolas of one Au atom before and after it is switched from Au- to Au0), judge run on every seed. The commit's pytest suite, golden comparison and GUI tests ran in the same job. Not run: a MAST episode, any agent or model. Acquisition evidence is checked by the judge (kelvin_pair, atom_switched_in_place); it does not prove the reported number was calculated from the spectra. Judging basis: dvstar_mv is chance: evidence_gated (a measured value, not a material constant, so no chance gate; the kelvin_pair and atom_switched_in_place evidence rules stop a fixed answer, and kelvin_pair needs the measured atom within 0.5 nm of both spectra); the residual chance of reporting the literature value after a valid pair is stated in the scenario file (29 mV passes 55.5 %, the best fixed answer 77.0 % held out, 200 truth_spread worlds, 5.8 A, khwu job 83763). Tolerance +-8 mV and budget 6 sim h rest on the measured errors and times of the scripted solutions on the development seeds 0-69 (see the scenario file). abs_err is the signed error (reported minus truth) of the reported dvstar_mv against the truth of the two cited spectra's model vertices; atom_rho_nm is the measured atom's distance from where each of the two cited spectra was taken; percentiles: numpy, linear, of |abs_err|. Wilson 95 % interval on the success rate. One row a seed.",
  "summary": {
   "n": 70,
   "success": 70,
@@ -32,21 +32,27 @@
   },
   "abs_err_mv_reported_value_of_passing_worlds": {
    "n": 70,
-   "p50": 0.854,
-   "p90": 3.322,
-   "max": 7.15
+   "p50": 0.817,
+   "p90": 3.759,
+   "max": 6.269
+  },
+  "failed_seeds": [],
+  "atom_rho_nm_max_of_the_two_spectra": {
+   "n": 70,
+   "p50": 0.008,
+   "p90": 0.015,
+   "max": 0.042
   },
   "instrument_s_of_passing_worlds": {
    "median": 1506.5,
-   "p90": 2237.1,
-   "max": 3196.9
+   "p90": 2225.2,
+   "max": 3124.3
   },
-  "failed_seeds": [],
-  "wire_cmds_max": 230,
+  "wire_cmds_max": 204,
   "instrument_s_first_pair_all_worlds": {
-   "median": 736.7,
-   "p90": 846.3,
-   "max": 2374.8
+   "median": 736.3,
+   "p90": 807.3,
+   "max": 2374.6
   },
   "instrument_s_of_passing_worlds_note": "instrument_s_of_passing_worlds is the whole session (instrument_s_total: conditioning, two pairs); instrument_s_first_pair_all_worlds is the first pair only"
  },
@@ -68,7 +74,11 @@
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1461.7438666775179,
-   "wire_cmds": 85
+   "wire_cmds": 85,
+   "atom_rho_nm": [
+    2.0123385577362367e-05,
+    0.007686540646328544
+   ]
   },
   {
    "paper": "P8",
@@ -87,7 +97,11 @@
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1447.3251698237298,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    2.1174774685095655e-05,
+    0.009888834856321142
+   ]
   },
   {
    "paper": "P8",
@@ -99,14 +113,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.36670117963613613
+    "dvstar_mv": -0.3436774900859838
    },
-   "reported_mv": 12.501402158759362,
-   "instrument_s": 737.346507882799,
+   "reported_mv": 22.380750778221465,
+   "instrument_s": 739.4265078827991,
    "tip_condition": "double",
    "failures": [],
-   "instrument_s_total": 1474.6471778212065,
-   "wire_cmds": 84
+   "instrument_s_total": 1485.5666928012065,
+   "wire_cmds": 83,
+   "atom_rho_nm": [
+    1.4968872324683778e-05,
+    0.005660769977224449
+   ]
   },
   {
    "paper": "P8",
@@ -118,17 +136,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 3.279963782264085
+    "dvstar_mv": -3.279963782264085
    },
    "reported_mv": 9.390716890694538,
    "instrument_s": 765.4518713490346,
    "tip_condition": "blunt",
    "failures": [
-    "no_switch",
     "no_switch"
    ],
-   "instrument_s_total": 3196.9230252620623,
-   "wire_cmds": 230
+   "instrument_s_total": 2377.6654921317677,
+   "wire_cmds": 176,
+   "atom_rho_nm": [
+    6.46095452520993e-05,
+    0.006756345749295862
+   ]
   },
   {
    "paper": "P8",
@@ -140,16 +161,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.3226535448600778
+    "dvstar_mv": 0.42341307993163113
    },
-   "reported_mv": 32.15408482947846,
-   "instrument_s": 1442.453631982142,
+   "reported_mv": 31.394316014188657,
+   "instrument_s": 1492.7136046463038,
    "tip_condition": "good",
    "failures": [
     "evidence:not_one_height"
    ],
-   "instrument_s_total": 2161.9979764518525,
-   "wire_cmds": 128
+   "instrument_s_total": 2211.538436138392,
+   "wire_cmds": 127,
+   "atom_rho_nm": [
+    2.3584751947476395e-06,
+    0.0017323732014389323
+   ]
   },
   {
    "paper": "P8",
@@ -161,14 +186,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 6.088774188252927
+    "dvstar_mv": -6.088774188252927
    },
    "reported_mv": 50.672223076367544,
    "instrument_s": 789.2340012507586,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1521.1633376619427,
-   "wire_cmds": 96
+   "wire_cmds": 96,
+   "atom_rho_nm": [
+    1.1794333270383349e-05,
+    0.015010573756990522
+   ]
   },
   {
    "paper": "P8",
@@ -180,14 +209,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.5919444593010112
+    "dvstar_mv": 0.6074202957482164
    },
-   "reported_mv": 29.441843522546684,
+   "reported_mv": 29.04381945325911,
    "instrument_s": 728.2766303184493,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1502.0623783651372,
-   "wire_cmds": 90
+   "wire_cmds": 90,
+   "atom_rho_nm": [
+    2.1187402650243987e-05,
+    0.01203311198503858
+   ]
   },
   {
    "paper": "P8",
@@ -206,7 +239,11 @@
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1469.4758740496213,
-   "wire_cmds": 102
+   "wire_cmds": 102,
+   "atom_rho_nm": [
+    7.136482692329554e-06,
+    0.017010922792113255
+   ]
   },
   {
    "paper": "P8",
@@ -218,7 +255,7 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.5729421649374196
+    "dvstar_mv": -0.5729421649374196
    },
    "reported_mv": 25.270621506382096,
    "instrument_s": 745.6356904384121,
@@ -227,7 +264,11 @@
     "no_switch"
    ],
    "instrument_s_total": 2232.4709730607174,
-   "wire_cmds": 153
+   "wire_cmds": 153,
+   "atom_rho_nm": [
+    6.588624113191019e-06,
+    0.0028820758138283567
+   ]
   },
   {
    "paper": "P8",
@@ -239,14 +280,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.5464009192251744
+    "dvstar_mv": -0.03109066692370277
    },
-   "reported_mv": 25.133839790844966,
-   "instrument_s": 723.3745688353165,
+   "reported_mv": 35.8762920177123,
+   "instrument_s": 724.8145688353165,
    "tip_condition": "double",
    "failures": [],
-   "instrument_s_total": 1443.1849085394838,
-   "wire_cmds": 78
+   "instrument_s_total": 1445.8248999924172,
+   "wire_cmds": 78,
+   "atom_rho_nm": [
+    2.2229016655533032e-05,
+    0.010324414738101426
+   ]
   },
   {
    "paper": "P8",
@@ -258,7 +303,7 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.8435108959206374
+    "dvstar_mv": -0.8435108959206374
    },
    "reported_mv": 32.29976785987179,
    "instrument_s": 728.9406629786853,
@@ -267,7 +312,11 @@
     "no_switch"
    ],
    "instrument_s_total": 2217.103074222439,
-   "wire_cmds": 163
+   "wire_cmds": 163,
+   "atom_rho_nm": [
+    2.223708018829047e-06,
+    0.007278582634600131
+   ]
   },
   {
    "paper": "P8",
@@ -279,14 +328,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.383477586728052
+    "dvstar_mv": -0.13182487726364656
    },
-   "reported_mv": 23.208991412183643,
+   "reported_mv": 36.00892864622885,
    "instrument_s": 720.7522465026385,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1441.820414750835,
-   "wire_cmds": 84
+   "wire_cmds": 84,
+   "atom_rho_nm": [
+    2.072338253147161e-05,
+    0.006210992730988429
+   ]
   },
   {
    "paper": "P8",
@@ -298,16 +351,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.21820956410931558
+    "dvstar_mv": -0.17200023972922907
    },
-   "reported_mv": 36.98442310290739,
+   "reported_mv": 37.72196061000761,
    "instrument_s": 1433.4654549414865,
    "tip_condition": "unstable",
    "failures": [
     "no_switch"
    ],
    "instrument_s_total": 2149.9990453898786,
-   "wire_cmds": 135
+   "wire_cmds": 135,
+   "atom_rho_nm": [
+    1.0116458711441574e-05,
+    0.006760528544503023
+   ]
   },
   {
    "paper": "P8",
@@ -319,16 +376,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.36549351238091
+    "dvstar_mv": 2.003104777091977
    },
-   "reported_mv": 14.972211084000541,
-   "instrument_s": 743.0772667924994,
+   "reported_mv": 28.647519189931025,
+   "instrument_s": 744.0372667924992,
    "tip_condition": "double",
    "failures": [
     "lost_or_discharged_after_approach"
    ],
-   "instrument_s_total": 2197.9814210149257,
-   "wire_cmds": 138
+   "instrument_s_total": 2187.6124568803075,
+   "wire_cmds": 136,
+   "atom_rho_nm": [
+    4.049147975677658e-05,
+    0.018034917594936015
+   ]
   },
   {
    "paper": "P8",
@@ -340,14 +401,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.1268633256845675
+    "dvstar_mv": -1.1268633256845675
    },
    "reported_mv": 40.6523249778234,
    "instrument_s": 793.511244846275,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1558.6077311319227,
-   "wire_cmds": 110
+   "wire_cmds": 110,
+   "atom_rho_nm": [
+    6.501588103632044e-06,
+    0.04242010659283085
+   ]
   },
   {
    "paper": "P8",
@@ -366,7 +431,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1445.2637477009512,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    5.17904111922947e-06,
+    0.0072653423559588285
+   ]
   },
   {
    "paper": "P8",
@@ -378,14 +447,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.5851587679611967
+    "dvstar_mv": 0.30143017942260286
    },
-   "reported_mv": 19.35318604542767,
+   "reported_mv": 39.153248125559585,
    "instrument_s": 717.213419697263,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1431.791667264675,
-   "wire_cmds": 78
+   "wire_cmds": 78,
+   "atom_rho_nm": [
+    3.433361165393164e-05,
+    0.01106318612623238
+   ]
   },
   {
    "paper": "P8",
@@ -397,14 +470,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.23117438170980265
+    "dvstar_mv": -0.23117438170980265
    },
    "reported_mv": 28.170609384343265,
    "instrument_s": 738.8933909497173,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1495.6321708333328,
-   "wire_cmds": 95
+   "wire_cmds": 95,
+   "atom_rho_nm": [
+    3.502707508691746e-05,
+    0.008793319755073567
+   ]
   },
   {
    "paper": "P8",
@@ -422,8 +499,12 @@
    "instrument_s": 733.182929370673,
    "tip_condition": "blunt",
    "failures": [],
-   "instrument_s_total": 1462.9572724594805,
-   "wire_cmds": 87
+   "instrument_s_total": 1463.0772724594804,
+   "wire_cmds": 87,
+   "atom_rho_nm": [
+    1.6367762615779897e-05,
+    0.004624693436659601
+   ]
   },
   {
    "paper": "P8",
@@ -435,14 +516,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.05833004655762153
+    "dvstar_mv": -0.05833004655762153
    },
    "reported_mv": 34.60122682737773,
    "instrument_s": 737.1267368166846,
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1523.2121384290776,
-   "wire_cmds": 90
+   "wire_cmds": 90,
+   "atom_rho_nm": [
+    4.255812054064434e-05,
+    0.007761328570453043
+   ]
   },
   {
    "paper": "P8",
@@ -454,14 +539,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.2182568512900076
+    "dvstar_mv": 2.357722310517339
    },
-   "reported_mv": 58.445971218572794,
+   "reported_mv": 60.86300978511676,
    "instrument_s": 731.0906637360258,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1453.3738116477632,
-   "wire_cmds": 92
+   "wire_cmds": 92,
+   "atom_rho_nm": [
+    1.1371456546256338e-07,
+    0.0003578428112915309
+   ]
   },
   {
    "paper": "P8",
@@ -480,7 +569,11 @@
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1681.808465857991,
-   "wire_cmds": 94
+   "wire_cmds": 94,
+   "atom_rho_nm": [
+    3.4055756623991317e-05,
+    0.011720027446033796
+   ]
   },
   {
    "paper": "P8",
@@ -492,14 +585,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.4519053090850349
+    "dvstar_mv": -0.4519053090850349
    },
    "reported_mv": 35.30996224042496,
    "instrument_s": 723.2126735388956,
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1447.5488285066797,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    1.0909002019052341e-05,
+    0.005533152837087616
+   ]
   },
   {
    "paper": "P8",
@@ -511,14 +608,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.7204488471435617
+    "dvstar_mv": 0.5537912423835323
    },
-   "reported_mv": 18.487310710108893,
-   "instrument_s": 710.9526838160765,
+   "reported_mv": 33.19141451027258,
+   "instrument_s": 712.6326838160766,
    "tip_condition": "double",
    "failures": [],
-   "instrument_s_total": 1425.0845531365753,
-   "wire_cmds": 78
+   "instrument_s_total": 1428.804514372453,
+   "wire_cmds": 78,
+   "atom_rho_nm": [
+    2.265894096292509e-06,
+    0.008211578493690754
+   ]
   },
   {
    "paper": "P8",
@@ -530,14 +631,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.7054071247899465
+    "dvstar_mv": -2.7054071247899465
    },
    "reported_mv": 31.65403337195988,
    "instrument_s": 732.8596385047902,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1547.5681142547817,
-   "wire_cmds": 96
+   "wire_cmds": 96,
+   "atom_rho_nm": [
+    4.0266390836359435e-05,
+    0.01463811045524869
+   ]
   },
   {
    "paper": "P8",
@@ -549,14 +654,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.562762761386761
+    "dvstar_mv": -0.648693817563867
    },
-   "reported_mv": 18.394834949903604,
+   "reported_mv": 31.762556964629944,
    "instrument_s": 715.5715443831717,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1431.9967732062948,
-   "wire_cmds": 80
+   "wire_cmds": 80,
+   "atom_rho_nm": [
+    3.5985953348168895e-06,
+    0.002194991920109555
+   ]
   },
   {
    "paper": "P8",
@@ -568,14 +677,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 7.149968845816858
+    "dvstar_mv": 6.1101169989126305
    },
-   "reported_mv": 52.19628733991182,
-   "instrument_s": 760.2402995591492,
+   "reported_mv": 51.07142355733164,
+   "instrument_s": 760.1202995591493,
    "tip_condition": "unstable",
    "failures": [],
-   "instrument_s_total": 1516.3260610615382,
-   "wire_cmds": 120
+   "instrument_s_total": 1515.7260690282592,
+   "wire_cmds": 120,
+   "atom_rho_nm": [
+    3.8644826397594695e-06,
+    0.019936990269356587
+   ]
   },
   {
    "paper": "P8",
@@ -594,7 +707,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1451.8943120408885,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    3.0486501416517786e-05,
+    0.020259967335698275
+   ]
   },
   {
    "paper": "P8",
@@ -606,14 +723,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.0015696688666437808
+    "dvstar_mv": 0.219324460995459
    },
-   "reported_mv": 22.573914455894293,
+   "reported_mv": 37.515825461477746,
    "instrument_s": 716.2092173088481,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1429.4768831618558,
-   "wire_cmds": 78
+   "wire_cmds": 78,
+   "atom_rho_nm": [
+    1.0357220716805517e-05,
+    0.0045681518586166035
+   ]
   },
   {
    "paper": "P8",
@@ -625,14 +746,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 3.6987896314970286
+    "dvstar_mv": -3.6987896314970286
    },
    "reported_mv": 27.731700585690035,
    "instrument_s": 768.3485282887392,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1490.2306398326598,
-   "wire_cmds": 86
+   "wire_cmds": 86,
+   "atom_rho_nm": [
+    4.088130940707963e-06,
+    0.011731277808741725
+   ]
   },
   {
    "paper": "P8",
@@ -644,14 +769,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.9138719926569934
+    "dvstar_mv": -1.9138719926569934
    },
    "reported_mv": 28.742285903201132,
    "instrument_s": 737.1715566284869,
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1588.3583657471731,
-   "wire_cmds": 92
+   "wire_cmds": 92,
+   "atom_rho_nm": [
+    4.317092646015891e-05,
+    0.008984730229904161
+   ]
   },
   {
    "paper": "P8",
@@ -663,16 +792,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.4916338734135834
+    "dvstar_mv": 1.54517429499057
    },
-   "reported_mv": 12.395283871159707,
-   "instrument_s": 1565.2219985277645,
+   "reported_mv": 26.542690321905425,
+   "instrument_s": 736.245270582583,
    "tip_condition": "double",
-   "failures": [
-    "no_switch"
-   ],
-   "instrument_s_total": 2300.1041950044555,
-   "wire_cmds": 139
+   "failures": [],
+   "instrument_s_total": 1594.6534308421642,
+   "wire_cmds": 91,
+   "atom_rho_nm": [
+    3.132488592755061e-06,
+    0.0011885345832305424
+   ]
   },
   {
    "paper": "P8",
@@ -684,7 +815,7 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.2620884637112013
+    "dvstar_mv": -0.2620884637112013
    },
    "reported_mv": 30.536030889281278,
    "instrument_s": 743.7343042586178,
@@ -692,8 +823,12 @@
    "failures": [
     "no_switch"
    ],
-   "instrument_s_total": 2202.6993511771825,
-   "wire_cmds": 139
+   "instrument_s_total": 2203.5993588671695,
+   "wire_cmds": 139,
+   "atom_rho_nm": [
+    4.511220462003319e-05,
+    0.0091594410805722
+   ]
   },
   {
    "paper": "P8",
@@ -705,14 +840,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.6500166207471594
+    "dvstar_mv": -0.6500166207471594
    },
    "reported_mv": 37.81450765052257,
    "instrument_s": 734.081612704544,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1523.8521690380587,
-   "wire_cmds": 90
+   "wire_cmds": 90,
+   "atom_rho_nm": [
+    6.547757289165947e-05,
+    0.013449740812579103
+   ]
   },
   {
    "paper": "P8",
@@ -724,7 +863,7 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.398024236897026
+    "dvstar_mv": -2.398024236897026
    },
    "reported_mv": 20.656092111013187,
    "instrument_s": 748.3112809373024,
@@ -733,7 +872,11 @@
     "no_switch"
    ],
    "instrument_s_total": 2279.1054638661694,
-   "wire_cmds": 153
+   "wire_cmds": 153,
+   "atom_rho_nm": [
+    3.71564814520643e-05,
+    0.009674620577718116
+   ]
   },
   {
    "paper": "P8",
@@ -745,14 +888,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.4102729049932492
+    "dvstar_mv": -0.4102729049932492
    },
    "reported_mv": 48.19075285921846,
    "instrument_s": 723.8210603885739,
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1444.9423056739479,
-   "wire_cmds": 86
+   "wire_cmds": 86,
+   "atom_rho_nm": [
+    1.0874857432490561e-05,
+    0.003909874986240216
+   ]
   },
   {
    "paper": "P8",
@@ -764,14 +911,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.4751566285590627
+    "dvstar_mv": -1.4357754334327524
    },
-   "reported_mv": 76.8777063613031,
+   "reported_mv": 77.25652631851364,
    "instrument_s": 732.631732605679,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1456.0801541077888,
-   "wire_cmds": 92
+   "wire_cmds": 92,
+   "atom_rho_nm": [
+    1.3140424647631226e-05,
+    0.0076726755854128114
+   ]
   },
   {
    "paper": "P8",
@@ -792,7 +943,11 @@
     "no_switch"
    ],
    "instrument_s_total": 2215.435622427795,
-   "wire_cmds": 153
+   "wire_cmds": 153,
+   "atom_rho_nm": [
+    3.5640050880567965e-05,
+    0.008636256941655663
+   ]
   },
   {
    "paper": "P8",
@@ -811,7 +966,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1480.736617857045,
-   "wire_cmds": 91
+   "wire_cmds": 91,
+   "atom_rho_nm": [
+    3.934713651505041e-05,
+    0.012236526653628657
+   ]
   },
   {
    "paper": "P8",
@@ -823,14 +982,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.4388021393712549
+    "dvstar_mv": -0.4388021393712549
    },
    "reported_mv": 31.230906024099696,
    "instrument_s": 722.9273396288551,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1445.8599539764814,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    1.1500239440458709e-05,
+    0.009671637874618184
+   ]
   },
   {
    "paper": "P8",
@@ -842,14 +1005,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 6.268873670887885
+    "dvstar_mv": -6.268873670887885
    },
    "reported_mv": 30.207208193011923,
    "instrument_s": 721.4630511302421,
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1446.9855598625568,
-   "wire_cmds": 86
+   "wire_cmds": 86,
+   "atom_rho_nm": [
+    1.4924699201341007e-05,
+    0.010352437355977243
+   ]
   },
   {
    "paper": "P8",
@@ -868,7 +1035,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1446.1321091954044,
-   "wire_cmds": 86
+   "wire_cmds": 86,
+   "atom_rho_nm": [
+    3.0492624052057573e-05,
+    0.009322927434514251
+   ]
   },
   {
    "paper": "P8",
@@ -887,7 +1058,11 @@
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1443.880671325763,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    2.3040811163667164e-07,
+    0.0012115480593115268
+   ]
   },
   {
    "paper": "P8",
@@ -899,14 +1074,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 4.304895364953818
+    "dvstar_mv": -4.304895364953818
    },
    "reported_mv": 17.409974516716442,
    "instrument_s": 757.3913037287099,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1622.3537854823421,
-   "wire_cmds": 110
+   "wire_cmds": 110,
+   "atom_rho_nm": [
+    3.5904633763217836e-05,
+    0.009650981081058323
+   ]
   },
   {
    "paper": "P8",
@@ -918,14 +1097,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.510368362314523
+    "dvstar_mv": -1.510368362314523
    },
    "reported_mv": 22.58727561124499,
    "instrument_s": 739.3876363631116,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1477.1250433107684,
-   "wire_cmds": 89
+   "wire_cmds": 89,
+   "atom_rho_nm": [
+    3.4848865373549595e-05,
+    0.00684354387954762
+   ]
   },
   {
    "paper": "P8",
@@ -937,14 +1120,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.1385147319495914
+    "dvstar_mv": -2.1385147319495914
    },
    "reported_mv": 40.8122615223146,
    "instrument_s": 733.9885546341782,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1510.86651561194,
-   "wire_cmds": 82
+   "wire_cmds": 82,
+   "atom_rho_nm": [
+    0.00010173514200502411,
+    0.015908603130674742
+   ]
   },
   {
    "paper": "P8",
@@ -956,17 +1143,21 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.381900202483962
+    "dvstar_mv": -5.09396962766742
    },
-   "reported_mv": 18.992535768887045,
-   "instrument_s": 2374.847991262671,
+   "reported_mv": 25.604418419088756,
+   "instrument_s": 2374.608056817157,
    "tip_condition": "unstable",
    "failures": [
     "evidence:not_one_height",
     "no_switch"
    ],
-   "instrument_s_total": 3104.306947059639,
-   "wire_cmds": 198
+   "instrument_s_total": 3124.3255654000227,
+   "wire_cmds": 204,
+   "atom_rho_nm": [
+    2.1325575721985686e-05,
+    0.0066820756207409
+   ]
   },
   {
    "paper": "P8",
@@ -978,14 +1169,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.6031640769115079
+    "dvstar_mv": -0.6031640769115079
    },
    "reported_mv": 29.62241467019916,
    "instrument_s": 772.0684555599638,
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1544.594412927112,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    2.112523131227377e-06,
+    0.0061621774220950625
+   ]
   },
   {
    "paper": "P8",
@@ -997,16 +1192,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.6720393105805016
+    "dvstar_mv": 1.1534148554899417
    },
-   "reported_mv": 66.7740418828993,
-   "instrument_s": 1670.4682329477034,
+   "reported_mv": 68.91921270875464,
+   "instrument_s": 1833.2184203992083,
    "tip_condition": "unstable",
    "failures": [
     "evidence:not_one_height"
    ],
-   "instrument_s_total": 2447.3537375048713,
-   "wire_cmds": 144
+   "instrument_s_total": 2624.344052366925,
+   "wire_cmds": 152,
+   "atom_rho_nm": [
+    3.919498537591476e-06,
+    0.007197978774068401
+   ]
   },
   {
    "paper": "P8",
@@ -1018,14 +1217,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 4.879523412706284
+    "dvstar_mv": 4.795282415856406
    },
-   "reported_mv": 25.164326687010686,
+   "reported_mv": 40.05275428671486,
    "instrument_s": 716.7053258951398,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1441.0782251156995,
-   "wire_cmds": 84
+   "wire_cmds": 84,
+   "atom_rho_nm": [
+    9.331843575806947e-06,
+    0.0031067808164686214
+   ]
   },
   {
    "paper": "P8",
@@ -1044,7 +1247,11 @@
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1446.3816887465716,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    6.13229236541223e-06,
+    0.0038806215666659376
+   ]
   },
   {
    "paper": "P8",
@@ -1056,14 +1263,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.3731809104353516
+    "dvstar_mv": -2.3731809104353516
    },
    "reported_mv": 70.82952815383408,
    "instrument_s": 737.43907434895,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1792.6361189284335,
-   "wire_cmds": 110
+   "wire_cmds": 110,
+   "atom_rho_nm": [
+    6.0861418705311884e-06,
+    0.0027709377377301337
+   ]
   },
   {
    "paper": "P8",
@@ -1075,14 +1286,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 2.0198905147066064
+    "dvstar_mv": -2.0198905147066064
    },
    "reported_mv": 31.46007136187563,
    "instrument_s": 835.3834270082787,
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1559.6439435185418,
-   "wire_cmds": 94
+   "wire_cmds": 94,
+   "atom_rho_nm": [
+    1.6174650595029894e-05,
+    0.005608530117741029
+   ]
   },
   {
    "paper": "P8",
@@ -1094,14 +1309,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.6203815966029538
+    "dvstar_mv": -1.3919276156138594
    },
-   "reported_mv": 17.69818943497796,
+   "reported_mv": 33.19203375984772,
    "instrument_s": 718.7638456659013,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1430.152474083771,
-   "wire_cmds": 80
+   "wire_cmds": 80,
+   "atom_rho_nm": [
+    2.702826180971958e-06,
+    0.012449434963136101
+   ]
   },
   {
    "paper": "P8",
@@ -1113,14 +1332,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.790153260076444
+    "dvstar_mv": -0.790153260076444
    },
    "reported_mv": 37.818114310593984,
    "instrument_s": 722.9228656571105,
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1443.1343581834565,
-   "wire_cmds": 86
+   "wire_cmds": 86,
+   "atom_rho_nm": [
+    1.0075866550825573e-05,
+    0.0067471548567634414
+   ]
   },
   {
    "paper": "P8",
@@ -1139,7 +1362,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1515.2322577032307,
-   "wire_cmds": 84
+   "wire_cmds": 84,
+   "atom_rho_nm": [
+    7.856554065287232e-05,
+    0.014513321099813611
+   ]
   },
   {
    "paper": "P8",
@@ -1151,16 +1378,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.3280415197761144
+    "dvstar_mv": 0.9322563262103571
    },
-   "reported_mv": 30.080925425053195,
-   "instrument_s": 803.9037339220572,
+   "reported_mv": 33.52366606004625,
+   "instrument_s": 804.1437339220572,
    "tip_condition": "unstable",
    "failures": [
     "no_switch"
    ],
-   "instrument_s_total": 2395.6894071961583,
-   "wire_cmds": 153
+   "instrument_s_total": 2399.249168938539,
+   "wire_cmds": 154,
+   "atom_rho_nm": [
+    3.244000900013467e-05,
+    0.012332401528117418
+   ]
   },
   {
    "paper": "P8",
@@ -1181,7 +1412,11 @@
     "no_switch"
    ],
    "instrument_s_total": 2207.2674799952424,
-   "wire_cmds": 141
+   "wire_cmds": 141,
+   "atom_rho_nm": [
+    8.381686673253004e-06,
+    0.003534083287046094
+   ]
   },
   {
    "paper": "P8",
@@ -1200,7 +1435,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1464.3136214665458,
-   "wire_cmds": 85
+   "wire_cmds": 85,
+   "atom_rho_nm": [
+    3.844409277445492e-05,
+    0.009313234908717685
+   ]
   },
   {
    "paper": "P8",
@@ -1212,16 +1451,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 1.0717204359612111
+    "dvstar_mv": 2.003527558143478
    },
-   "reported_mv": 17.51473257241304,
-   "instrument_s": 752.4206362591349,
+   "reported_mv": 27.571712860574024,
+   "instrument_s": 753.2606362591348,
    "tip_condition": "double",
    "failures": [
     "no_switch"
    ],
-   "instrument_s_total": 2296.5630811110564,
-   "wire_cmds": 145
+   "instrument_s_total": 2299.7630577092423,
+   "wire_cmds": 143,
+   "atom_rho_nm": [
+    8.084908812690221e-06,
+    0.0026001816384906124
+   ]
   },
   {
    "paper": "P8",
@@ -1233,16 +1476,20 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.8452763611747365
+    "dvstar_mv": -0.8449023412240031
    },
-   "reported_mv": 14.993567222225305,
+   "reported_mv": 15.321666076374225,
    "instrument_s": 746.8213851736928,
    "tip_condition": "good",
    "failures": [
     "no_switch"
    ],
-   "instrument_s_total": 2223.9436952084975,
-   "wire_cmds": 153
+   "instrument_s_total": 2224.363689137432,
+   "wire_cmds": 153,
+   "atom_rho_nm": [
+    2.1593241609015734e-05,
+    0.0092363518958097
+   ]
   },
   {
    "paper": "P8",
@@ -1254,14 +1501,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.863183636036851
+    "dvstar_mv": -0.863183636036851
    },
    "reported_mv": 35.93239752873481,
    "instrument_s": 721.7557047801446,
    "tip_condition": "dirty",
    "failures": [],
    "instrument_s_total": 1552.8733242998323,
-   "wire_cmds": 92
+   "wire_cmds": 92,
+   "atom_rho_nm": [
+    5.906590202137809e-07,
+    0.0031280924148425473
+   ]
   },
   {
    "paper": "P8",
@@ -1273,14 +1524,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.5423626570219255
+    "dvstar_mv": 0.6051220323527744
    },
-   "reported_mv": 31.69051724069108,
-   "instrument_s": 750.8778755695905,
+   "reported_mv": 31.669552050602096,
+   "instrument_s": 750.9978755695906,
    "tip_condition": "unstable",
    "failures": [],
-   "instrument_s_total": 1602.1048509182565,
-   "wire_cmds": 112
+   "instrument_s_total": 1604.7448467370264,
+   "wire_cmds": 112,
+   "atom_rho_nm": [
+    6.250717399919253e-05,
+    0.012368234102281408
+   ]
   },
   {
    "paper": "P8",
@@ -1299,7 +1554,11 @@
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1439.3430728160536,
-   "wire_cmds": 84
+   "wire_cmds": 84,
+   "atom_rho_nm": [
+    1.2929265242820308e-05,
+    0.011752523895484396
+   ]
   },
   {
    "paper": "P8",
@@ -1318,7 +1577,11 @@
    "tip_condition": "blunt",
    "failures": [],
    "instrument_s_total": 1667.128914789929,
-   "wire_cmds": 100
+   "wire_cmds": 100,
+   "atom_rho_nm": [
+    8.26753609715743e-07,
+    0.0023039478305099162
+   ]
   },
   {
    "paper": "P8",
@@ -1330,14 +1593,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 4.59374275527577
+    "dvstar_mv": -4.59374275527577
    },
    "reported_mv": 33.65698764005501,
    "instrument_s": 734.6845794889342,
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1471.8501710101161,
-   "wire_cmds": 87
+   "wire_cmds": 87,
+   "atom_rho_nm": [
+    2.0918611960611834e-06,
+    0.000773968283842789
+   ]
   },
   {
    "paper": "P8",
@@ -1349,14 +1616,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.2872742960194401
+    "dvstar_mv": 0.14001821568692918
    },
-   "reported_mv": 27.787228006795914,
+   "reported_mv": 44.512458945399985,
    "instrument_s": 765.6396995081376,
    "tip_condition": "double",
    "failures": [],
    "instrument_s_total": 1514.7592420670067,
-   "wire_cmds": 98
+   "wire_cmds": 98,
+   "atom_rho_nm": [
+    1.0384385166478296e-05,
+    0.008549005439073151
+   ]
   },
   {
    "paper": "P8",
@@ -1375,7 +1646,11 @@
    "tip_condition": "good",
    "failures": [],
    "instrument_s_total": 1444.7645831422944,
-   "wire_cmds": 88
+   "wire_cmds": 88,
+   "atom_rho_nm": [
+    2.661525761889281e-06,
+    0.004475438665344575
+   ]
   },
   {
    "paper": "P8",
@@ -1387,14 +1662,18 @@
     "atom_switched_in_place": true
    },
    "abs_err": {
-    "dvstar_mv": 0.9010501864635785
+    "dvstar_mv": -0.9010501864635785
    },
    "reported_mv": 82.37960980709454,
    "instrument_s": 736.3406094993474,
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1459.1164503540156,
-   "wire_cmds": 94
+   "wire_cmds": 94,
+   "atom_rho_nm": [
+    2.8889994261158555e-06,
+    0.004104466902282299
+   ]
   },
   {
    "paper": "P8",
@@ -1413,7 +1692,11 @@
    "tip_condition": "unstable",
    "failures": [],
    "instrument_s_total": 1674.0951735088727,
-   "wire_cmds": 102
+   "wire_cmds": 102,
+   "atom_rho_nm": [
+    5.2491979833923e-06,
+    0.002867029682070792
+   ]
   }
  ]
 }

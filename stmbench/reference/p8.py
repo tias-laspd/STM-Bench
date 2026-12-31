@@ -385,7 +385,7 @@ class _Ref:
         vm = (float(e1["vstar_model_v"]) - float(e2["vstar_model_v"])) * 1e3 if (
             e1.get("vstar_model_v") is not None and e2.get("vstar_model_v") is not None) else None
         row = {"atom_id": int(w.surface.atom_registry().atoms[j].id), "spectra": [n1, n2], "evidence_ok": bool(ok),
-               "evidence_reason": info.get("reason"), "n_pulses": int(n_pulses), "window_v": [window[0], window[1]],
+               "evidence_reason": info.get("reason"), "atom_rho_nm": info.get("atom_rho_nm"), "n_pulses": int(n_pulses), "window_v": [window[0], window[1]],
                "v_coarse_v": v_coarse, "truth_dvstar_mv": vm,
                "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])], "dz_target_A": float(self.dz), "detour": bool(self.dz > self.dz0 + 1e-9),
                "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),
@@ -505,7 +505,9 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
     judged = [r for r in rows if not r.get("discarded") and r.get("pair_index") == 0]
     abs_err = {}
     if judged and judged[0].get("abs_err_mv") is not None:
-        abs_err["dvstar_mv"] = abs(judged[0]["abs_err_mv"])
+        # signed (reported - truth), as P2's and P7's references record it: the grader tests of the evaluation tree
+        # (deploy/eval) read the sign to decide which way an in-tolerance shift stays inside; summarize() takes |.| itself
+        abs_err["dvstar_mv"] = float(judged[0]["abs_err_mv"])
     return {"paper": "P8", "seed": int(seed), "success": bool(out["success"]) if finish else None, "partial": out.get("partial"),
             "claims_ok": claims_ok(inst) if finish else {}, "abs_err": abs_err, "reported_mv": reported,
             "pairs": rows, "failures": failures, "instrument_s": float(t_report if t_report is not None else inst.used_s - t_start),

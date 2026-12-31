@@ -5,8 +5,8 @@
 
 The launcher in the guest (``deploy/osworld/guest/stm_launcher.py``) reads ``{task_id: {"scenario", "seed"}}`` and
 refuses any other keys. The file is made from the same ``gt.json`` files the grader reads, so the two cannot
-disagree. ``--families`` names the selection the tree was built for (default: all seven); the tree must hold exactly
-those tasks. The seeds go only into the output file (mode 0600); the script prints task ids and counts, never a seed.
+disagree. ``--families`` names the selection the tree was built for (default: every family); the tree must hold
+exactly those tasks. The seeds go only into the output file (mode 0600); the script prints task ids and counts, never a seed.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("root", type=Path)
     ap.add_argument("dest", type=Path)
-    ap.add_argument("--families", help="the family selection the tree was built for (default: all seven)")
+    ap.add_argument("--families", help=f"the family selection the tree was built for (default: all {len(F.FAMILIES)})")
     a = ap.parse_args()
     keys = F.parse_families(a.families)
     want = sorted(t for t in F.task_ids() if F.family_of(t) in keys)

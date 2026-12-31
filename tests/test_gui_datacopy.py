@@ -224,3 +224,37 @@ def test_the_copier_and_a_look_leave_the_export_at_two_fsyncs_for_a_scan(tmp_pat
         assert len(calls) == 2
     finally:
         copier.close()
+
+
+P8 = "P8_gross2009_charge_nacl"
+
+
+def test_a_sweep_back_copy_holds_the_retrace_columns_on_the_forward_bias_grid(tmp_path):
+    """The console's CSV used to drop ``i_bwd``/``didv_bwd``/``df_bwd``: a sweep back cost twice the time and showed nothing."""
+    sess = GuiSession(P8, 3, run_dir=tmp_path / "run", export_dir=tmp_path / "export", lang="en")
+    copier = dc.DataCopier(sess, tmp_path / "data")
+    try:
+        sess.act("pll", {"on": True})
+        reply = sess.act("sts", {"v_start": -0.3, "v_end": 0.3, "points": 16, "backward": True})
+        copier.save(reply, {reply["spectrum"]: {"v_start": -0.3, "v_end": 0.3}})
+        assert copier.wait() and copier.errors == []
+        spec = sess.spectrum(reply["spectrum"])
+        head, rest = parse(tmp_path / "data" / (reply["spectrum"].rsplit(".", 1)[0] + ".csv"))
+        names = rest[0].split(",")
+        assert names == ["V", "I (pA)", "dI/dV (nS)", "Δf (Hz)", "amplitude (pm)", "I retrace (pA)", "dI/dV retrace (nS)",
+                         "Δf retrace (Hz)"]
+        assert "same bias grid" in head["retrace"]
+        rows = np.array([[float(x) for x in r.split(",")] for r in rest[1:]])
+        for col, key, factor in ((5, "i_bwd", 1e12), (6, "didv_bwd", 1e9), (7, "df_bwd", 1.0)):
+            assert np.allclose(rows[:, col], np.asarray(spec[key]) * factor, rtol=1e-8), key
+        assert np.allclose(rows[:, 0], spec["v"])
+    finally:
+        copier.close()
+
+
+def test_a_forward_only_copy_is_the_same_bytes_as_before_the_retrace_columns():
+    v = np.linspace(-0.2, 0.2, 8)
+    spec = {"name": "sts0001.dat", "kind": "sts", "tip_nm": [0.0, 0.0], "t_s": 1.0, "v": v, "i": v * 1e-10, "didv": v ** 2}
+    text = dc.spectrum_text(spec, {"v_start": -0.2, "v_end": 0.2})
+    assert "retrace" not in text
+    assert text.splitlines()[-9] == "V,I (pA),dI/dV (nS)" and text.splitlines()[-9 - 1].startswith("# points: 8")

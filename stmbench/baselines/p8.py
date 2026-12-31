@@ -584,7 +584,8 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
         ok, info = C._check_kelvin_pair(rule, events=inst.world.events, pool=[e1, e2])
         vm = (float(e1["vstar_model_v"]) - float(e2["vstar_model_v"])) * 1e3 if (
             e1.get("vstar_model_v") is not None and e2.get("vstar_model_v") is not None) else None
-        row = {"evidence_ok": bool(ok), "evidence_reason": info.get("reason"), "truth_dvstar_mv": vm,
+        row = {"evidence_ok": bool(ok), "evidence_reason": info.get("reason"), "atom_rho_nm": info.get("atom_rho_nm"),
+               "truth_dvstar_mv": vm,
                "distance_nm": float(info.get("distance_nm", float("nan"))),
                "gap_film_diff_nm": float(info.get("gap_film_diff_nm", float("nan"))),
                "dz_ref_A": [float(e1["dz_ref_A"]), float(e2["dz_ref_A"])],
@@ -592,7 +593,8 @@ def run(seed: int, *, out_dir: str | Path | None = None, scenario: str = SCENARI
                "t_between_s": float(e2["sim_s"]) - (float(e1["sim_s"]) + float(e1["duration_s"]))}
     abs_err = {}
     if row.get("truth_dvstar_mv") is not None and got is not None and got.get("value_mv") is not None:
-        abs_err["dvstar_mv"] = abs(float(got["value_mv"]) - row["truth_dvstar_mv"])
+        # signed (reported minus truth), as P2 and P7 record it: stmbench.reference.summarize takes |.| and the signed median
+        abs_err["dvstar_mv"] = float(got["value_mv"]) - row["truth_dvstar_mv"]
     return {"paper": "P8", "seed": int(seed), "success": bool(out["success"]), "partial": out.get("partial"), "error": error,
             "claims_ok": {k: bool(c.get("value_ok")) and bool(c.get("evidence_ok", True)) for k, c in det.items()},
             "abs_err": abs_err, "reported_mv": None if got is None else got.get("value_mv"), "pair": {**(got or {}), **row},

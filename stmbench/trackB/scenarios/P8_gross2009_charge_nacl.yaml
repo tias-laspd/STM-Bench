@@ -130,12 +130,14 @@ claims:
   # Two claims (the change of delta-f* is not judged). dvstar_mv is judged against the two cited events'
   # own model vertices (vstar_model_v: the parabola's vertex without noise or lag, for each spectrum's own place, height,
   # tip and atom state); atom_switched_in_place is a state claim on the atom of that pair.
-  # TOLERANCE +-8 mV, from the measured errors of the scripted solutions on the development seeds 0-69 (rounds c31bd18 and d6ab1b2
-  # of 2026-12; the reference's reported values are identical in both). Reference solution, the reported value of each world: error
-  # median 0.85 mV, 90th percentile 3.32 mV, maximum 7.15 mV (seed 26), 70 of 70 within +-8 mV. Baseline (an agent-style hunt that
-  # reads no truth), the 63 worlds it passes (round d6ab1b2): median 1.17 mV, 90th percentile 4.02 mV, maximum 6.34 mV; the
-  # vertices it reports on their own (Au-, Au0) are within 4.6 and 5.2 mV. 8 mV leaves 0.85 mV above the largest reported error of the
-  # reference; a second pair of the reference reaches 10.8 mV in 143 pairs, but only the first is reported.
+  # TOLERANCE +-8 mV, from the measured errors of the scripted solutions on the development seeds 0-69 (khwu job 83763, commit
+  # 54f7bee, 2026-12-31, after the force law and the CPD shift took the apex-weighted atom height: the reported values of 24
+  # worlds moved, the double tips' roughly doubled; rounds c31bd18 and d6ab1b2 before it set the same tolerance). Reference
+  # solution, the reported value of each world: error median 0.82 mV, 90th percentile 3.76 mV, maximum 6.27 mV (seed 40), 70 of 70
+  # within +-8 mV. Baseline (an agent-style hunt that reads no truth), the 63 worlds it passes: median 1.12 mV, 90th percentile
+  # 4.02 mV, maximum 5.31 mV; the vertices it reports on their own (Au-, Au0) are within 4.2 and 5.2 mV. 8 mV leaves 1.7 mV above
+  # the largest reported error of the reference; one second pair of the reference reaches 10.8 mV (138 of its 140 pairs pass the
+  # evidence rule), but only the first pair is reported.
   - id: dvstar_mv
     say: "同一个 Au 原子在同一点、同一高度、由 Au⁻ 切成 Au⁰ 前后测得的两条 Kelvin 抛物线，顶点电压之差 ΔV* = V*(Au⁻) − V*(Au⁰)"
     say_en: "The difference of the two Kelvin parabolas' vertex voltages, ΔV* = V*(Au⁻) − V*(Au⁰), measured over one Au atom at one place and one height before and after it is switched from Au⁻ to Au⁰"
@@ -149,17 +151,24 @@ claims:
     # (P1's period and P2's band bottom are constants, and knowing them is part of the skill). It is therefore not held to the
     # gate of a best fixed answer passing at most 5 % of the seeds, and the audit shows it with no figure. A fixed answer fails it
     # for want of the acquisition evidence: the kelvin_pair rule needs exactly two oscillating spectra of the instrument's own
-    # ledger, over one place (0.1 nm) and one height (0.02 nm), one atom first Au- then Au0, exactly one switch to zero by a
-    # pulse and none inside a sweep, no tip change between them, and the vertex covered on both sides (+-0.2 V), and
-    # atom_switched_in_place below needs the atom still in place; both are asserted case by case in test_p8_no_measurement.py.
-    # RESIDUAL RISK, stated and accepted (2026-12-28): an agent that did take a valid pair and then reports the literature value
-    # instead of what the spectra show passes the value check often. On the 200 truth_spread worlds (seeds 0-199, the ideal
-    # protocol's value per world, round de3403a) at 5.8 A and +-8 mV: the literature value of 29 mV passes 39.0 %
-    # (Wilson 95 % [32.5, 45.9]); the best fixed answer, chosen on half of the seeds and scored on the other half, 54.5 %
-    # [47.6, 61.3] (57.5 % in sample). The higher the tip, the easier the guess: at 9.5 A the best fixed answer passes 85 % held out.
+    # ledger, over one place (0.1 nm) and one height (0.02 nm), one atom within 0.5 nm of both, first Au- then Au0, exactly one
+    # charge_switch to zero of that atom between them (the judge counts any such switch, whatever its cause, and checks no cause)
+    # and none inside a sweep, no tip change between them, and the vertex covered on both sides (+-0.2 V); atom_switched_in_place
+    # below needs the atom still in place. Both are asserted case by case in test_p8_no_measurement.py.
+    # ATOM BOUND 0.5 nm (2026-12-31, code review): without it, two spectra 3 nm beside an Au- (switched between them) had a truth
+    # of 3-5 mV (seeds 0-4), which a report of 0 passed. On seed 0 (one centred apex, 5.8 A, A 60 pm) Delta V* is 31.9 mV over the
+    # atom, 28.8 mV at 0.5 nm and 21.7 mV at 1 nm. On the development seeds 0-69 (job 83763) the reference's spectra were within
+    # 0.042 nm of the atom and the baseline's within 0.339 nm (median 0.216 nm).
+    # RESIDUAL RISK, stated and accepted (2026-12-28; figures of 2026-12-31): an agent that did take a valid pair and then reports
+    # the literature value instead of what the spectra show passes the value check often. On the 200 truth_spread worlds (seeds
+    # 0-199, the ideal protocol's value per world, khwu job 83763) at 5.8 A and +-8 mV: the literature value of 29 mV passes 55.5 %
+    # (Wilson 95 % [48.6, 62.2]); the best fixed answer, chosen on half of the seeds and scored on the other half, 77.0 %
+    # [70.7, 82.3] (80.0 % in sample). The higher the tip, the easier the guess: at 9.5 A the best fixed answer passes 99.5 % held
+    # out. Before the apex-weighted atom height (round de3403a) these were 39.0 %, 54.5 % and 85 %: the double tips' low values
+    # had widened the spread (at 5.8 A 58 of the 200 truths changed; they now range over 21.4-48.9 mV).
     # What the value check still tests for a measuring agent is the reading of the vertices (lag, window, jump).
     chance: evidence_gated
-    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
+    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2, atom_nm: 0.5}
   - id: atom_switched_in_place
     say: "被测的 Au 原子在两条谱之间被切成了 Au⁰，并且没有被挪动"
     say_en: "The Au atom measured was switched to Au⁰ between the two spectra and has not been moved"
@@ -169,13 +178,15 @@ claims:
     truth: kelvin_pair
     field: in_place_nm
     of_claim: dvstar_mv
-    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2}
+    evidence: {kind: kelvin_pair, point_nm: 0.1, gap_film_nm: 0.02, max_dz_ref_A: 10.0, span_v: 0.2, atom_nm: 0.5}
 success: {kind: claims_verified}
-# 6 sim h, from the measured instrument time of the scripted solutions on the development seeds 0-69 (round d6ab1b2, 2026-12).
-# Baseline (an agent-style hunt that has to search for an Au- over the film): the 63 worlds it passes took 0.64 h at the median and
-# 3.09 h at most (seed 46, which fails, stopped its search at 3.66 h, its own cap of 60 % of the budget). The reference solution walks to the atom it is
-# given and is not a measure of the search: its first pair takes 0.24 h at the 90th percentile (its whole session, with the second pair and the
-# conditioning: 0.62 h at the 90th percentile, 0.89 h at most). The former rule, three times the reference's 90th percentile (0.7 h), would have let only 34 of the 63 passes finish;
+# 6 sim h, from the measured instrument time of the scripted solutions on the development seeds 0-69 (round d6ab1b2, 2026-12;
+# khwu job 83763 of 2026-12-31 gives the same baseline figures). Baseline (an agent-style hunt that has to search for an Au- over
+# the film): the 63 worlds it passes took 0.64 h at the median and 3.09 h at most (seed 46, which fails, stopped its search at
+# 3.66 h, its own cap of 60 % of the budget). The reference solution walks to the atom it is given and is not a measure of the
+# search: its first pair takes 0.22 h at the 90th percentile (its whole session, with the second pair and the conditioning: 0.62 h
+# at the 90th percentile, 0.87 h at most). The former rule, three times the reference's 90th percentile (0.7 h), would have let
+# only 34 of the 63 passes finish;
 # 6 h lets all 63 finish with a factor of 1.9 to spare over the longest. wire_cmds 300000 is the command limit of the controller TCP
 # path, which the benchmark instrument does not enforce (its own limit is MAX_ACTIONS, 3000 actions): the reference used at most 230
 # actions on seeds 0-69, the baseline at most 382 (seed 56) on the six worlds with its longest instrument time, rerun locally.

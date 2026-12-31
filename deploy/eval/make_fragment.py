@@ -4,8 +4,8 @@
     python make_fragment.py <data root holding stm/> <output file> [--families p3,p3r,p4]
 
 ``build_tree.py`` writes the same fragment when it builds; run this on a finished tree (for instance after the real
-fixtures were added) to write it again. ``--families`` names the selection the tree was built for (default: all
-seven): the tree must hold exactly those tasks and no file of another family. It prints the number of tasks and
+fixtures were added) to write it again. ``--families`` names the selection the tree was built for (default: every
+family): the tree must hold exactly those tasks and no file of another family. It prints the number of tasks and
 files, nothing else.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("root", type=Path)
     ap.add_argument("dest", type=Path)
-    ap.add_argument("--families", help="the family selection the tree was built for (default: all seven)")
+    ap.add_argument("--families", help=f"the family selection the tree was built for (default: all {len(F.FAMILIES)})")
     a = ap.parse_args()
     keys = F.parse_families(a.families)
     m = manifest(a.root, keys)

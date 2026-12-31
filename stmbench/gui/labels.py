@@ -130,6 +130,7 @@ S: dict[str, Pair] = {
     "fact_qplus_f0": ("qPlus f0", "qPlus 共振频率 f0"),
     "fact_qplus_k": ("qPlus k", "qPlus 弹性常数 k"),
     "fact_qplus_q": ("qPlus Q", "qPlus 品质因数 Q"),
+    "fact_qplus_pll_bw": ("PLL bandwidth", "PLL 带宽"),
     # tabs
     "tab_task": ("Task", "任务"),
     "tab_manual": ("Manual", "手册"),
@@ -192,6 +193,7 @@ S: dict[str, Pair] = {
     # the two columns only a move trace has (the other columns are symbols: V, I, dI/dV, z)
     "col_dist": ("distance", "距离"),
     "col_t": ("time", "时间"),
+    "col_retrace": ("retrace", "回扫"),
     "no_view": ("Nothing shown.", "没有显示的内容。"),
     "scan_running": ("scan running…", "扫描进行中…"),
     # the readout line's usage hints, shown while it has no reading: how the viewer works, never about the experiment

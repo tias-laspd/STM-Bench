@@ -666,7 +666,15 @@ def test_a_qplus_rigs_sensor_constants_are_among_the_facts(open_window):
     q = win.session.info()["qplus"]
     facts = win.sidebar.facts.facts()
     assert facts["qPlus k"] == f"{q['k_n_per_m']:.9g} N/m" and facts["qPlus f0"] == f"{q['f0_hz']:.9g} Hz"
-    assert facts["qPlus Q"] == f"{q['q']:.9g}"
+    assert facts["qPlus Q"] == f"{q['q']:.9g}" and "PLL bandwidth" not in facts       # P5: no modelled PLL lag
+
+
+def test_a_rig_with_the_modelled_pll_lag_shows_its_bandwidth_among_the_facts(open_window):
+    for lang, key in (("en", "PLL bandwidth"), ("zh", "PLL 带宽 PLL bandwidth")):
+        win = open_window(lang, scenario="P8_gross2009_charge_nacl", name="run_" + lang)
+        q = win.session.info()["qplus"]
+        assert win.sidebar.facts.facts()[key if lang == "en" else next(k for k in win.sidebar.facts.facts() if "带宽" in k)] \
+            == f"{q['pll_bandwidth_hz']:.9g} Hz"
 
 
 def test_the_status_strip_reads_in_units_and_counts_instrument_time(open_window):
@@ -2652,3 +2660,15 @@ def test_the_manual_says_what_the_flatten_modes_do_in_the_windows_language(open_
     text = shots.widget(open_window(lang), "manual.text").toPlainText()
     mine, other = (FLATTEN_NOTE[0], FLATTEN_NOTE[1]) if lang == "en" else (FLATTEN_NOTE[1], FLATTEN_NOTE[0])
     assert mine in text and other not in text
+
+
+def test_the_viewer_offers_each_retrace_channel_as_a_curve_of_its_own():
+    from stmbench.gui import center
+    v = np.linspace(-0.5, 0.5, 16)
+    spec = {"name": "sts0001.dat", "kind": "sts", "tip_nm": [0.0, 0.0], "t_s": 1.0, "v": v, "i": v, "didv": v ** 2, "df": v,
+            "amp": v, "i_bwd": v, "didv_bwd": v, "df_bwd": v}
+    xs, ys = center.axis_columns(spec)
+    assert {"i_bwd", "didv_bwd", "df_bwd"} <= set(ys) and center.default_axes(spec) == ("v", "didv")
+    assert center.column_label("df_bwd", "en") == "Δf retrace (Hz)" and center.column_label("df_bwd", "zh") == "Δf 回扫 retrace (Hz)"
+    forward = {k: spec[k] for k in ("name", "kind", "tip_nm", "t_s", "v", "i", "didv")}
+    assert center.axis_columns(forward) == (["v", "i", "didv"], ["v", "i", "didv"])

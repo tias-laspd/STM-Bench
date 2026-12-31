@@ -29,7 +29,7 @@ by a simulator that measures what its own did, so one of another version is refu
 replayed here it would differ, and a good episode would score 0.
 
     <export>/
-      session.json   format, versions, scenario id, finished, record count      (replaced)
+      session.json   format, versions, scenario id, code digest, finished, record count  (replaced)
       actions.jsonl  the instrument's log records, in order                      (appended)
       digests.jsonl  one line per saved frame, spectrum or move trace: hashes, fingerprints (appended)
       report.json    the results reported so far, folded as the judge reads them (replaced)
@@ -44,6 +44,7 @@ import os
 from pathlib import Path
 
 from ..trackB.rules import RULES_VERSION
+from .codedigest import replay_code_digest
 from .core import API_VERSION, Instrument, _json_default
 
 EXPORT_FORMAT = "stmbench-export"
@@ -166,6 +167,9 @@ class ExportWriter:
         _replace(self.dir / "session.json", {
             "format": EXPORT_FORMAT, "version": EXPORT_VERSION, "api_version": API_VERSION,
             "rules_version": RULES_VERSION, "scenario_id": inst.scenario.id,
+            # lets a grader tell an export written by other simulator code from a replay that really differs
+            # (stmbench.instrument.codedigest); older version-3 exports have no such key and are still read
+            "code_digest": replay_code_digest(),
             "finished": bool(inst.finished), "records": self._n if records is None else records})
 
 

@@ -31,6 +31,8 @@ SPECTRUM_COLUMNS = {
     "v": ("V", 1.0, "V"), "i": ("I", 1e12, "pA"), "didv": ("dI/dV", 1e9, "nS"), "z_rel": ("z rel", 1e12, "pm"),
     "z_abs": ("z", 1e9, "nm"), "df": ("Δf", 1.0, "Hz"), "amp": ("amplitude", 1e12, "pm"),
     "dist": ("distance", 1e9, "nm"), "t": ("time", 1.0, "s"),
+    # the retrace of a sweep back, stored on the forward sweep's bias grid (the same index is the same bias)
+    "i_bwd": ("I retrace", 1e12, "pA"), "didv_bwd": ("dI/dV retrace", 1e9, "nS"), "df_bwd": ("Δf retrace", 1.0, "Hz"),
 }
 _X_FIRST = ("v", "z_rel", "z_abs")
 _Y_FIRST = ("didv", "df", "i")
@@ -38,6 +40,8 @@ _Y_FIRST = ("didv", "df", "i")
 MOVE_X, MOVE_Y = ("dist", "t"), ("z_abs", "i")
 #: the columns that are words, not symbols, with the label that names them in the window's language
 _COLUMN_WORDS = {"dist": "col_dist", "t": "col_t"}
+#: a retrace column and the forward column it repeats (its label is the forward one's with the word for a retrace)
+_RETRACE = {"i_bwd": "i", "didv_bwd": "didv", "df_bwd": "df"}
 #: a spectrum has at least this many points (STS and Z sweeps take eight or more), a move trace two
 _SPECTRUM_MIN, _MOVE_MIN = 8, 2
 #: the thumbnails of the strip: at most this many at once, at least this many whatever the window's height (the strip
@@ -60,6 +64,8 @@ def column_label(key: str, lang: str = "en") -> str:
     name, _, unit = SPECTRUM_COLUMNS[key]
     if key in _COLUMN_WORDS:
         name = tr(_COLUMN_WORDS[key], lang)
+    elif key in _RETRACE:
+        name = f"{SPECTRUM_COLUMNS[_RETRACE[key]][0]} {tr('col_retrace', lang)}"
     return name if name == unit else f"{name} ({unit})"
 
 

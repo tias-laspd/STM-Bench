@@ -1,6 +1,8 @@
 """The rule card's height reference (bare NaCl, 2 pA, 50 mV = 5.0 A) and the ledger fields the judge reads it from."""
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -204,3 +206,52 @@ def test_a_single_centred_tip_has_the_old_film_reference_bit_for_bit(tmp_path):
         reg.epoch += 1
         assert w.atom_lift_in_height_here() == w.atom_lift_here()
         assert w.film_height_here() == w.surface_height_here() - w.atom_lift_here()
+
+
+def _dvstar_mv(w, reg, k, rho_nm, direction, amp=60e-12, dz_ref_a=5.8):
+    """Delta V* (mV) of the atom's two states at one real height, as :meth:`World.example_dvstar_mv` takes it, with the tip
+    ``rho_nm`` away from the atom along ``direction`` (radians)."""
+    ox, oy, _ = w.drift_offset(w.clock.sim())
+    w.tip_x = float(reg.xy[k, 0] + math.cos(direction) * rho_nm * 1e-9 - ox)
+    w.tip_y = float(reg.xy[k, 1] + math.sin(direction) * rho_nm * 1e-9 - oy)
+    gap_film = w.dz_ref_A_to_gap_film(dz_ref_a)
+    vals = {}
+    for state in (True, False):
+        reg.minus[k] = state
+        reg.epoch += 1
+        vals[state] = w.expected_kelvin_now(gap_film - w.atom_lift_in_height_here(), amp)[0]
+    return (vals[True] - vals[False]) * 1e3
+
+
+def test_a_single_centred_apex_atom_height_is_the_centre_height_bit_for_bit(tmp_path):
+    """The force law and the CPD shift now use the apex-weighted atom height; where one apex is centred it is the old
+    centre height, so such a world is unchanged (no float value of this machine is hard-coded)."""
+    inst = _inst(tmp_path)
+    w = inst.world
+    reg, k = _over(inst, True)
+    _place(w, reg, k)
+    assert len(w.tip.apexes) == 1 and w.tip.apexes[0].dx == 0 and w.tip.apexes[0].dy == 0
+    sx, sy = w.sample_xy()
+    for rho in (0.0, 0.3e-9, 0.8e-9):
+        w.tip_x += rho if rho else 0.0
+        sx, sy = w.sample_xy()
+        assert w.atom_lift_in_height_here() == float(w.surface.atom_height(np.array([sx]), np.array([sy]))[0])
+
+
+def test_a_double_tip_has_no_ring_in_delta_vstar_around_the_atom(tmp_path):
+    """The apparent surface (Tip.height_parts) holds the apex-weighted atom height; the force-law planes and the CPD shift
+    took the height at the tip's centre instead, so a second apex far from the atom halved Delta V* over it (development
+    seed 2: 13.9 mV over the atom, a minimum on a ring at 0.5 nm; 26.4 mV and smooth with one height)."""
+    from stmsim.physics.tip import Apex
+    inst = _inst(tmp_path)
+    w = inst.world
+    reg, k = _over(inst, True)
+    keep = list(w.tip.apexes)
+    single = _dvstar_mv(w, reg, k, 0.0, 0.0)
+    w.tip.apexes = keep + [Apex(20e-9, 0.0, -4.8e-11, 0.76)]
+    rhos = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0)
+    for direction in (0.0, math.pi / 2, math.pi, 1.5 * math.pi):
+        d = [_dvstar_mv(w, reg, k, r, direction) for r in rhos]
+        assert all(d[i + 1] <= d[i] + 0.5 for i in range(len(d) - 1)), (direction, d)       # no minimum inside 1 nm
+        if direction == 0.0:
+            assert d[0] == pytest.approx(single, rel=0.2)
