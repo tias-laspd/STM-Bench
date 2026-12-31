@@ -420,3 +420,6 @@ def test_the_facts_are_written_in_the_units_they_are_registered_in():
         ("fact_budget", "1:30:00"), ("fact_qplus_f0", "34182.312 Hz"), ("fact_qplus_k", "1773.666 N/m"),
         ("fact_qplus_q", "18309.9")]
     assert fmt.facts_items({**info, "budget_s": None, "qplus": None})[-1] == ("fact_budget", "-")
+    with_pll = {**info, "qplus": {**info["qplus"], "pll_bandwidth_hz": 10.0}}
+    assert fmt.facts_items(with_pll)[-4:] == [("fact_qplus_f0", "34182.312 Hz"), ("fact_qplus_k", "1773.666 N/m"),
+                                              ("fact_qplus_q", "18309.9"), ("fact_qplus_pll_bw", "10 Hz")]

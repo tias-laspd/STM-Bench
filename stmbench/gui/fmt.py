@@ -151,6 +151,8 @@ def facts_items(info: dict) -> list[tuple[str, str]]:
     if q:
         rows += [("fact_qplus_f0", f"{num(q['f0_hz'], 9)} Hz"), ("fact_qplus_k", f"{num(q['k_n_per_m'], 9)} N/m"),
                  ("fact_qplus_q", num(q["q"], 9))]
+        if "pll_bandwidth_hz" in q:        # only a rig whose force channel is modelled reports it (it sets the sweep's lag)
+            rows.append(("fact_qplus_pll_bw", f"{num(q['pll_bandwidth_hz'], 9)} Hz"))
     return rows
 
 

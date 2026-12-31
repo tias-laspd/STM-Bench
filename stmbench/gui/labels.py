@@ -130,6 +130,7 @@ S: dict[str, Pair] = {
     "fact_qplus_f0": ("qPlus f0", "qPlus 共振频率 f0"),
     "fact_qplus_k": ("qPlus k", "qPlus 弹性常数 k"),
     "fact_qplus_q": ("qPlus Q", "qPlus 品质因数 Q"),
+    "fact_qplus_pll_bw": ("PLL bandwidth", "PLL 带宽"),
     # tabs
     "tab_task": ("Task", "任务"),
     "tab_manual": ("Manual", "手册"),
