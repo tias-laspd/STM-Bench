@@ -44,3 +44,29 @@ def test_an_event_that_does_change_the_tip_still_redraws_the_local_jump(tmp_path
     wf0 = w.tip.wf_offset_ev
     w.tip.spontaneous_change(w.clock.sim(), rng=np.random.default_rng(1))          # a rearrangement of the apex
     assert w.tip.wf_rng.bit_generator.state != state0 and w.tip.wf_offset_ev != wf0
+
+
+def test_only_the_static_subthreshold_pulse_is_exempt_from_the_work_function_draw():
+    """_wf_after_event returned early for every no_effect event; the exemption belongs to P8's switching pulse
+    (static_subthreshold_pulse). Without the flag a no_effect event draws the local jump like any other event."""
+    from stmsim.physics.tip import Tip
+    jumps = {"range_ev": (-0.3, 0.3), "local_max_ev": 0.02, "pickup_vstar_shift_v": {}}
+
+    def tip(static):
+        t = Tip(rng=np.random.default_rng(3))
+        t.wf_offset_ev = 0.1
+        t.wf_rng = np.random.default_rng([0, 0x71D4])
+        t.wf_jumps = dict(jumps)
+        t.static_subthreshold_pulse = static
+        return t
+
+    t = tip(False)
+    state, wf = t.wf_rng.bit_generator.state, t.wf_offset_ev
+    out = t.pulse(1.0, -1.0, 0.1)
+    assert out["outcome"] == "no_effect"
+    assert t.wf_rng.bit_generator.state != state and t.wf_offset_ev != wf          # drew its local jump
+    assert abs(t.wf_offset_ev - wf) <= jumps["local_max_ev"]
+    t = tip(True)                                                                  # P8: as before, bit for bit
+    state, wf = t.wf_rng.bit_generator.state, t.wf_offset_ev
+    assert t.pulse(1.0, -1.0, 0.1)["outcome"] == "no_effect"
+    assert t.wf_rng.bit_generator.state == state and t.wf_offset_ev == wf
