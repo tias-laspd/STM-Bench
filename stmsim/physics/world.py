@@ -2169,16 +2169,16 @@ class World:
         dz_old = (gap_film_m - (prm.thickness_m - prm.h_app_m(self.bias_v))) * 1e10 + 1.3
         return float(dz_old + self.au.traps.frame_offset_a - self._osc_amplitude_A())
 
-    def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0):
+    def _au_dz_a(self, rho, minus: bool, extra_m: float = 0.0, z_held: bool = False):
         """The nearest point of the oscillation (A, the original's reference, :meth:`_trap_d_a`) the trap reads, at ``rho`` aside.
-        With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off the
-        tip's own height counts. ``extra_m``: a z offset on top.
+        With the loop on the tip rides the atom's apparent height (``rho`` aside) on top of the setpoint gap; with it off, or
+        with Z frozen for a pulse (``z_held``), the tip's own height counts. ``extra_m``: a z offset on top.
 
         This is the tip's real distance from the film, so under the loop it differs by the atom's apparent height between the
         two charge states (about 0.7 A at one set point): the hazards follow the real distance. It is *not* the height the
         judge compares (``gap_film_m`` of an open-loop sweep, equal for both states at one real height)."""
         from .atoms import atom_profile
-        if self.zctrl.on:
+        if self.zctrl.on and not z_held:
             lift = atom_profile(rho, minus, self.au.shape, abs(self.zctrl.setpoint_a))
             return self._trap_d_a(self.equilibrium_gap() + extra_m) + np.asarray(lift, float) * 1e10     # d is linear in the gap
         base = self.film_height_here()
@@ -2239,12 +2239,12 @@ class World:
         ``motion`` (the tip's direction of travel at each), at the bias ``v``. The traps come first (one draw of the traps'
         stream); the charge switching then runs over the samples until the trap, which ends the pass. The loop holds the
         setpoint current when it is on, else (loop off, or ``z_held``: Z frozen for a pulse) the junction at the held height.
-        The traps' distance (:meth:`_au_dz_a`) is not changed by ``z_held``."""
+        The traps' distance (:meth:`_au_dz_a`) follows ``z_held`` the same way: a frozen Z is the tip's own height."""
         from .atoms import atom_current_share, atom_profile, integrate_switching
         rho, t_start, dt = np.asarray(rho, float), np.asarray(t_start, float), np.asarray(dt, float)
         n = len(rho)
         minus_now = bool(reg.minus[k])
-        dz_a = self._au_dz_a(rho, minus_now, extra_m)
+        dz_a = self._au_dz_a(rho, minus_now, extra_m, z_held)
         trap = self._au_trap_draw(minus_now, rho, dt, v, dz_a)
         use = n if trap is None else trap[0] + 1
         dt_use = dt[:use].copy()

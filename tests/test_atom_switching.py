@@ -271,3 +271,20 @@ def test_a_loop_off_pass_gives_the_atom_the_currents_of_one_integral_per_sample(
             assert w.rng_au_trap.n == 1                                    # still one trap draw per pass
     finally:
         atoms.integrate_switching = real
+
+
+def test_the_trap_distance_of_a_pulse_with_z_held_is_the_held_tips_own_height(tmp_path):
+    """With Z frozen the traps read the tip's own height, as with the loop off, not the loop-on setpoint gap plus the
+    atom's apparent height."""
+    w = _world(tmp_path)
+    reg, k = _nearest(w, True)
+    _place(w, *reg.xy[k])
+    w.set_setpoint(10e-12)
+    rho = np.array([0.0, 0.3e-9])
+    w.zctrl.on = False
+    off = w._au_dz_a(rho, True)
+    w.zctrl.on = True
+    held = w._au_dz_a(rho, True, 0.0, True)
+    free = w._au_dz_a(rho, True)
+    np.testing.assert_allclose(held, off, rtol=1e-12, atol=0.0)
+    assert not np.allclose(free, off, rtol=1e-6, atol=0.0)             # the loop-on value is kept when Z is not held
