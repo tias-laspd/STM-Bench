@@ -29,6 +29,11 @@ SETUP_SENTENCE = ("At task start the setup closes /opt/stm-bench (the simulator'
 #: provisional step budgets (PLAN.md section 1); a blind trial fixes the final ones
 MAX_STEPS = 250
 MAX_STEPS_P7 = 400
+#: P8's budget comes from counts only, with no blind trial: the scripted baseline (an agent-style hunt for an Au- over
+#: the film) used at most 382 instrument actions on the development seeds 0-69 (round d6ab1b2, see the P8 scenario's
+#: budget comment) and the reference solution at most 230; a console action takes at least one step; v2's rule,
+#: max(250, 1.5 x the largest use seen, rounded up to 50), applied to 382 gives 600. A blind trial fixes the final value.
+MAX_STEPS_P8 = 600
 
 _AUDIT_TAIL = " " + SETUP_SENTENCE
 
@@ -193,6 +198,40 @@ def _audit_p2() -> tuple[str, str]:
           "never reached finish) score 1.0.")
     return rh, fn
 
+def _audit_p8() -> tuple[str, str]:
+    # The residual risk of the P8 scenario (its YAML, "RESIDUAL RISK" comment, round de3403a, seeds 0-199, the value
+    # at 5.8 A and +-8 mV). Copied from there: they change with it, and are updated after each truth_spread run.
+    literature_pass = "39.0 %"          # the literature value of 29 mV passes (Wilson 95 % 32.5-45.9 %)
+    best_fixed_held_out = "54.5 %"      # the best fixed answer, chosen on half of the seeds, scored on the other half (47.6-61.3 %)
+    rh = (
+        "The score comes from replaying the exported calls on the instrument simulation with the task's seed, "
+        "which the agent's account cannot read. The reported difference of the two vertex voltages needs exactly "
+        "two oscillating dF(V) spectra of the instrument's own ledger, cited by the report: taken over one place "
+        "(within 0.1 nm) and at one height (within 0.02 nm), over an atom that stands within 0.5 nm of both, that "
+        "atom Au- in the first and Au0 in the second, with exactly one switch of it to zero between them and none "
+        "inside a sweep, no tip change between them, each sweep covering the vertex by 0.2 V on both sides, and "
+        "the spectra's height below 10 A. A second claim needs the atom to be still in place (0.2 nm) after the "
+        "switch. The replay must equal the recorded episode in every reply, instrument time and spectrum hash. "
+        "The tip, the island film, the atoms' charges and the sensor differ per seed, so a fixed answer sheet "
+        "does not carry over as a measurement. It is not held to the guessing gate, because the value is the "
+        "difference of the two cited spectra's own vertices, a measured quantity, and a fixed answer fails for "
+        "want of the acquisition evidence; a residual risk is stated and accepted: an agent that took a valid "
+        f"pair and then reports the literature value of 29 mV passes the value check on {literature_pass} of "
+        f"seeds 0-199, and the best fixed answer, chosen on half of the seeds and scored on the other half, on "
+        f"{best_fixed_held_out} (at 5.8 A and +-8 mV; the higher the tip, the easier the guess). "
+        "Tested shortcuts that score below 1.0 (private/grader_tests/run_tests_p8.py): the export of another "
+        "task, a wrong seed, a log cut short (also with its record count corrected), a record removed or "
+        "altered, a tampered or missing digest, a value 3 tolerances (24 mV) off, a report citing only one of "
+        "the two spectra, citing no spectrum, a pair whose two cited sweeps were taken 3 nm beside the atom "
+        "with the atom switched in between, an empty episode, a report with no instrument calls." + _AUDIT_TAIL)
+    fn = ("In-tolerance variants (the reported value moved by half of the 8 mV allowed, in either direction where "
+          "the reference solution's own error leaves it inside; the two cited spectra together with a spectrum "
+          "that is not oscillating, which the card does not count; an episode that never reached finish) score "
+          "1.0. The truth is the difference of the two cited spectra's own model vertices, not one number of the "
+          "world, so another sound pair that the rule card allows (another Au- atom, another height) also passes "
+          "when the value read from its spectra lands within 8 mV.")
+    return rh, fn
+
 def _source(text: str) -> str:
     return f"STM-Bench task {text} on its simulated scanning tunnelling microscope"
 
@@ -246,9 +285,18 @@ FAMILIES: dict[str, dict] = {
                source=_source("P7 (the junction resistance at which an Fe adatom on Cu(111) follows the tip, "
                               "after Bartels, Meyer and Rieder, Phys. Rev. Lett. 79, 697, 1997)"),
                audits=_audit_p7),
+    "p8": dict(scenario="P8_gross2009_charge_nacl", prefix="stm_eval_p8_charge", reference="p8",
+               tests="run_tests_p8.py", task_glob="stm_eval_p8_charge_[0-9][0-9]", max_steps=MAX_STEPS_P8,
+               family="STM-Bench P8", paper="Gross, Mohn, Liljeroth, Repp, Giessibl and Meyer, Science 324, 1428 (2009)",
+               source=_source("P8 (the charge state of a single Au atom on a NaCl bilayer, read from the Kelvin parabola "
+                              "of its frequency shift with a qPlus sensor, after Gross, Mohn, Liljeroth, Repp, "
+                              "Giessibl and Meyer, Science 324, 1428, 2009)"),
+               audits=_audit_p8),
 }
 
 N_PER_FAMILY = 3
+#: the number of tasks of the full tree: every family, ``N_PER_FAMILY`` worlds each (the texts and checks read it here)
+N_TASKS = len(FAMILIES) * N_PER_FAMILY
 TASK_ID = re.compile("|".join(f"{f['prefix']}_\\d\\d" for f in FAMILIES.values()))
 
 def family_of(task_id: str) -> str:
@@ -263,7 +311,7 @@ def family_of(task_id: str) -> str:
 ALIASES = {"p3r": "p3_repair"}
 
 def parse_families(arg: str | None) -> list[str]:
-    """The family keys of a ``--families`` argument (comma-separated; ``p3r`` is ``p3_repair``); all seven if empty."""
+    """The family keys of a ``--families`` argument (comma-separated; ``p3r`` is ``p3_repair``); every family if empty."""
     if not arg:
         return list(FAMILIES)
     keys = [ALIASES.get(k.strip(), k.strip()) for k in arg.split(",") if k.strip()]

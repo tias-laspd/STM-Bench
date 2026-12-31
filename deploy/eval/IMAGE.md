@@ -87,7 +87,7 @@ of them.
 - the OSWorld image at `<runner>/vm/base/Ubuntu.qcow2` (`scripts/vm_prep/base/download_base.sh` of the runner
   downloads it, about 24 GB; the build refuses an image with a backing file), its file system repaired once (next section).
 - the private task list, `tasks.json`, **outside the repository**: `{"<task id>": {"scenario": ..., "seed": ...}, ...}`,
-  9 entries for the first batch, 21 for the full evaluation version (`--expect-tasks` says which; it has no default). Mode 0600. It is read for its shape (and for the task ids, to pick which tasks the
+  9 entries for the first batch, 24 for the full evaluation version of today (21 before P8 joined; `--expect-tasks` says which; it has no default). Mode 0600. It is read for its shape (and for the task ids, to pick which tasks the
   check boots); no seed is printed, logged or put on a command line.
 
 ## The damaged file in the public base image

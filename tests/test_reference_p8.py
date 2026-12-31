@@ -45,6 +45,7 @@ def test_the_reference_measures_one_pair_and_the_judge_accepts_seed_4():
     assert r["success"], r["failures"]
     row = next(p for p in r["pairs"] if p.get("pair_index") == 0)
     assert row["evidence_ok"] and abs(row["abs_err_mv"]) < 3.0
+    assert r["abs_err"]["dvstar_mv"] == row["abs_err_mv"]        # signed (reported - truth), as P2's and P7's are
     assert row["dz_ref_A"][0] == pytest.approx(5.8, abs=0.01)
     assert row["distance_nm"] <= 0.1 and row["gap_film_diff_nm"] <= 0.02
     assert set(row["dvstar_mv"]) == {"0.5", "0.3", "0.2"}
